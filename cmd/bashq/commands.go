@@ -185,7 +185,7 @@ exclude:
 
 # Thresholds. A function over a max is an issue; enabled: false turns a rule off.
 rules:
-  cognitive-complexity:
+  cognitive-complexity:  # functions, and the code outside them
     max: 15
   cyclomatic-complexity:
     enabled: false
@@ -194,11 +194,37 @@ rules:
     max: 70
   nesting-depth:
     max: 4
+  condition-complexity:  # && and || in one condition
+    max: 3
+  function-parameters:   # highest $N a function reads
+    max: 5
   file-length:
     max: 1000
-  line-length:       # characters per line, heredocs and comments included
+  functions-per-file:
+    max: 30
+  line-length:           # characters per line, heredocs and comments included
     max: 100
-  unbounded-loop:    # while true, while :, until false
+  unbounded-loop:        # while true, while :, until false
+    enabled: true
+  missing-local:         # a function assigns a lowercase variable without local
+    enabled: true
+  strict-mode:           # a script (with a shebang) without set -euo pipefail
+    enabled: true
+  function-naming:
+    pattern: '^[a-z_][a-z0-9_]*(::[a-z_][a-z0-9_]*)*$'
+  function-comment:      # functions longer than max need a comment above them
+    max: 20
+  commented-code:
+    enabled: true
+  todo-comment:          # TODO, FIXME, XXX, HACK
+    enabled: false
+  dynamic-code:          # eval, sh -c of a string built at run time
+    enabled: true
+  remote-code:           # curl | bash
+    enabled: true
+  hardcoded-tmp:         # fixed paths in /tmp, /var/tmp, /dev/shm
+    enabled: true
+  hardcoded-secret:      # passwords, tokens and keys in the code
     enabled: true
 
 # Duplicated blocks: at least min-units commands and keywords over min-lines lines.

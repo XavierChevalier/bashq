@@ -31,6 +31,12 @@ rules:
     max: 120
   unbounded-loop:
     exclude: [daemons]
+  function-naming:
+    pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'
+  todo-comment:
+    enabled: true
+  hardcoded-secret:
+    exclude: ["tests/fixtures"]
 
 duplication:
   min-units: 15
@@ -76,7 +82,8 @@ One entry per rule, by its name ([Rules](rules.md)):
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `enabled` | boolean | turn the rule on or off (default: the rule's) |
-| `max` | integer ≥ 1 | the threshold of a rule that has one (the measure rules and `line-length`): values over it are reported |
+| `max` | integer ≥ 1 | the threshold of a rule that has one (the measure rules, `line-length` and `function-comment`): values over it are reported |
+| `pattern` | regular expression | the convention of `function-naming`: a function name must match it ([Go syntax](https://pkg.go.dev/regexp/syntax)) |
 | `exclude` | list of globs | paths where the rule does not apply ([same syntax](#exclude)); the files are still analysed by the other rules |
 
 ```yaml

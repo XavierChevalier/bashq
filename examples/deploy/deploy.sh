@@ -10,7 +10,7 @@ deploy::usage() {
 
 # Uploads, unpacks and switches every host to <version>; -n prints instead.
 deploy::main() {
-  local dry_run=false
+  local dry_run=false host attempt
   if [[ "${1:-}" == "-n" ]]; then
     dry_run=true
     shift

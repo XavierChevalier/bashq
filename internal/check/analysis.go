@@ -25,6 +25,9 @@ type Analysis struct {
 	Blocks []dup.Block
 	// DuplicatedLines counts, per path, the lines in a duplicated block.
 	DuplicatedLines map[string]int
+	// candidates are, per path, what the rules read on the syntax tree and
+	// the comments (see inspect), before the settings apply.
+	candidates map[string][]Finding
 }
 
 // FileError is a script that could not be read or parsed.
@@ -39,9 +42,10 @@ type FileError struct {
 // duplicated blocks among them (unless dupOpts is nil).
 func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 	type parsed struct {
-		file *metrics.File
-		tree *syntax.File
-		err  *FileError
+		file       *metrics.File
+		tree       *syntax.File
+		candidates []Finding
+		err        *FileError
 	}
 	results := make([]parsed, len(paths))
 	jobs := make(chan int)
@@ -60,7 +64,8 @@ func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 					results[i].err = parseError(path, err)
 					continue
 				}
-				results[i] = parsed{file: metrics.Measure(path, src, tree), tree: tree}
+				file := metrics.Measure(path, src, tree)
+				results[i] = parsed{file: file, tree: tree, candidates: inspect(file, src, tree)}
 			}
 		})
 	}
@@ -70,7 +75,7 @@ func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 	close(jobs)
 	wg.Wait()
 
-	a := &Analysis{}
+	a := &Analysis{candidates: map[string][]Finding{}}
 	var sources []dup.Source
 	for _, r := range results {
 		if r.err != nil {
@@ -78,6 +83,7 @@ func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 			continue
 		}
 		a.Files = append(a.Files, r.file)
+		a.candidates[r.file.Path] = r.candidates
 		sources = append(sources, dup.Source{Path: r.file.Path, Tree: r.tree})
 	}
 	if dupOpts != nil {
@@ -177,8 +183,23 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 				Message: fmt.Sprintf("file is %d lines long (max %d)", file.Lines, s.Max("file-length")),
 			})
 		}
-		for _, fn := range file.Functions {
+		if over("functions-per-file", len(file.Functions)) {
+			add(Finding{
+				Rule: "functions-per-file", Location: Location{Path: file.Path, Line: 1},
+				Value: len(file.Functions), Max: s.Max("functions-per-file"),
+				Message: fmt.Sprintf("file defines %d functions (max %d)", len(file.Functions), s.Max("functions-per-file")),
+			})
+		}
+		// The complexity of the code outside functions counts like a
+		// function's: a script with no function is not exempt.
+		for _, fn := range append(file.Functions, file.TopLevel) {
 			loc := Location{Path: file.Path, Line: fn.Line, EndLine: fn.EndLine}
+			if fn.Name == metrics.TopLevel {
+				loc = Location{Path: file.Path, Line: 1}
+				if len(fn.Increments) > 0 {
+					loc.Line = fn.Increments[0].Line
+				}
+			}
 			if over("cognitive-complexity", fn.Cognitive) {
 				add(Finding{
 					Rule: "cognitive-complexity", Location: loc, Function: fn.Name,
@@ -193,6 +214,9 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 					Message: fmt.Sprintf("%s has a cyclomatic complexity of %d (max %d)", fn.Name, fn.Cyclomatic, s.Max("cyclomatic-complexity")),
 				})
 			}
+			if fn.Name == metrics.TopLevel {
+				continue // its length is the file's: file-length
+			}
 			if over("function-length", fn.Lines) {
 				add(Finding{
 					Rule: "function-length", Location: loc, Function: fn.Name,
@@ -200,6 +224,22 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 					Message: fmt.Sprintf("%s is %d lines long (max %d)", fn.Name, fn.Lines, s.Max("function-length")),
 				})
 			}
+			if re := s.Pattern("function-naming"); s.Enabled("function-naming") && fn.Name != "" && !re.MatchString(fn.Name) {
+				add(Finding{
+					Rule: "function-naming", Location: loc, Function: fn.Name,
+					Message: fmt.Sprintf("function name %s does not match %s", fn.Name, re),
+				})
+			}
+		}
+		for _, f := range a.candidates[file.Path] {
+			if r, _ := Lookup(f.Rule); r.DefaultMax > 0 {
+				if !over(f.Rule, f.Value) {
+					continue
+				}
+				f.Max = s.Max(f.Rule)
+				f.Message += fmt.Sprintf(" (max %d)", f.Max)
+			}
+			add(f)
 		}
 		if s.Enabled("line-length") {
 			for i, width := range file.LineWidths {

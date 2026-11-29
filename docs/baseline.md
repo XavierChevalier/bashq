@@ -39,12 +39,12 @@ SC2086	lib/net.sh	net::fetch	2
 Four tab-separated fields: rule, path, function, value. A row keys on the
 function, not on a line, so edits elsewhere in the file do not break it.
 Code outside functions is `(top level)`, and file-wide findings
-(`file-length`) have an empty function.
+(`file-length`, `functions-per-file`, `strict-mode`) have an empty function.
 
 | Rule kind | Value | A finding passes while |
 | --- | --- | --- |
-| measure (`cognitive-complexity`, `cyclomatic-complexity`, `function-length`, `nesting-depth`, `file-length`) | the measure tolerated | its measure is ≤ the value |
-| count (`line-length`, `unbounded-loop`, `duplication`, `SC…`) | the number tolerated in that function | the function has ≤ that many |
+| measure (`cognitive-complexity`, `cyclomatic-complexity`, `function-length`, `nesting-depth`, `condition-complexity`, `function-parameters`, `file-length`, `functions-per-file`) | the measure tolerated | its measure is ≤ the value |
+| count (every other rule: `line-length`, `missing-local`, `hardcoded-secret`, `duplication`, `SC…`…) | the number tolerated in that function | the function has ≤ that many |
 
 The rows are sorted by path, then function, then rule, so the baseline's
 diff in a pull request shows which debt it adds or pays off.

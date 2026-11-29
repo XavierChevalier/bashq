@@ -9,8 +9,8 @@ counts. Neither do the awk, jq or SQL programs a script passes as arguments.
 
 | Measure | Of | Rule that uses it |
 | --- | --- | --- |
-| [Cognitive complexity](#cognitive-complexity) | function | [`cognitive-complexity`](rules.md#cognitive-complexity) |
-| [Cyclomatic complexity](#cyclomatic-complexity) | function | [`cyclomatic-complexity`](rules.md#cyclomatic-complexity) |
+| [Cognitive complexity](#cognitive-complexity) | function, top level | [`cognitive-complexity`](rules.md#cognitive-complexity) |
+| [Cyclomatic complexity](#cyclomatic-complexity) | function, top level | [`cyclomatic-complexity`](rules.md#cyclomatic-complexity) |
 | [Length](#length) | function, file | [`function-length`](rules.md#function-length), [`file-length`](rules.md#file-length) |
 | [Nesting depth](#nesting-depth) | function | [`nesting-depth`](rules.md#nesting-depth) |
 | [Line width](#line-width) | line | [`line-length`](rules.md#line-length) |
@@ -94,7 +94,7 @@ $ bashq explain examples/deploy/deploy.sh:deploy::main
 deploy::main examples/deploy/deploy.sh:12: cognitive complexity 17, cyclomatic 9, 32 lines, nesting 4
 
   12     │ deploy::main() {
-  13     │   local dry_run=false
+  13     │   local dry_run=false host attempt
   14 +1  │   if [[ "${1:-}" == "-n" ]]; then  # +1 if
   15     │     dry_run=true
   16     │     shift

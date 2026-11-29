@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/XavierChevalier/bashq/internal/check"
+	"github.com/XavierChevalier/bashq/internal/config"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -122,10 +125,30 @@ func TestInit(t *testing.T) {
 	if code := run([]string{"init"}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("init: %d %s", code, stderr.String())
 	}
-	// The configuration it writes is valid and changes nothing.
+	// The configuration it writes is valid and changes nothing: every rule
+	// listed, at its default.
+	stdout.Reset()
 	if code := run([]string{"rules"}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("rules with the init configuration: %d %s", code, stderr.String())
 	}
+	withInit := stdout.String()
+	t.Chdir(t.TempDir())
+	stdout.Reset()
+	run([]string{"rules"}, &stdout, &stderr)
+	if withInit != stdout.String() {
+		t.Errorf("init configuration differs from the defaults:\n%s\nwant\n%s", withInit, stdout.String())
+	}
+	initText, _ := os.ReadFile(filepath.Join(dir, config.FileName))
+	for _, r := range check.Catalog {
+		switch r.Name {
+		case "duplication", "shellcheck", "parse-error", "baseline-stale":
+			continue // configured in their own sections, or always on
+		}
+		if !strings.Contains(string(initText), "\n  "+r.Name+":") {
+			t.Errorf("init configuration does not list %s", r.Name)
+		}
+	}
+	t.Chdir(dir)
 	if code := run([]string{"init"}, &stdout, &stderr); code != exitError || !strings.Contains(stderr.String(), "already exists") {
 		t.Errorf("second init: %d %s", code, stderr.String())
 	}

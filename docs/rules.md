@@ -7,13 +7,30 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 
 | Rule | Default | Reports |
 | --- | --- | --- |
-| [`cognitive-complexity`](#cognitive-complexity) | on, max 15 | a function too hard to understand |
-| [`cyclomatic-complexity`](#cyclomatic-complexity) | off, max 20 | a function with too many paths |
+| **Measures** | | |
+| [`cognitive-complexity`](#cognitive-complexity) | on, max 15 | a function, or the code outside functions, too hard to understand |
+| [`cyclomatic-complexity`](#cyclomatic-complexity) | off, max 20 | a function, or the code outside functions, with too many paths |
 | [`function-length`](#function-length) | on, max 70 | a function longer than a screen |
 | [`nesting-depth`](#nesting-depth) | on, max 4 | control structures nested too deep |
+| [`condition-complexity`](#condition-complexity) | on, max 3 | a condition with too many `&&` and `\|\|` |
+| [`function-parameters`](#function-parameters) | on, max 5 | a function that reads too many positional parameters |
 | [`file-length`](#file-length) | on, max 1000 | a file too long |
+| [`functions-per-file`](#functions-per-file) | on, max 30 | a file that defines too many functions |
 | [`line-length`](#line-length) | on, max 100 | a line wider than the max, in characters |
+| **Practices** | | |
 | [`unbounded-loop`](#unbounded-loop) | on | a loop with no upper bound: `while true`, `while :` |
+| [`missing-local`](#missing-local) | on | a variable a function assigns without `local` |
+| [`strict-mode`](#strict-mode) | on | a script without `set -euo pipefail` |
+| [`function-naming`](#function-naming) | on, `snake_case` | a function name off the naming convention |
+| [`function-comment`](#function-comment) | on, max 20 | a function over 20 lines with no comment above it |
+| [`commented-code`](#commented-code) | on | code left in a comment |
+| [`todo-comment`](#todo-comment) | off | `TODO`, `FIXME`, `XXX`, `HACK` comments |
+| **Security** | | |
+| [`dynamic-code`](#dynamic-code) | on | `eval` or `sh -c` of a string built at run time |
+| [`remote-code`](#remote-code) | on, error | code downloaded and run unread: `curl … \| bash` |
+| [`hardcoded-tmp`](#hardcoded-tmp) | on | a fixed path in `/tmp`, `/var/tmp` or `/dev/shm` |
+| [`hardcoded-secret`](#hardcoded-secret) | on, error | a password, token or key written in the code |
+| **Copies and ShellCheck** | | |
 | [`duplication`](#duplication) | on | a block of code that is a copy of another one |
 | [`shellcheck`](#shellcheck) | on when installed | ShellCheck's findings, as `SC1234` rules |
 | [`parse-error`](#parse-error) | always | a file that is not valid bash |
@@ -27,6 +44,10 @@ passes `cognitive-complexity`, a line of exactly 100 characters passes
 
 A function's [cognitive complexity](metrics.md#cognitive-complexity) is over
 the max. The default, 15, is SonarQube's usual threshold.
+
+The code outside functions is held to the same max, as `(top level)`: a
+script with no function at all is not exempt. Its finding is on the line of
+its first `if`, loop or operator that costs something.
 
 ```text
 deploy.sh:12 warning deploy::main has a cognitive complexity of 17 (max 15) [cognitive-complexity]
@@ -44,8 +65,8 @@ increments. They are the deepest structures:
 ## cyclomatic-complexity
 
 A function's [cyclomatic complexity](metrics.md#cyclomatic-complexity) is
-over the max. Off by default: cognitive complexity says more about
-readability. Turn it on when you want a bound on the test cases a function
+over the max, the code outside functions included. Off by default:
+cognitive complexity says more about readability. Turn it on when you want a bound on the test cases a function
 needs:
 
 ```yaml
@@ -72,11 +93,61 @@ loop in a loop in an `if` in a `case`.
 **Fix it.** As for cognitive complexity: early returns, and inner loops in
 functions of their own.
 
+## condition-complexity
+
+A condition holds more `&&` and `||` than the max (default 3, SonarQube's).
+
+```text
+check.sh:31:5 warning condition has 5 logical operators (max 3) [condition-complexity]
+```
+
+What counts as one condition:
+
+- the condition of an `if`, `elif`, `while` or `until`: the `&&` and `||`
+  between its commands, plus those inside its `[[ … ]]`, `(( … ))` and
+  `[ … -a … -o … ]`. `if [[ a && b ]] && c; then` has 2;
+- every other `[[ … ]]` and `(( … ))`, on its own.
+
+A chain of commands outside a condition, `mkdir -p d && cd d && make`, is
+not a condition: it runs steps, and the cognitive complexity counts it.
+
+`condition-complexity` is a measure rule: a baseline row holds the most
+operators tolerated in one condition of the function.
+
+**Fix it.** Name the parts: `local is_release=false; [[ … ]] && is_release=true`,
+or move the test into a function, `if is_deployable "$host"; then`.
+
+## function-parameters
+
+A function reads a positional parameter higher than the max (default 5):
+`$6`, `${10}`. A caller has to pass them all, in order, with no name to say
+which is which.
+
+```text
+lib.sh:12 warning backup::run takes 7 positional parameters (max 5) [function-parameters]
+```
+
+The value is the highest `$N` the function reads, in its body or in a
+`$( … )` in it, but not in the functions it declares, which count for
+themselves. `$0`, `$@`, `$*` and `$#` are not parameters. The code outside
+functions reads the script's arguments and is not checked.
+
+**Fix it.** Take options (`--host`, `--retries`), parsed with `getopts` or a
+`case`, or pass an array name (`local -n hosts=$1`).
+
 ## file-length
 
 A file has more lines than the max (default 1000, as in SonarQube).
 
 **Fix it.** Split the file into libraries that the script `source`s.
+
+## functions-per-file
+
+A file defines more functions than the max (default 30). Nested functions
+count. The finding is on line 1, for the whole file.
+
+**Fix it.** Group the functions by what they work on, one library per
+group: `lib/net.sh`, `lib/fs.sh`.
 
 ## line-length
 
@@ -154,6 +225,268 @@ until curl -fsS "$url"; do
   sleep 2
 done
 ```
+
+## missing-local
+
+A function assigns a variable it does not declare `local`. In bash every
+variable is global unless declared local: the assignment changes the
+caller's variable of the same name, or creates a global that the next call
+finds already set.
+
+```text
+sync.sh:22:7 warning host is assigned without local: it leaks out of sync::all [missing-local]
+```
+
+Every way of assigning counts, each name reported once per function, on
+its first assignment:
+
+| Assignment | Example |
+| --- | --- |
+| plain, append, array element | `n=1`, `list+=(x)`, `arr[0]=1` |
+| loop variable | `for host in …`, `select opt in …` |
+| arithmetic | `(( n += 2 ))`, `(( i++ ))`, `let n=1`, `$(( n = 1 ))`, `for ((i = 0; …))` |
+| builtins | `read -r a b`, `read -a arr`, `mapfile -t lines`, `readarray`, `printf -v out`, `getopts spec opt` |
+
+A name declared anywhere in the function with `local`, `declare` or
+`typeset` is local. `declare -g`, `export` and `readonly` make a global on
+purpose and are not reported. Neither are:
+
+- names with no lowercase letter (`RESULT`, `IFS`): by convention (Google's
+  shell style guide) they are globals and environment variables;
+- a prefix assignment, `IFS=, read -r a b`, which only lasts for its
+  command;
+- assignments in a subshell, `( … )` or `$( … )`, which cannot leak.
+
+A function declared inside another one is a scope of its own.
+
+**Fix it.** Declare the variables at the top of the function:
+`local host attempt`. A function that sets a global on purpose says so:
+`declare -g last_status=$?`, or an uppercase name.
+
+## strict-mode
+
+A script does not stop on errors: it does not turn on `errexit`
+(`set -e`), `nounset` (`set -u`) and, in bash, ksh and zsh, `pipefail`.
+Without them a failed command, an unset variable or a failure on the left
+of a pipe goes unnoticed, and the script carries on with what is left.
+
+```text
+backup.sh:1 warning script does not set nounset, pipefail: an error does not stop it; start it with set -euo pipefail [strict-mode]
+```
+
+A script is a file with a shebang (`#!`). A file without one is a library,
+sourced by scripts whose options it inherits, and is not checked. The
+options count when the shebang passes them (`#!/bin/bash -eu`,
+`#!/usr/bin/env -S bash -euo pipefail`) or when a `set` at the top level of
+the file turns them on, in any spelling: `set -euo pipefail`,
+`set -e -u -o pipefail`, `set -o errexit -o nounset`, over one or several
+lines. A later `set +u` turns one off again. A `set` inside a function
+(`main`) does not count: bashq cannot tell whether it runs first.
+
+**Fix it.** Put `set -euo pipefail` (`set -eu` in sh) right after the
+shebang.
+
+## function-naming
+
+A function name does not match the convention: by default,
+`^[a-z_][a-z0-9_]*(::[a-z_][a-z0-9_]*)*$`, lowercase words separated by
+`_`, with optional `::` namespaces, as in
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#function-names).
+
+```text
+lib.sh:3 warning function name fetchAll does not match ^[a-z_][a-z0-9_]*(::[a-z_][a-z0-9_]*)*$ [function-naming]
+```
+
+Set your own convention with `pattern`, a [Go regular
+expression](https://pkg.go.dev/regexp/syntax) the whole name must match:
+
+```yaml
+rules:
+  function-naming:
+    pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'   # lib.fetch_all
+```
+
+## function-comment
+
+A function longer than the max (default 20 lines) has no comment right
+above it. Below 20 lines a good name is often enough; above, a reader needs
+to know what the function does, what it takes and what it prints or returns
+without reading it all, as
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#function-comments)
+asks.
+
+```text
+sync.sh:12 warning sync::all is 32 lines long and has no comment above it: say what it does, its arguments and what it prints or returns (max 20) [function-comment]
+```
+
+The comment must be on the lines right above the function, with no blank
+line in between. ShellCheck directives (`# shellcheck disable=…`) do not
+count as a comment, but a comment above them does.
+
+**Fix it.**
+
+```bash
+# Uploads <version> to every host, then switches them to it.
+# Arguments: [-n] <version> <host>...; -n prints instead.
+# Returns 1 when an upload fails, 2 on bad usage.
+deploy::main() {
+```
+
+## commented-code
+
+A block of comment lines holds code. Commented-out code rots: nobody knows
+whether it still works, or why it was turned off. Version control keeps the
+old code; delete it.
+
+```text
+cleanup.sh:40 warning commented-out code: delete it, version control keeps it [commented-code]
+```
+
+Most English sentences are valid bash, a command and its arguments, so a
+comment is code only when it parses and holds something prose does not:
+
+- an assignment (`# retries=3`), a declaration with a value
+  (`# export PATH=…`);
+- a compound command (`# if [[ -n $x ]]; then`, `# for f in *; do`), a test
+  (`# [[ -f $f ]] || exit`), a function header (`# old_main() {`), a keyword
+  alone (`# fi`, `# done`);
+- a pipe or a list where one side is code, or both are commands bashq knows
+  (`# cat file | sort`, `# make && make install`);
+- a command bashq knows (`echo`, `rm`, `git`, `curl`… or a function of the
+  file) with an option, an expansion, a `"string"` or a redirection
+  (`# rm -rf "$dir"`, `# echo "$x"`).
+
+Prose is not reported: a sentence (a capital, then a full stop), a usage
+line with `<placeholders>`, a phrase in parentheses, a table drawn with
+`|`, a known command with plain words (`# cd into the build directory`).
+Trailing comments, the shebang and directives (`shellcheck`, `vim:`) are
+never code. A block is reported once, on its first line of code.
+
+**Fix it.** Delete the code. If it documents how to call something, say so
+in prose, or write it as an example: `# Example: deploy.sh -n 1.2 web1`.
+
+## todo-comment
+
+A comment holds `TODO`, `FIXME`, `XXX` or `HACK`, as a word. Off by
+default, with severity `note`: turn it on to see the work left, or to
+forbid new markers with a baseline.
+
+```yaml
+rules:
+  todo-comment: {enabled: true}
+```
+
+**Fix it.** Do the work, or open an issue and link it from the comment.
+
+## dynamic-code
+
+`eval`, or `sh -c`, `bash -c`… (also through `sudo` or `env`), runs a
+string built at run time. Whatever the variables hold, quotes, `;` and
+`$( … )` included, runs as code: a file name with a `;` in it is a command.
+
+```text
+build.sh:12:3 warning eval runs a string built at run time as code: run the command itself, with its arguments in an array [dynamic-code]
+```
+
+Reported when the string has an expansion: `eval "$cmd"`,
+`eval "$(ssh-agent -s)"`, `bash -c "cd $dir && make"`. A literal string,
+`eval 'set -- a b'` or `bash -c 'echo "$1"' _ "$value"`, is not: the values
+reach it as arguments, never as code.
+
+**Fix it.** Build the command as an array and run it: `cmd=(rsync -a "$src")`,
+then `"${cmd[@]}"`. For `sh -c`, pass the values as arguments:
+`sh -c 'cd "$1" && make' _ "$dir"`. For tools that print shell code to
+evaluate (`ssh-agent`, `direnv`), accept the finding in the baseline.
+
+## remote-code
+
+Code is downloaded and run in one go, without being read or checked:
+
+- `curl … | bash`, `wget -O- … | sudo sh -s -- --yes`, through other
+  stages too (`curl … | tee log | bash`), or into an interpreter reading
+  its standard input (`| python3 -`);
+- `bash <(curl …)`, `bash < <(curl …)`, `source <(curl …)`,
+  `. <(wget -O- …)`;
+- `eval "$(curl …)"`, `sh -c "$(curl …)"`.
+
+```text
+install.sh:8 error downloaded code runs unread: download it to a file, check its checksum or signature, then run it [remote-code]
+```
+
+A compromised or spoofed server, or a download cut halfway, runs on your
+machine with your rights, often root. The severity is `error`.
+
+Downloading to a file and running that file is not reported, nor is
+`curl … | jq`, `curl … | python3 -m json.tool`, or `| bash -c '…'`, which
+does not run its input.
+
+**Fix it.**
+
+```bash
+curl -fsSLo install.sh "https://example.com/install-${version}.sh"
+echo "${expected_sha256}  install.sh" | sha256sum -c -
+bash install.sh
+```
+
+## hardcoded-tmp
+
+A path inside `/tmp`, `/var/tmp` or `/dev/shm` is written in the code:
+`/tmp/app.log`, `"/tmp/build-$$"`. Every user can write there: another one
+can create the file first, as a link to one of your files that the script
+then overwrites, or as a file of theirs that it then reads. Two runs at
+once also share it.
+
+```text
+release.sh:5:9 warning /tmp/release.lock is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
+```
+
+Arguments, assignments and redirections are checked. Not reported: the
+directories themselves (`cd /tmp`, `mktemp -p /tmp`), `mktemp`'s templates
+(`mktemp /tmp/app.XXXXXX`), the default of an expansion
+(`${TMPDIR:-/tmp}`), paths built from a variable (`"$tmp/out"`), and
+heredoc bodies, which are text.
+
+**Fix it.**
+
+```bash
+tmp="$(mktemp -d)"
+trap 'rm -rf "${tmp}"' EXIT
+echo x >"${tmp}/out.log"
+```
+
+## hardcoded-secret
+
+A secret is written in the code. Anyone who can read the script, its
+history or its CI logs has it, and changing it means changing the code.
+The severity is `error`.
+
+```text
+db.sh:4 error DB_PASSWORD holds a secret written in the code: read it from the environment or a secret store [hardcoded-secret]
+```
+
+Reported, one finding per line:
+
+- an assignment of a literal to a variable whose name ends in `PASSWORD`,
+  `PASSPHRASE`, `SECRET`, `TOKEN`, `API_KEY`, `ACCESS_KEY`, `SECRET_KEY`,
+  `PRIVATE_KEY`, `CLIENT_SECRET` or `CREDENTIALS`, in any case, through
+  `local`, `export` and `declare` too;
+- a literal given to an option of that name: `--password=hunter2`,
+  `--token=…`;
+- anywhere, heredoc bodies and comments included, a value with the format
+  of a known credential: AWS access keys, GitHub, GitLab and Slack tokens,
+  Google API, Stripe and Anthropic keys, private keys
+  (`-----BEGIN … PRIVATE KEY-----`), and passwords in URLs
+  (`https://user:password@host`).
+
+A value with an expansion comes from elsewhere and is not reported:
+`TOKEN="$(vault read …)"`, `PASSWORD="${PASSWORD:?}"`, `--password="$pw"`.
+Nor are empty values, names that only start like a secret (`TOKEN_FILE`,
+`PASSWORD_URL`), or `passwd`, which is `/etc/passwd` far more often than a
+password.
+
+**Fix it.** Read the secret from the environment (`: "${DB_PASSWORD:?set
+DB_PASSWORD}"`), a file outside the repository, or a secret store, and
+revoke the one that was committed: it stays in the history.
 
 ## duplication
 
