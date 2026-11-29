@@ -14,10 +14,15 @@ SonarQube, for the language SonarQube's free edition does not analyse.
   annotates a function.
 - **Find copies**: blocks of code duplicated within a script or across
   scripts, whatever their indentation, quoting style or comments.
-- **Gate** with `bashq check`. It applies thresholds, flags lines over 100
-  characters and loops with no bound (`while true`), merges in ShellCheck's
+- **Gate** with `bashq check`. It applies thresholds, merges in ShellCheck's
   findings, and fails on new issues only: a baseline keeps today's debt, and
-  that baseline can only shrink.
+  that baseline can only shrink. Beyond the measures, [24 rules](docs/rules.md)
+  check what ShellCheck does not: variables that leak out of functions
+  without `local`, scripts without `set -euo pipefail`, conditions with too
+  many `&&`, commented-out code, long functions with no comment, lines over
+  100 characters, loops with no bound (`while true`), and security:
+  `curl | bash`, `eval` of a variable, fixed paths in `/tmp`, secrets in
+  the code.
 - **Report** as text, JSON, SARIF (GitHub code scanning), GitHub
   annotations, SonarQube's generic issues, or Prometheus metrics for a
   Grafana dashboard.

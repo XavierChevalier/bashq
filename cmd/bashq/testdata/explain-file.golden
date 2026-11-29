@@ -1,7 +1,7 @@
 deploy::main examples/deploy/deploy.sh:12: cognitive complexity 17, cyclomatic 9, 32 lines, nesting 4
 
   12     │ deploy::main() {
-  13     │   local dry_run=false
+  13     │   local dry_run=false host attempt
   14 +1  │   if [[ "${1:-}" == "-n" ]]; then  # +1 if
   15     │     dry_run=true
   16     │     shift

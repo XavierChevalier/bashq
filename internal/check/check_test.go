@@ -12,6 +12,7 @@ import (
 
 // complex is a function of cognitive complexity 6.
 const complex = `f() {
+  local a
   for a in "$@"; do
     if [[ -n $a ]]; then
       while b; do c; done
@@ -236,7 +237,7 @@ func TestCountRulesInTheBaseline(t *testing.T) {
 
 func TestLineLength(t *testing.T) {
 	wide := "  echo " + strings.Repeat("x", 30)
-	project(t, map[string]string{"a.sh": "#!/usr/bin/env bash\nf() {\n" + wide + "\n" + wide + "x\n}\n" + wide + "\n"})
+	project(t, map[string]string{"a.sh": "# Long lines.\nf() {\n" + wide + "\n" + wide + "x\n}\n" + wide + "\n"})
 	cfg := cfgWith(t, "rules:\n  line-length: {max: 36}\nshellcheck: {enabled: never}\n")
 	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
 	if err != nil {

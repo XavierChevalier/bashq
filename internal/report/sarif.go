@@ -147,6 +147,36 @@ func sarif(w io.Writer, r *check.Report, version string) error {
 
 // sonar writes SonarQube's generic issue import format, for
 // sonar.externalIssuesReportPaths.
+// sonarImpact classifies a rule the way SonarQube does: its clean code
+// attribute, the software quality it hurts, and how much.
+func sonarImpact(id string) (attribute, quality, severity string) {
+	switch {
+	case check.IsShellCheck(id):
+		return "LOGICAL", "RELIABILITY", "MEDIUM"
+	}
+	switch id {
+	case "duplication":
+		return "DISTINCT", "MAINTAINABILITY", "MEDIUM"
+	case "parse-error":
+		return "LOGICAL", "RELIABILITY", "HIGH"
+	case "missing-local", "strict-mode", "unbounded-loop":
+		return "LOGICAL", "RELIABILITY", "MEDIUM"
+	case "function-naming":
+		return "IDENTIFIABLE", "MAINTAINABILITY", "LOW"
+	case "line-length":
+		return "FORMATTED", "MAINTAINABILITY", "LOW"
+	case "commented-code", "function-comment":
+		return "CLEAR", "MAINTAINABILITY", "LOW"
+	case "todo-comment":
+		return "COMPLETE", "MAINTAINABILITY", "INFO"
+	case "dynamic-code", "hardcoded-tmp":
+		return "TRUSTWORTHY", "SECURITY", "MEDIUM"
+	case "remote-code", "hardcoded-secret":
+		return "TRUSTWORTHY", "SECURITY", "HIGH"
+	}
+	return "FOCUSED", "MAINTAINABILITY", "MEDIUM"
+}
+
 func sonar(w io.Writer, r *check.Report) error {
 	type impact struct {
 		SoftwareQuality string `json:"softwareQuality"`
@@ -177,15 +207,7 @@ func sonar(w io.Writer, r *check.Report) error {
 
 	rules := []rule{}
 	for _, id := range usedRules(r.New) {
-		attribute, quality, severity := "FOCUSED", "MAINTAINABILITY", "MEDIUM"
-		switch {
-		case id == "duplication":
-			attribute = "DISTINCT"
-		case id == "parse-error":
-			attribute, quality, severity = "LOGICAL", "RELIABILITY", "HIGH"
-		case check.IsShellCheck(id):
-			attribute, quality = "LOGICAL", "RELIABILITY"
-		}
+		attribute, quality, severity := sonarImpact(id)
 		rules = append(rules, rule{
 			ID: id, Name: ruleSummary(id), Description: ruleHelp(id), EngineID: "bashq",
 			CleanCodeAttribute: attribute, Impacts: []impact{{quality, severity}},

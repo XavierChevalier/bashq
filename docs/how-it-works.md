@@ -4,7 +4,8 @@
 
 ```text
 paths ─▶ discover ─▶ parse (mvdan/sh) ─┬─▶ metrics ─┐
-                      in parallel      └─▶ dup ─────┼─▶ rules ─▶ baseline ─▶ report
+                      in parallel      ├─▶ inspect ─┤
+                                       └─▶ dup ─────┼─▶ rules ─▶ baseline ─▶ report
                                        shellcheck ──┘
 ```
 
@@ -18,15 +19,21 @@ paths ─▶ discover ─▶ parse (mvdan/sh) ─┬─▶ metrics ─┐
    walker carries the nesting level and records each increment with its
    position, which is what `bashq explain` prints, and the loops whose
    condition never ends them. The width of each line is read on the text.
-4. **Find duplicates** (`dup`): print every simple command back in canonical
+4. **Inspect** (`internal/check`): the rules that read more than measures
+   walk the same tree, in the same worker: the variables of each function
+   (`missing-local`, `function-parameters`), conditions, `set` at the top
+   level, `eval` and pipes into a shell, words starting with `/tmp/`,
+   secrets, and the comments (`commented-code`, `function-comment`,
+   `todo-comment`). They yield candidate findings, before the settings.
+5. **Find duplicates** (`dup`): print every simple command back in canonical
    form, hash windows of consecutive units, then extend each match as far as
    both copies stay equal ([details](metrics.md#duplicated-lines)).
-5. **ShellCheck** (`internal/check`): `shellcheck --format=json1` on batches
+6. **ShellCheck** (`internal/check`): `shellcheck --format=json1` on batches
    of files, in parallel. Each comment becomes a finding attributed to the
    function around its line.
-6. **Rules and baseline** (`internal/check`): compare the measures with the
-   thresholds, then the findings with the baseline.
-7. **Report** (`internal/report`): text, JSON, SARIF, Sonar, GitHub,
+7. **Rules and baseline** (`internal/check`): compare the measures and the
+   candidates with the thresholds, then the findings with the baseline.
+8. **Report** (`internal/report`): text, JSON, SARIF, Sonar, GitHub,
    Prometheus.
 
 Nothing is cached, and nothing runs but ShellCheck. bashq never executes
