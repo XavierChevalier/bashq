@@ -100,11 +100,11 @@ func TestBaselineFlow(t *testing.T) {
 	dir := t.TempDir()
 	baseline := filepath.Join(dir, "baseline.tsv")
 	out, code := bashq(t, "baseline", "--config", testConfig, "--baseline", baseline, "examples/deploy")
-	if code != exitOK || !strings.Contains(out, "2 rows for 2 issues") {
+	if code != exitOK || !strings.Contains(out, "3 rows for 3 issues") {
 		t.Fatalf("baseline: %d %s", code, out)
 	}
 	out, code = bashq(t, "check", "--config", testConfig, "--baseline", baseline, "examples/deploy")
-	if code != exitOK || !strings.Contains(out, "2 baselined") {
+	if code != exitOK || !strings.Contains(out, "3 baselined") {
 		t.Errorf("check with baseline: %d %s", code, out)
 	}
 	out, code = bashq(t, "check", "--config", testConfig, "--baseline", baseline, "--no-baseline", "examples/deploy")

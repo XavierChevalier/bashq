@@ -83,6 +83,8 @@ func TestRemoteDynamicCode(t *testing.T) {
 		{"options with values", "f() {\n  ssh -p 2222 -i key -o BatchMode=yes \"$host\" \"cd $dir\"\n}\n", "2:f"},
 		{"a variable host, a static command", "ssh \"$host\" systemctl restart app\nssh -l \"$user\" \"$host\" 'uptime'\n", ""},
 		{"no command", "ssh \"$host\"\n", ""},
+		{"options in an array before the host", "readonly SSH_OPTS=(-o ConnectTimeout=10)\nssh \"${SSH_OPTS[@]}\" \"$host\" uptime\n", ""},
+		{"options in an array, a dynamic command", "readonly SSH_OPTS=(-o ConnectTimeout=10)\nssh \"${SSH_OPTS[@]}\" \"$host\" \"rm $f\"\n", "2:(top level)"},
 		{"values quoted with printf %q", "ssh \"$host\" \"bash -s -- $(printf '%q ' \"$dir\" \"$v\")\" < remote.sh\n", ""},
 		{"values quoted with @Q", "ssh \"$host\" \"rm -rf ${dir@Q}\"\n", ""},
 		{"printf without %q is no quoting", "ssh \"$host\" \"rm $(printf '%s' \"$dir\")\"\n", "1:(top level)"},

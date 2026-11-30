@@ -616,10 +616,12 @@ func securitynetRemoteCode(in *inspector) {
 		return
 	}
 	report := func(c *syntax.CallExpr, msg string) { in.add("remote-dynamic-code", c.Pos(), 1, msg) }
+	// Options kept in a variable ("${SSH_OPTS[@]}") come before the host.
+	values := reliabilityOptionValues(in.tree)
 	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		switch name {
 		case "ssh":
-			for _, w := range securitynetAfterOperand(args, securitynetSSHValues) {
+			for _, w := range securitynetAfterOperand(reliabilityExpand(args, values), securitynetSSHValues) {
 				if _, ok := static(w); !ok && !securitynetShellQuoted(w) {
 					report(c, "ssh runs a string built at run time on the host, whose shell parses the values again: quote them with printf %q, or pass them to a script on the host")
 					return

@@ -8,28 +8,38 @@
     {
       "rule": "cognitive-complexity",
       "path": "examples/deploy/deploy.sh",
-      "line": 12,
-      "end_line": 43,
+      "line": 15,
+      "end_line": 49,
       "function": "deploy::main",
-      "value": 17,
+      "value": 19,
       "max": 15,
       "severity": "warning",
-      "message": "deploy::main has a cognitive complexity of 17 (max 15)"
+      "message": "deploy::main has a cognitive complexity of 19 (max 15)"
     },
     {
       "rule": "duplication",
       "path": "examples/deploy/rollback.sh",
-      "line": 8,
-      "end_line": 30,
+      "line": 9,
+      "end_line": 33,
       "function": "rollback::switch",
       "value": 1,
       "severity": "warning",
-      "message": "23 lines duplicate examples/deploy/deploy.sh:46-68",
+      "message": "25 lines duplicate examples/deploy/deploy.sh:52-76",
       "related": {
         "path": "examples/deploy/deploy.sh",
-        "line": 46,
-        "end_line": 68
+        "line": 52,
+        "end_line": 76
       }
+    },
+    {
+      "rule": "identical-functions",
+      "path": "examples/deploy/rollback.sh",
+      "line": 9,
+      "col": 1,
+      "function": "rollback::switch",
+      "value": 1,
+      "severity": "warning",
+      "message": "rollback::switch has the same body as deploy::switch at examples/deploy/deploy.sh:52: keep one, in a library both source"
     }
   ]
 }

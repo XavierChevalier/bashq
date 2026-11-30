@@ -2,24 +2,24 @@
   "files": [
     {
       "path": "examples/deploy/rollback.sh",
-      "lines": 33,
-      "code_lines": 26,
-      "comment_lines": 3,
-      "cognitive": 1,
-      "cyclomatic": 4,
+      "lines": 41,
+      "code_lines": 32,
+      "comment_lines": 4,
+      "cognitive": 2,
+      "cyclomatic": 5,
       "functions": [
         {
           "name": "rollback::switch",
-          "line": 8,
-          "end_line": 27,
-          "lines": 20,
+          "line": 9,
+          "end_line": 29,
+          "lines": 21,
           "cognitive": 1,
           "cyclomatic": 2,
           "max_nesting": 1,
-          "max_nesting_line": 19,
+          "max_nesting_line": 21,
           "increments": [
             {
-              "line": 19,
+              "line": 21,
               "col": 3,
               "kind": "if",
               "nesting": 0,
@@ -29,8 +29,8 @@
         },
         {
           "name": "journalctl_tail",
-          "line": 29,
-          "end_line": 31,
+          "line": 32,
+          "end_line": 34,
           "lines": 3,
           "cognitive": 0,
           "cyclomatic": 1,
@@ -42,13 +42,21 @@
       "top_level": {
         "name": "(top level)",
         "line": 1,
-        "end_line": 33,
-        "lines": 33,
-        "cognitive": 0,
-        "cyclomatic": 1,
-        "max_nesting": 0,
-        "max_nesting_line": 0,
-        "increments": []
+        "end_line": 41,
+        "lines": 41,
+        "cognitive": 1,
+        "cyclomatic": 2,
+        "max_nesting": 1,
+        "max_nesting_line": 36,
+        "increments": [
+          {
+            "line": 36,
+            "col": 1,
+            "kind": "if",
+            "nesting": 0,
+            "cost": 1
+          }
+        ]
       },
       "duplicated_lines": 0
     }
