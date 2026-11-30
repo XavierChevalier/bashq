@@ -147,34 +147,56 @@ func sarif(w io.Writer, r *check.Report, version string) error {
 
 // sonar writes SonarQube's generic issue import format, for
 // sonar.externalIssuesReportPaths.
+// securityRules are the rules about security: SonarQube's SECURITY quality.
+var securityRules = map[string]bool{}
+
+func init() {
+	for _, name := range strings.Fields(`dynamic-code remote-code hardcoded-tmp hardcoded-secret
+		tls-verification-disabled host-key-verification-disabled clear-text-protocol remote-dynamic-code
+		permissive-permissions secret-on-command-line secret-echoed secret-read-visible xtrace-with-secrets
+		weak-hash weak-cipher insecure-random unsafe-mktemp relative-path-entry source-from-untrusted
+		archive-extraction unauthenticated-packages unpinned-dependency npm-install-scripts
+		docker-privileged hardcoded-ip hardcoded-uri sudo-in-script setuid`) {
+		securityRules[name] = true
+	}
+}
+
 // sonarImpact classifies a rule the way SonarQube does: its clean code
-// attribute, the software quality it hurts, and how much.
+// attribute, the software quality it hurts, and how much (from the rule's
+// severity: error is HIGH, warning MEDIUM, note LOW).
 func sonarImpact(id string) (attribute, quality, severity string) {
-	switch {
-	case check.IsShellCheck(id):
+	if check.IsShellCheck(id) {
 		return "LOGICAL", "RELIABILITY", "MEDIUM"
+	}
+	severity = "MEDIUM"
+	if r, ok := check.Lookup(id); ok {
+		switch r.Severity {
+		case "error":
+			severity = "HIGH"
+		case "note":
+			severity = "LOW"
+		}
 	}
 	switch id {
-	case "duplication":
-		return "DISTINCT", "MAINTAINABILITY", "MEDIUM"
-	case "parse-error":
-		return "LOGICAL", "RELIABILITY", "HIGH"
-	case "missing-local", "strict-mode", "unbounded-loop":
-		return "LOGICAL", "RELIABILITY", "MEDIUM"
-	case "function-naming":
-		return "IDENTIFIABLE", "MAINTAINABILITY", "LOW"
-	case "line-length":
-		return "FORMATTED", "MAINTAINABILITY", "LOW"
-	case "commented-code", "function-comment":
-		return "CLEAR", "MAINTAINABILITY", "LOW"
-	case "todo-comment":
+	case "duplication", "identical-functions", "duplicate-function", "duplicated-string":
+		return "DISTINCT", "MAINTAINABILITY", severity
+	case "function-naming", "variable-naming", "constant-naming":
+		return "IDENTIFIABLE", "MAINTAINABILITY", severity
+	case "line-length", "formatting", "indentation", "trailing-whitespace", "final-newline",
+		"then-do-same-line", "one-statement-per-line", "braced-variables":
+		return "FORMATTED", "MAINTAINABILITY", severity
+	case "commented-code", "function-comment", "file-comment", "function-comment-sections":
+		return "CLEAR", "MAINTAINABILITY", severity
+	case "todo-comment", "todo-format":
 		return "COMPLETE", "MAINTAINABILITY", "INFO"
-	case "dynamic-code", "hardcoded-tmp":
-		return "TRUSTWORTHY", "SECURITY", "MEDIUM"
-	case "remote-code", "hardcoded-secret":
-		return "TRUSTWORTHY", "SECURITY", "HIGH"
 	}
-	return "FOCUSED", "MAINTAINABILITY", "MEDIUM"
+	if securityRules[id] {
+		return "TRUSTWORTHY", "SECURITY", severity
+	}
+	if r, ok := check.Lookup(id); ok && r.Kind == check.Measure {
+		return "FOCUSED", "MAINTAINABILITY", severity
+	}
+	return "LOGICAL", "RELIABILITY", severity
 }
 
 func sonar(w io.Writer, r *check.Report) error {
