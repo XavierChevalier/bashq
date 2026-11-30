@@ -166,7 +166,7 @@ var Catalog = []Rule{
 	{Name: "final-newline", Summary: "a file does not end with a line feed", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "then-do-same-line", Summary: "then or do alone on its line", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "one-statement-per-line", Summary: "several commands on one line, separated by ;", Kind: Count, Severity: "note", DefaultEnabled: true},
-	{Name: "braced-variables", Summary: "an expansion without braces: $var instead of ${var}", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "braced-variables", Summary: "an expansion without braces: $var instead of ${var}", Kind: Count, Severity: "note", DefaultEnabled: false},
 	{Name: "test-brackets", Summary: "[ … ] or test in a bash script instead of [[ … ]]", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "alias-in-script", Summary: "an alias in a script: use a function", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "string-as-array", Summary: "a list of words in a string, split unquoted: use an array", Kind: Count, Severity: "warning", DefaultEnabled: true},

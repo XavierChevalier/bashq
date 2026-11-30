@@ -108,7 +108,7 @@ trailing-whitespace             on     -     a line ends with blanks
 final-newline                   on     -     a file does not end with a line feed
 then-do-same-line               on     -     then or do alone on its line
 one-statement-per-line          on     -     several commands on one line, separated by ;
-braced-variables                on     -     an expansion without braces: $var instead of ${var}
+braced-variables                off    -     an expansion without braces: $var instead of ${var}
 test-brackets                   on     -     [ … ] or test in a bash script instead of [[ … ]]
 alias-in-script                 on     -     an alias in a script: use a function
 string-as-array                 on     -     a list of words in a string, split unquoted: use an array

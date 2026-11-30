@@ -126,7 +126,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`final-newline`](#final-newline) | on, note | a file does not end with a line feed |
 | [`then-do-same-line`](#then-do-same-line) | on, note | then or do alone on its line |
 | [`one-statement-per-line`](#one-statement-per-line) | on, note | several commands on one line, separated by ; |
-| [`braced-variables`](#braced-variables) | on, note | an expansion without braces: $var instead of ${var} |
+| [`braced-variables`](#braced-variables) | off, note | an expansion without braces: $var instead of ${var} |
 | [`test-brackets`](#test-brackets) | on, note | [ … ] or test in a bash script instead of [[ … ]] |
 | [`alias-in-script`](#alias-in-script) | on | an alias in a script: use a function |
 | [`string-as-array`](#string-as-array) | on | a list of words in a string, split unquoted: use an array |
@@ -2729,9 +2729,15 @@ One finding per line, at its first unbraced expansion. Not reported:
   variables need no `$` at all;
 - text: single quotes and quoted heredocs (`<<'EOF'`).
 
-This rule is noisy on code that did not follow the convention from the
-start: turn it off, or accept the existing findings in the
-[baseline](baseline.md), if braces are not your convention.
+Off by default: it reports nearly every line of code that did not follow
+the convention from the start (5,165 findings on 158 system scripts).
+Turn it on when braces are your convention, and accept the existing
+findings in the [baseline](baseline.md):
+
+```yaml
+rules:
+  braced-variables: {enabled: true}
+```
 
 **Fix it.** Write `"${name}"`. In arithmetic, drop the `$`: `$(( n + 1 ))`.
 

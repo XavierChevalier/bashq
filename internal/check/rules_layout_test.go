@@ -183,3 +183,22 @@ func TestFormatting(t *testing.T) {
 		t.Errorf("invalid option: want a configuration error")
 	}
 }
+
+// braced-variables is off by default: it reports every $var of most
+// scripts, and only projects that adopt the convention turn it on.
+func TestBracedVariablesIsOffByDefault(t *testing.T) {
+	project(t, map[string]string{"a.sh": "echo \"$x\"\n"})
+	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"a.sh"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range r.New {
+		if f.Rule == "braced-variables" {
+			t.Errorf("braced-variables runs by default: %s", f.Message)
+		}
+	}
+	r, _ = Run(Options{Config: cfgWith(t, "rules:\n  braced-variables: {enabled: true}\nshellcheck: {enabled: never}\n"), Paths: []string{"a.sh"}})
+	if got := rules(r.New); !strings.Contains(got, "braced-variables@a.sh") {
+		t.Errorf("enabled in the configuration: findings = %s", got)
+	}
+}
