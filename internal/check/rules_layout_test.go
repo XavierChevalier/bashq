@@ -153,8 +153,8 @@ func TestIndentation(t *testing.T) {
 	if _, got := findingsOf(t, "indentation", "f() {\n   echo\n}\n", "rules:\n  indentation: {options: {indent: \"0\"}}\n"); got != "2:f" {
 		t.Errorf("0 means tabs: %q", got)
 	}
-	if _, got := findingsOf(t, "indentation", "f() {\n   echo\n}\n", "rules:\n  indentation: {options: {indent: wide}}\n"); got != "" {
-		t.Errorf("invalid option: %q", got)
+	if _, err := Resolve(cfgWith(t, "rules:\n  indentation: {options: {indent: wide}}\n")); err == nil {
+		t.Errorf("invalid option: want a configuration error")
 	}
 }
 
@@ -179,7 +179,7 @@ func TestFormatting(t *testing.T) {
 	if got != "2:f" || !strings.HasSuffix(fs[0].Message, "(2 lines differ from here): run shfmt -w a.sh") {
 		t.Errorf("spaces in tab mode: %q %+v", got, fs)
 	}
-	if _, got := findingsOf(t, "formatting", "echo   hi\n", "rules:\n  formatting: {options: {indent: x}}\n"); got != "" {
-		t.Errorf("invalid option: %q", got)
+	if _, err := Resolve(cfgWith(t, "rules:\n  formatting: {options: {indent: x}}\n")); err == nil {
+		t.Errorf("invalid option: want a configuration error")
 	}
 }

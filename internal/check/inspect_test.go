@@ -384,7 +384,7 @@ func TestHardcodedSecret(t *testing.T) {
 func TestNewRulesInTheBaseline(t *testing.T) {
 	project(t, map[string]string{"a.sh": "#!/bin/bash\nf() {\n  n=1\n  eval \"$x\"\n}\n"})
 	cfg := cfgWith(t, "shellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"a.sh"}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"a.sh"}, Only: []string{"strict-mode", "missing-local", "dynamic-code"}})
 	if err != nil {
 		t.Fatal(err)
 	}

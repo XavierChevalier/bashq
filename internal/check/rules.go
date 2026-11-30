@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/XavierChevalier/bashq/internal/config"
@@ -181,6 +182,31 @@ var Catalog = []Rule{
 	{Name: "baseline-stale", Summary: "a baseline row tolerates more than the code needs: lower it", Kind: Count, Severity: "error", DefaultEnabled: true},
 }
 
+// optionChecks validate the values of the options, by option name.
+var optionChecks = map[string]func(string) error{
+	// indent: a number of spaces from 1 to 16, or tab (0 is tab, as in shfmt).
+	"indent": func(v string) error {
+		if v == "tab" {
+			return nil
+		}
+		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 16 {
+			return fmt.Errorf("want a number of spaces from 1 to 16, or tab")
+		}
+		return nil
+	},
+	// target: a bash version, major.minor.
+	"target": func(v string) error {
+		major, minor, ok := strings.Cut(v, ".")
+		if _, err := strconv.Atoi(major); err != nil || !ok {
+			return fmt.Errorf("want a bash version: major.minor, such as 4.4")
+		}
+		if _, err := strconv.Atoi(minor); err != nil {
+			return fmt.Errorf("want a bash version: major.minor, such as 4.4")
+		}
+		return nil
+	},
+}
+
 // Lookup returns the rule named name. ShellCheck codes (SC2086) are the
 // shellcheck rule.
 func Lookup(name string) (Rule, bool) {
@@ -269,6 +295,11 @@ func Resolve(cfg *config.Config) (*Settings, error) {
 		for _, k := range keys {
 			if _, ok := r.Options[k]; !ok {
 				return nil, fmt.Errorf("rule %s has no option %q", name, k)
+			}
+			if check := optionChecks[k]; check != nil {
+				if err := check(rc.Options[k]); err != nil {
+					return nil, fmt.Errorf("rule %s: option %s is %q: %v", name, k, rc.Options[k], err)
+				}
 			}
 			s.options[name][k] = rc.Options[k]
 		}

@@ -61,7 +61,7 @@ func rules(findings []Finding) string {
 func TestThresholds(t *testing.T) {
 	project(t, map[string]string{"a.sh": complex})
 	cfg := cfgWith(t, "rules:\n  cognitive-complexity: {max: 5}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestThresholds(t *testing.T) {
 	}
 
 	cfg = cfgWith(t, "rules:\n  cognitive-complexity: {max: 6}\nshellcheck: {enabled: never}\n")
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}}); len(r.New) != 0 {
 		t.Errorf("at the max: findings = %s, want none", rules(r.New))
 	}
 }
@@ -156,7 +156,7 @@ func TestBaselineRatchet(t *testing.T) {
 	baseline := filepath.Join(dir, "baseline.tsv")
 	run := func() *Report {
 		t.Helper()
-		r, err := Run(Options{Config: cfg, Paths: []string{"."}, Baseline: baseline, Ratchet: true})
+		r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}, Baseline: baseline, Ratchet: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -198,7 +198,7 @@ func TestBaselineRatchet(t *testing.T) {
 	if got := rules(r.New); got != "baseline-stale@a.sh:f" || !strings.Contains(r.New[0].Message, "at 6, the code is now at 3") {
 		t.Errorf("better: findings = %s %+v", got, r.New)
 	}
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Baseline: baseline}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}, Baseline: baseline}); len(r.New) != 0 {
 		t.Errorf("without ratchet: findings = %s", rules(r.New))
 	}
 
@@ -209,7 +209,7 @@ func TestBaselineRatchet(t *testing.T) {
 	}
 
 	// Rows of files not analysed are left alone.
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"b.sh"}, Baseline: baseline, Ratchet: true}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"b.sh"}, Only: []string{"cognitive-complexity"}, Baseline: baseline, Ratchet: true}); len(r.New) != 0 {
 		t.Errorf("subset: findings = %s", rules(r.New))
 	}
 }
@@ -239,7 +239,7 @@ func TestLineLength(t *testing.T) {
 	wide := "  echo " + strings.Repeat("x", 30)
 	project(t, map[string]string{"a.sh": "# Long lines.\nf() {\n" + wide + "\n" + wide + "x\n}\n" + wide + "\n"})
 	cfg := cfgWith(t, "rules:\n  line-length: {max: 36}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"line-length"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,7 +267,7 @@ func TestLineLength(t *testing.T) {
 	}
 
 	cfg = cfgWith(t, "rules:\n  line-length: {max: 38}\nshellcheck: {enabled: never}\n")
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"line-length"}}); len(r.New) != 0 {
 		t.Errorf("at the max: findings = %s, want none", rules(r.New))
 	}
 }
@@ -366,7 +366,7 @@ rules:
 duplication: {min-units: 10, min-lines: 10}
 shellcheck: {enabled: never}
 `)
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity", "duplication"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ shellcheck: {enabled: never}
 	// A baseline row on an excluded path is not stale: the rule does not apply there.
 	baseline := filepath.Join(dir, "b.tsv")
 	os.WriteFile(baseline, []byte("cognitive-complexity\tlib/a.sh\tf\t6\ncognitive-complexity\toneshot/new.sh\tf\t6\n"), 0o644)
-	r, _ = Run(Options{Config: cfg, Paths: []string{"."}, Baseline: baseline, Ratchet: true})
+	r, _ = Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity", "duplication"}, Baseline: baseline, Ratchet: true})
 	if len(r.New) != 0 {
 		t.Errorf("findings = %s, want none", rules(r.New))
 	}

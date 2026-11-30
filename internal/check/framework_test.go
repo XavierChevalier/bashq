@@ -25,6 +25,26 @@ func TestRuleOptions(t *testing.T) {
 			t.Errorf("%q: err = %v, want an unknown option", bad, err)
 		}
 	}
+	// A bad value is an error too, not a rule silently turned off.
+	for _, bad := range []string{
+		"rules:\n  formatting: {options: {indent: \"wide\"}}\n",
+		"rules:\n  indentation: {options: {indent: \"17\"}}\n",
+		"rules:\n  bash-version: {options: {target: \"four\"}}\n",
+		"rules:\n  bash-version: {options: {target: \"4\"}}\n",
+	} {
+		if _, err := Resolve(cfgWith(t, bad)); err == nil || !strings.Contains(err.Error(), "option") {
+			t.Errorf("%q: err = %v, want a bad option value", bad, err)
+		}
+	}
+	for _, good := range []string{
+		"rules:\n  formatting: {options: {indent: tab}}\n",
+		"rules:\n  indentation: {options: {indent: \"4\"}}\n",
+		"rules:\n  bash-version: {options: {target: \"5.1\"}}\n",
+	} {
+		if _, err := Resolve(cfgWith(t, good)); err != nil {
+			t.Errorf("%q: err = %v", good, err)
+		}
+	}
 }
 
 // projectFindingsOf runs only rule on several scripts and returns its
