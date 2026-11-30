@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 
 	"github.com/XavierChevalier/bashq/dup"
+	"github.com/XavierChevalier/bashq/internal/embedded"
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
@@ -25,9 +27,18 @@ type Analysis struct {
 	Blocks []dup.Block
 	// DuplicatedLines counts, per path, the lines in a duplicated block.
 	DuplicatedLines map[string]int
-	// candidates are, per path, what the rules read on the syntax tree and
-	// the comments (see inspect), before the settings apply.
-	candidates map[string][]Finding
+	// sources are, per path, the text and the syntax tree of each file, for
+	// the rules that read more than measures (see inspect and workspace).
+	sources map[string]source
+	// embedded are the snippets of shell code taken from host files, by
+	// the path they are analysed under (host#unit).
+	embedded map[string]embeddedUnit
+}
+
+// source is the text and the syntax tree of a script.
+type source struct {
+	src  []byte
+	tree *syntax.File
 }
 
 // FileError is a script that could not be read or parsed.
@@ -42,12 +53,15 @@ type FileError struct {
 // duplicated blocks among them (unless dupOpts is nil).
 func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 	type parsed struct {
-		file       *metrics.File
-		tree       *syntax.File
-		candidates []Finding
-		err        *FileError
+		file *metrics.File
+		src  []byte
+		tree *syntax.File
+		err  *FileError
 	}
-	results := make([]parsed, len(paths))
+	// A host file (a workflow, a Dockerfile…) yields one result per
+	// snippet of shell code it embeds.
+	results := make([][]parsed, len(paths))
+	units := make([][]embeddedUnit, len(paths))
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range runtime.GOMAXPROCS(0) {
@@ -56,16 +70,26 @@ func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 				path := paths[i]
 				src, err := os.ReadFile(path)
 				if err != nil {
-					results[i].err = &FileError{Path: path, Err: err}
+					results[i] = []parsed{{err: &FileError{Path: path, Err: err}}}
+					continue
+				}
+				if kind := embedded.Kind(path); kind != "" {
+					units[i] = embeddedUnits(path, kind, src)
+					for _, u := range units[i] {
+						if u.err != nil {
+							results[i] = append(results[i], parsed{err: u.err})
+							continue
+						}
+						results[i] = append(results[i], parsed{file: u.file, src: u.src, tree: u.tree})
+					}
 					continue
 				}
 				tree, err := metrics.Parse(path, src)
 				if err != nil {
-					results[i].err = parseError(path, err)
+					results[i] = []parsed{{err: parseError(path, err)}}
 					continue
 				}
-				file := metrics.Measure(path, src, tree)
-				results[i] = parsed{file: file, tree: tree, candidates: inspect(file, src, tree)}
+				results[i] = []parsed{{file: metrics.Measure(path, src, tree), src: src, tree: tree}}
 			}
 		})
 	}
@@ -75,17 +99,26 @@ func Analyze(paths []string, dupOpts *dup.Options) *Analysis {
 	close(jobs)
 	wg.Wait()
 
-	a := &Analysis{candidates: map[string][]Finding{}}
+	a := &Analysis{sources: map[string]source{}, embedded: map[string]embeddedUnit{}}
+	for _, us := range units {
+		for _, u := range us {
+			if u.err == nil {
+				a.embedded[u.file.Path] = u
+			}
+		}
+	}
 	var sources []dup.Source
-	for _, r := range results {
+	for _, r := range slices.Concat(results...) {
 		if r.err != nil {
 			a.Errors = append(a.Errors, *r.err)
 			continue
 		}
 		a.Files = append(a.Files, r.file)
-		a.candidates[r.file.Path] = r.candidates
+		a.sources[r.file.Path] = source{src: r.src, tree: r.tree}
 		sources = append(sources, dup.Source{Path: r.file.Path, Tree: r.tree})
 	}
+	// Snippets are named host#unit: keep the files in path order for File.
+	sort.SliceStable(a.Files, func(i, j int) bool { return a.Files[i].Path < a.Files[j].Path })
 	if dupOpts != nil {
 		a.Blocks = dup.Find(sources, *dupOpts)
 	}
@@ -172,6 +205,10 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 		return s.Enabled(rule) && value > s.Max(rule)
 	}
 
+	candidates := a.inspectAll(s)
+	for _, f := range projectFindings(a, s) {
+		candidates[f.Path] = append(candidates[f.Path], f)
+	}
 	for _, e := range a.Errors {
 		add(Finding{Rule: "parse-error", Location: Location{Path: e.Path, Line: max(e.Line, 1), Col: e.Col}, Message: e.Err.Error()})
 	}
@@ -231,7 +268,7 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 				})
 			}
 		}
-		for _, f := range a.candidates[file.Path] {
+		for _, f := range candidates[file.Path] {
 			if r, _ := Lookup(f.Rule); r.DefaultMax > 0 {
 				if !over(f.Rule, f.Value) {
 					continue
@@ -282,8 +319,35 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 			Related: &Location{Path: b.First.Path, Line: b.First.StartLine, EndLine: b.First.EndLine},
 		})
 	}
+	out = a.toHosts(out)
 	Sort(out)
 	return out
+}
+
+// inspectAll inspects every file, in parallel.
+func (a *Analysis) inspectAll(s *Settings) map[string][]Finding {
+	out := make([][]Finding, len(a.Files))
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		wg.Go(func() {
+			for i := range jobs {
+				file := a.Files[i]
+				src := a.sources[file.Path]
+				out[i] = inspect(file, src.src, src.tree, s)
+			}
+		})
+	}
+	for i := range a.Files {
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	byPath := map[string][]Finding{}
+	for i, file := range a.Files {
+		byPath[file.Path] = out[i]
+	}
+	return byPath
 }
 
 // Sort orders findings by path, line, then rule.

@@ -1,7 +1,8 @@
 path	line	function	cognitive	cyclomatic	lines	nesting
-examples/deploy/deploy.sh	7	deploy::usage	0	1	3	0
-examples/deploy/deploy.sh	12	deploy::main	17	9	32	4
-examples/deploy/deploy.sh	46	deploy::switch	1	2	20	1
-examples/deploy/deploy.sh	67	journalctl_tail	0	1	3	0
-examples/deploy/rollback.sh	8	rollback::switch	1	2	20	1
-examples/deploy/rollback.sh	29	journalctl_tail	0	1	3	0
+examples/deploy/deploy.sh	10	deploy::usage	0	1	3	0
+examples/deploy/deploy.sh	15	deploy::main	19	9	35	4
+examples/deploy/deploy.sh	52	deploy::switch	1	2	21	1
+examples/deploy/deploy.sh	75	journalctl_tail	0	1	3	0
+examples/deploy/rollback.sh	1	(top level)	1	2	41	1
+examples/deploy/rollback.sh	9	rollback::switch	1	2	21	1
+examples/deploy/rollback.sh	32	journalctl_tail	0	1	3	0

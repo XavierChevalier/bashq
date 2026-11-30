@@ -7,34 +7,139 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 
 | Rule | Default | Reports |
 | --- | --- | --- |
-| **Measures** | | |
-| [`cognitive-complexity`](#cognitive-complexity) | on, max 15 | a function, or the code outside functions, too hard to understand |
-| [`cyclomatic-complexity`](#cyclomatic-complexity) | off, max 20 | a function, or the code outside functions, with too many paths |
-| [`function-length`](#function-length) | on, max 70 | a function longer than a screen |
-| [`nesting-depth`](#nesting-depth) | on, max 4 | control structures nested too deep |
-| [`condition-complexity`](#condition-complexity) | on, max 3 | a condition with too many `&&` and `\|\|` |
-| [`function-parameters`](#function-parameters) | on, max 5 | a function that reads too many positional parameters |
-| [`file-length`](#file-length) | on, max 1000 | a file too long |
-| [`functions-per-file`](#functions-per-file) | on, max 30 | a file that defines too many functions |
-| [`line-length`](#line-length) | on, max 100 | a line wider than the max, in characters |
+| **Measures of a function, and of the code outside functions** | | |
+| [`cognitive-complexity`](#cognitive-complexity) | on, max 15 | a function is hard to understand: too many branches, nested too deep |
+| [`cyclomatic-complexity`](#cyclomatic-complexity) | off, max 20 | a function has too many paths to test |
+| [`function-length`](#function-length) | on, max 70 | a function is too long to fit on a screen |
+| [`nesting-depth`](#nesting-depth) | on, max 4 | control structures are nested too deep |
+| [`condition-complexity`](#condition-complexity) | on, max 3 | a condition chains too many && and \|\| |
+| [`function-parameters`](#function-parameters) | on, max 5 | a function takes too many positional parameters |
+| **Measures of a file** | | |
+| [`file-length`](#file-length) | on, max 1000 | a file is too long |
+| [`functions-per-file`](#functions-per-file) | on, max 30 | a file defines too many functions |
+| [`line-length`](#line-length) | on, max 100 | a line is too wide to read without scrolling |
 | **Practices** | | |
-| [`unbounded-loop`](#unbounded-loop) | on | a loop with no upper bound: `while true`, `while :` |
-| [`missing-local`](#missing-local) | on | a variable a function assigns without `local` |
-| [`strict-mode`](#strict-mode) | on | a script without `set -euo pipefail` |
-| [`function-naming`](#function-naming) | on, `snake_case` | a function name off the naming convention |
-| [`function-comment`](#function-comment) | on, max 20 | a function over 20 lines with no comment above it |
-| [`commented-code`](#commented-code) | on | code left in a comment |
-| [`todo-comment`](#todo-comment) | off | `TODO`, `FIXME`, `XXX`, `HACK` comments |
+| [`unbounded-loop`](#unbounded-loop) | on | a loop has no upper bound: while true, while : |
+| [`missing-local`](#missing-local) | on | a function assigns a variable without local: it leaks out |
+| [`strict-mode`](#strict-mode) | on | a script does not set -euo pipefail |
+| [`function-naming`](#function-naming) | on, pattern | a function name does not follow the naming convention |
+| [`function-comment`](#function-comment) | on, max 20 | a long function has no comment above it |
+| [`commented-code`](#commented-code) | on | a comment holds code: delete it, version control keeps it |
+| [`todo-comment`](#todo-comment) | off, note | a TODO, FIXME, XXX or HACK comment |
 | **Security** | | |
-| [`dynamic-code`](#dynamic-code) | on | `eval` or `sh -c` of a string built at run time |
-| [`remote-code`](#remote-code) | on, error | code downloaded and run unread: `curl … \| bash` |
-| [`hardcoded-tmp`](#hardcoded-tmp) | on | a fixed path in `/tmp`, `/var/tmp` or `/dev/shm` |
+| [`dynamic-code`](#dynamic-code) | on | eval or sh -c runs a string built at run time |
+| [`remote-code`](#remote-code) | on, error | code downloaded and run at once: curl \| bash |
+| [`hardcoded-tmp`](#hardcoded-tmp) | on | a fixed path in /tmp, which any user can create first |
 | [`hardcoded-secret`](#hardcoded-secret) | on, error | a password, token or key written in the code |
-| **Copies and ShellCheck** | | |
-| [`duplication`](#duplication) | on | a block of code that is a copy of another one |
-| [`shellcheck`](#shellcheck) | on when installed | ShellCheck's findings, as `SC1234` rules |
-| [`parse-error`](#parse-error) | always | a file that is not valid bash |
-| [`baseline-stale`](#baseline-stale) | always, with a baseline | a baseline row to lower or remove |
+| **Complexity and size** | | |
+| [`too-many-returns`](#too-many-returns) | on, max 5 | a function has too many return and exit |
+| [`case-too-many-branches`](#case-too-many-branches) | on, max 30 | a case has too many branches |
+| [`case-branch-length`](#case-branch-length) | on, max 10 | a branch of a case is too long |
+| [`nested-case`](#nested-case) | on | a case inside a case |
+| [`nested-ternary`](#nested-ternary) | on | a ?: inside a ?: |
+| [`pipeline-length`](#pipeline-length) | on, max 5 | a pipeline has too many stages |
+| [`substitution-depth`](#substitution-depth) | on, max 2 | command substitutions nested too deep |
+| [`embedded-program-length`](#embedded-program-length) | on, max 20 | an awk, sed, jq or python program inside the script is too long |
+| [`global-variables`](#global-variables) | on, max 20 | a file has too many global variables |
+| [`file-complexity`](#file-complexity) | on, max 200 | the cognitive complexity of a whole file is too high |
+| [`heredoc-length`](#heredoc-length) | on, max 50 | a heredoc is too long: make it a template file |
+| **Dead and useless code** | | |
+| [`unused-function`](#unused-function) | on | a function is never called, in any file |
+| [`argument-count-mismatch`](#argument-count-mismatch) | on | a call passes more or fewer arguments than the function reads |
+| [`dead-store`](#dead-store) | on | a value is assigned, then overwritten before it is read |
+| [`empty-function`](#empty-function) | on | a function does nothing |
+| [`empty-block`](#empty-block) | on | a then, else, loop body or case branch does nothing |
+| [`redundant-jump`](#redundant-jump) | on, note | a return or continue that changes nothing |
+| [`else-after-return`](#else-after-return) | on, note | an else after a branch that returns or exits |
+| [`duplicate-function`](#duplicate-function) | on | a function is defined twice: the last one wins |
+| [`identical-functions`](#identical-functions) | on | two functions have the same body |
+| [`loop-runs-once`](#loop-runs-once) | on | a loop always stops in its first iteration |
+| **Logic** | | |
+| [`identical-branches`](#identical-branches) | on | two branches of an if or a case do the same thing |
+| [`duplicate-condition`](#duplicate-condition) | on | an if and elif chain tests the same condition twice |
+| [`identical-operands`](#identical-operands) | on | both sides of an operator are the same |
+| [`collapsible-if`](#collapsible-if) | on, note | an if holds only another if: join their conditions |
+| [`case-without-default`](#case-without-default) | on | a case on an argument has no *) branch |
+| [`self-assignment`](#self-assignment) | on | a variable is assigned its own value |
+| [`boolean-literal`](#boolean-literal) | on | a condition tests the words true or false |
+| [`inverted-condition`](#inverted-condition) | on, note | a negated comparison that has an opposite operator |
+| [`constant-condition`](#constant-condition) | on | a condition is always true or always false |
+| [`infinite-recursion`](#infinite-recursion) | on, error | a function calls itself with no condition |
+| [`shadowed-variable`](#shadowed-variable) | on | a local hides a global or a caller's variable |
+| [`loop-variable-modified`](#loop-variable-modified) | on | a for loop variable is assigned in the loop |
+| [`arithmetic-errexit`](#arithmetic-errexit) | on, error | (( … )) stops a set -e script when its value is 0 |
+| [`missing-double-dash`](#missing-double-dash) | on | a variable passed as a file to rm, cp, mv… without -- |
+| [`glob-without-nullglob`](#glob-without-nullglob) | on | a loop over a glob runs once on the pattern when nothing matches |
+| [`read-without-ifs`](#read-without-ifs) | on | while read without IFS= trims the lines |
+| [`error-to-stdout`](#error-to-stdout) | on | an error message is written to standard output |
+| [`ifs-not-restored`](#ifs-not-restored) | on | IFS is changed for the whole script |
+| [`curl-without-fail`](#curl-without-fail) | on | curl without --fail: an HTTP error passes |
+| **Reliability** | | |
+| [`network-timeout`](#network-timeout) | on | a network command has no timeout |
+| [`tmp-without-cleanup`](#tmp-without-cleanup) | on | a temporary file with no trap to remove it |
+| [`background-not-waited`](#background-not-waited) | on | a command runs in the background and is never waited for |
+| [`wait-without-status`](#wait-without-status) | on | the status of a background command is never checked |
+| [`library-side-effects`](#library-side-effects) | on | a library runs code, sets options or changes directory when sourced |
+| [`exit-in-library`](#exit-in-library) | on | a library function exits the script that sourced it |
+| [`pushd-without-popd`](#pushd-without-popd) | on | a pushd without popd in the same function |
+| [`missing-arg-check`](#missing-arg-check) | on | a function reads $1 without checking it was given |
+| [`bash-version`](#bash-version) | on, target 3.2 | a feature newer than the bash version targeted |
+| [`missing-usage`](#missing-usage) | on | a script takes arguments and has no usage |
+| [`retry-without-backoff`](#retry-without-backoff) | on, note | a retry loop waits the same time between tries |
+| **Security: network, secrets, host and packages** | | |
+| [`tls-verification-disabled`](#tls-verification-disabled) | on, error | TLS certificates are not checked: curl -k, wget --no-check-certificate |
+| [`host-key-verification-disabled`](#host-key-verification-disabled) | on, error | SSH host keys are not checked: StrictHostKeyChecking=no |
+| [`clear-text-protocol`](#clear-text-protocol) | on | a download or clone over http, ftp or telnet |
+| [`remote-dynamic-code`](#remote-dynamic-code) | on | a string built at run time runs on another host or user: ssh host "$cmd" |
+| [`permissive-permissions`](#permissive-permissions) | on | a file or directory any user can write: chmod 777, umask 000 |
+| [`secret-on-command-line`](#secret-on-command-line) | on, error | a secret passed as an argument, visible in ps |
+| [`secret-echoed`](#secret-echoed) | on | a secret is printed or logged |
+| [`secret-read-visible`](#secret-read-visible) | on | a password is read without read -s |
+| [`xtrace-with-secrets`](#xtrace-with-secrets) | on | set -x prints the secrets the script handles |
+| [`weak-hash`](#weak-hash) | on | md5 or sha1 checks the integrity of a file |
+| [`weak-cipher`](#weak-cipher) | on, error | openssl encrypts with a broken cipher |
+| [`insecure-random`](#insecure-random) | on | $RANDOM makes a password, token or file name |
+| [`unsafe-mktemp`](#unsafe-mktemp) | on | mktemp -u gives a name, not a file |
+| [`relative-path-entry`](#relative-path-entry) | on | PATH has a relative or empty entry |
+| [`source-from-untrusted`](#source-from-untrusted) | on | a file in /tmp or the current directory is sourced |
+| [`archive-extraction`](#archive-extraction) | on | an archive is extracted with absolute paths or unchecked |
+| [`unauthenticated-packages`](#unauthenticated-packages) | on, error | packages installed without checking their signature |
+| [`unpinned-dependency`](#unpinned-dependency) | on | a package installed without a version |
+| [`npm-install-scripts`](#npm-install-scripts) | on | npm install runs the install scripts of every dependency |
+| [`docker-privileged`](#docker-privileged) | on | a container with root access to the host |
+| [`hardcoded-ip`](#hardcoded-ip) | on | an IP address written in the code |
+| [`hardcoded-uri`](#hardcoded-uri) | on, note | the same URL written twice in a file: make it a constant |
+| [`sudo-in-script`](#sudo-in-script) | on | sudo in the middle of a script |
+| **Style and conventions** | | |
+| [`variable-naming`](#variable-naming) | on, pattern | a local variable name does not follow the naming convention |
+| [`constant-naming`](#constant-naming) | on, pattern | a readonly or exported name does not follow the naming convention |
+| [`missing-readonly`](#missing-readonly) | on, note | a global assigned once and never changed is not readonly |
+| [`main-function`](#main-function) | on, max 50 | a long script runs its code without a main function |
+| [`functions-first`](#functions-first) | on, note | a function is defined after code that runs |
+| [`function-keyword`](#function-keyword) | on, note | function declarations mix function f, f() and function f() |
+| [`file-comment`](#file-comment) | on | a file has no comment at the top saying what it is |
+| [`function-comment-sections`](#function-comment-sections) | on, note | a function comment does not describe arguments, outputs or returns |
+| [`todo-format`](#todo-format) | on, pattern, note | a TODO without an owner: TODO(name) |
+| [`formatting`](#formatting) | on, indent 2, note | the code is not formatted like shfmt formats it |
+| [`indentation`](#indentation) | on, indent 2, note | a line is not indented with the configured width |
+| [`trailing-whitespace`](#trailing-whitespace) | on, note | a line ends with blanks |
+| [`final-newline`](#final-newline) | on, note | a file does not end with a line feed |
+| [`then-do-same-line`](#then-do-same-line) | on, note | then or do alone on its line |
+| [`one-statement-per-line`](#one-statement-per-line) | on, note | several commands on one line, separated by ; |
+| [`braced-variables`](#braced-variables) | off, note | an expansion without braces: $var instead of ${var} |
+| [`test-brackets`](#test-brackets) | on, note | [ … ] or test in a bash script instead of [[ … ]] |
+| [`alias-in-script`](#alias-in-script) | on | an alias in a script: use a function |
+| [`string-as-array`](#string-as-array) | on | a list of words in a string, split unquoted: use an array |
+| [`duplicated-string`](#duplicated-string) | on, max 2, note | the same string written several times: make it a constant |
+| [`magic-number`](#magic-number) | on, note | a number with no name |
+| [`file-extension`](#file-extension) | on, note | an executable ends in .sh, or a library does not |
+| [`shebang-style`](#shebang-style) | on, note | the scripts of a project mix shebangs |
+| [`setuid`](#setuid) | on, error | a script with the setuid or setgid bit |
+| **Copies, ShellCheck, and the checks of the check itself** | | |
+| [`duplication`](#duplication) | on | a block of code is a copy of another one |
+| [`shellcheck`](#shellcheck) | on when installed | ShellCheck findings, one rule per SC code |
+| [`parse-error`](#parse-error) | always | a file is not valid bash |
+| [`baseline-stale`](#baseline-stale) | always, with a baseline | a baseline row tolerates more than the code needs: lower it |
 
 A rule with a max reports a value **over** it: a function at exactly 15
 passes `cognitive-complexity`, a line of exactly 100 characters passes
@@ -50,7 +155,7 @@ script with no function at all is not exempt. Its finding is on the line of
 its first `if`, loop or operator that costs something.
 
 ```text
-deploy.sh:12 warning deploy::main has a cognitive complexity of 17 (max 15) [cognitive-complexity]
+deploy.sh:15 warning deploy::main has a cognitive complexity of 19 (max 15) [cognitive-complexity]
 ```
 
 **Fix it.** Run `bashq explain <file>:<function>` and look for the biggest
@@ -488,6 +593,2174 @@ password.
 DB_PASSWORD}"`), a file outside the repository, or a secret store, and
 revoke the one that was committed: it stays in the history.
 
+## too-many-returns
+
+A function has more `return` and `exit` statements than the max (default
+5). Each one is a way out a reader has to keep in mind, and a place where
+the cleanup at the end of the function is skipped.
+
+```text
+lib.sh:12 warning install::run has 7 return and exit statements (max 5) [too-many-returns]
+```
+
+Every `return` and `exit` in the body counts, in guards (`|| return 1`)
+too, but not those of the functions it declares, which count for
+themselves. The code outside functions is not checked.
+
+**Fix it.** Validate the arguments once at the top, move the steps that
+each fail in their own way to functions, and let `set -e` stop the script
+where a check only re-raises an error.
+
+## case-too-many-branches
+
+A `case` has more branches than the max (default 30, SonarQube's). One
+branch is one pattern list: `a|b|c)` is one branch.
+
+```text
+cli.sh:40:3 warning case has 34 branches (max 30) [case-too-many-branches]
+```
+
+**Fix it.** Dispatch to functions named after the values (`"cmd::$1"`
+after checking `declare -F "cmd::$1"`), or split the values into groups,
+each handled by a `case` in its own function.
+
+## case-branch-length
+
+A branch of a `case` is longer than the max (default 10 lines), from its
+pattern to its `;;` (or to its last command when it has none).
+
+```text
+cli.sh:52:3 warning case branch deploy) is 18 lines long (max 10) [case-branch-length]
+```
+
+**Fix it.** Move the body of the branch to a function, so that the `case`
+reads as a table of what each value does: `deploy) cmd::deploy "$@" ;;`.
+
+## nested-case
+
+A `case` sits in a branch of another `case`, directly or in a `$( … )`.
+Each inner `case` is reported once. A `case` in a function declared inside
+a branch is that function's, and is not reported.
+
+```text
+cli.sh:61:7 warning case inside a case: move the inner one to a function [nested-case]
+```
+
+**Fix it.** Move the inner `case` to a function named after what it
+decides.
+
+## nested-ternary
+
+A `?:` sits inside another one, in its condition or in either of its
+values: `(( x = a ? b ? 1 : 2 : 3 ))`, `$(( a ? 1 : b ? 2 : 3 ))`. Each
+inner `?:` is reported once.
+
+```text
+calc.sh:8:15 warning nested ?: operators: use an if [nested-ternary]
+```
+
+**Fix it.** Use an `if` / `elif`, or a `case`.
+
+## pipeline-length
+
+A pipeline has more stages than the max (default 5). `|&` counts like `|`.
+A pipeline in a `$( … )` is measured on its own.
+
+```text
+report.sh:14:3 warning pipeline has 7 stages: name the steps with functions, or do the work in one awk (max 5) [pipeline-length]
+```
+
+Long pipelines are hard to debug: an error in the middle is lost (unless
+`pipefail` is set), and no step has a name.
+
+**Fix it.** Give the steps names (`extract_urls | count_by_host | top 10`,
+each a function), or do the filtering, counting and sorting in one `awk`.
+
+## substitution-depth
+
+Command and process substitutions nest deeper than the max (default 2):
+`$(dirname $(cd $(dirname "$1") && pwd))` is 3 deep. Backticks count like
+`$( … )`. The finding is on the outermost substitution, with the depth of
+its deepest branch; substitutions side by side do not add up.
+
+```text
+setup.sh:18:12 warning command substitutions nested 3 deep: give the inner results a name (max 2) [substitution-depth]
+```
+
+**Fix it.** Give the inner results a name, one per line:
+
+```bash
+dir="$(dirname "$1")"
+dir="$(cd "${dir}" && pwd -P)"
+root="$(dirname "${dir}")"
+```
+
+## embedded-program-length
+
+A program in another language, written inside the script, is longer than
+the max (default 20 lines):
+
+- the program of `awk` (and `gawk`, `mawk`, `nawk`), `sed` and `jq`;
+- the code given to `perl -e` / `-E`, `python -c`, `ruby -e`, `node -e`,
+  `php -r`;
+- a heredoc that `python`, `perl`, `ruby`, `node` or `php` reads as its
+  program (`python3 - <<'EOF'`).
+
+```text
+stats.sh:30:3 warning awk program is 34 lines long: move it to a file of its own (max 20) [embedded-program-length]
+```
+
+A program read from a file (`awk -f prog.awk`, `jq -f filter.jq`,
+`python3 tool.py`) is not reported, nor a module (`python3 -m json.tool`).
+Inside a script, such a program has no syntax highlighting, no linter and
+no tests, and its quoting mixes with the shell's.
+
+**Fix it.** Move the program to a file next to the script (`stats.awk`) and
+run it with `awk -f "$(dirname "$0")/stats.awk"`, or rewrite the script in
+that language.
+
+## global-variables
+
+A file has more global variables than the max (default 20). The finding is
+on line 1, for the whole file.
+
+A global is a name assigned outside functions (a plain assignment,
+`declare`, `typeset`, `export`, a `for` variable), or declared with
+`declare -g` in a function; each name counts once. Names made `readonly`
+anywhere in the file (`readonly A=1`, `declare -r`) are constants, not
+state, and do not count. Neither do assignments in a subshell (`( … )`,
+`$( … )`) nor prefix assignments (`LC_ALL=C sort`), which do not last.
+
+```text
+release.sh:1 warning file has 26 global variables: pass values as arguments, or make the constants readonly (max 20) [global-variables]
+```
+
+Every function can read and change a global, so each one is state that
+the whole file shares.
+
+**Fix it.** Make the constants `readonly`, pass values to functions as
+arguments, and keep the state a function needs in its `local` variables.
+
+## file-complexity
+
+The [cognitive complexity](metrics.md#cognitive-complexity) of a whole
+file, its functions and its top level added up, is over the max (default
+200). The finding is on line 1, for the whole file.
+
+```text
+tool.sh:1 warning file has a cognitive complexity of 240 in total: split it into libraries (max 200) [file-complexity]
+```
+
+Every function can be under `cognitive-complexity`'s max and the file still
+be too much to hold in mind.
+
+**Fix it.** Split the file into libraries by topic, sourced by the script.
+
+## heredoc-length
+
+The body of a heredoc is longer than the max (default 50 lines). The
+finding is on the `<<`. A heredoc an interpreter reads as its program is
+[`embedded-program-length`](#embedded-program-length)'s, not this rule's.
+A here-string (`<<<`) is not a heredoc.
+
+```text
+render.sh:22:7 warning heredoc is 80 lines long: move it to a template file (max 50) [heredoc-length]
+```
+
+**Fix it.** Move the text to a template file next to the script, and fill
+it with `envsubst` or `sed`.
+
+## unused-function
+
+A function is never called, in any file analysed in the same run. Dead
+functions mislead: a reader assumes they matter, and they rot unnoticed.
+
+```text
+lib/net.sh:42:1 warning fetch_retry is never called, in any file: remove it [unused-function]
+```
+
+Any word of the code that names the function counts as a use, not only a
+call: a callback passed as an argument (`with_retry ping_host`), a `trap '…'`
+string, `complete -F _comp`, `export -f f`, `xargs -n1 f`, `timeout 5 f`. A
+use inside the function itself (recursion) does not count, nor does a
+comment. `main "$@"` at the bottom of a script is a call like any other.
+
+The rule stays silent where it cannot be sure:
+
+- on a file that runs a command whose name is built at run time (`"$cmd"`,
+  `$1`, `"cmd_${action}"`, `eval "$x"`), and on the files it sources: any
+  of their functions may be the one called;
+- on a library (a file without a shebang) that no analysed file sources:
+  its functions are an API for scripts bashq does not see.
+
+Analyse the whole project in one run (`bashq check .`): a function called
+only from a file left out looks unused.
+
+**Fix it.** Delete the function. Version control keeps it.
+
+## argument-count-mismatch
+
+A call passes more arguments than the function reads, or fewer than it
+needs. Bash checks neither: extra arguments are dropped, missing ones are
+empty strings.
+
+```text
+release.sh:31:3 warning copy reads $2 but is called with 1 arguments: pass them all, or give $2 a default [argument-count-mismatch]
+release.sh:40:3 warning log is called with 2 arguments but reads only up to $1: remove the extra ones, or use them [argument-count-mismatch]
+```
+
+Only what can be counted for sure is checked:
+
+- the function takes a fixed number of arguments: it reads none of `$@`,
+  `$*`, `$#`, `${!i}`, and does not call `shift`, `set`, `getopts` or
+  `eval` (which reads parameters inside strings);
+- it is defined once among the files loaded with the call (the calling
+  file and the files it sources, transitively): a function defined in two
+  branches of an `if`, or a command of the same name in an unrelated
+  script, is not checked;
+- the call names the function directly (`copy a b`, not `timeout 5 copy a b`).
+
+Too many: the call passes more words that are surely one argument each (a
+literal, or a double-quoted word that is not `"$@"` nor `"${a[@]}"`) than
+the highest `$N` the function reads.
+
+Too few: every argument of the call can be counted (no unquoted `$x`, no
+glob, no array), and no call anywhere passes the parameter. A parameter is
+optional, and never reported, when the function tests it (`[[ -n $2 ]]`),
+gives it a default or takes its length (`${2:-}`, `${2:?}`, `${#2}`), or
+passes it whole to another function of the project (`inner "$2"`), which
+decides; and when some call passes it (`usage 1` makes `usage` alone fine).
+
+**Fix it.** Pass what the function reads, remove what it ignores, or make
+the parameter optional on purpose: `local level="${2:-info}"`.
+
+## dead-store
+
+A variable is assigned, then assigned again before anything can read the
+first value: the first assignment does nothing.
+
+```text
+setup.sh:14:3 warning the value of mode is overwritten before it is read: remove this assignment [dead-store]
+```
+
+Bash variables are dynamic: a function, or a child process when the
+variable is exported, can read a value without naming it in the code. So
+the rule only reports what is certain: the second assignment follows the
+first in the same block, with only assignments of other variables in
+between, and neither their values nor the new one expands the variable,
+uses indirection (`${!name}`) or runs code (`$( … )`, `<( … )`), which
+could read it. Plain assignments count, `x=v` and `local x=v` (also
+`declare`, `typeset`); appends (`x+=v`), array elements, `declare -n` and
+variables whose assignment does something (`SECONDS`, `RANDOM`, `OPTIND`)
+do not.
+
+`local out=""` followed by `out=$(cmd)` is not reported: the substitution
+could read `out`, and the empty first value is a common style.
+
+**Fix it.** Remove the first assignment, or use the value before replacing
+it.
+
+## empty-function
+
+A function does nothing: its body is only `:`, `true`, `return` or
+`return 0`.
+
+```text
+hooks.sh:3:1 warning pre_deploy does nothing: remove it, or say why in a comment [empty-function]
+```
+
+A `:` with arguments does something (`: "${X:=default}"` sets `X`), and
+`return 1` is a behaviour: neither is reported.
+
+**Fix it.** Remove the function and its calls. A hook that callers may
+override on purpose can stay: accept it in the baseline, or turn the rule
+off for that file with `exclude`.
+
+## empty-block
+
+A `then`, `elif … then`, `else`, a loop body, or the last branch of a
+`case` holds only `:` or `true`.
+
+```text
+check.sh:12:7 warning then does nothing: remove it, or invert the condition [empty-block]
+```
+
+A comment in the block says the emptiness is deliberate, and the block is
+not reported:
+
+```bash
+if [[ -f $lock ]]; then
+  : # another run holds the lock: nothing to do
+fi
+```
+
+An empty `case` branch other than the last one is not reported: it keeps
+its values out of the branches after it (`-v) ;;` before `*) usage ;;`).
+
+**Fix it.** For `if a; then :; else b; fi`, write `if ! a; then b; fi`.
+Remove an empty `else` or last `case` branch.
+
+## redundant-jump
+
+A `return` with no status as the last command of a function, or a
+`continue` (`continue 1`) as the last command of a loop body. Both do what
+reaching the end does anyway. Severity `note`.
+
+```text
+lib.sh:18:3 note return at the end of a function changes nothing: remove it [redundant-jump]
+```
+
+`return 1`, a `return` that is not the last command, `continue 2`, and a
+function whose only command is `return` (that is `empty-function`) are not
+reported.
+
+**Fix it.** Remove the jump.
+
+## else-after-return
+
+Every branch of an `if` (and its `elif`s) ends with `return`, `exit`,
+`break` or `continue`, and an `else` follows. The `else` is useless: its
+body can follow the `fi`, one level less nested. Severity `note`.
+
+```text
+sync.sh:9:3 note else after a branch that leaves: move its body after the fi [else-after-return]
+```
+
+A branch that ends with a `{ …; return 1; }` group counts as leaving. If
+any branch does not leave, nothing is reported.
+
+**Fix it.**
+
+```bash
+# Before
+if [[ -z $host ]]; then
+  return 1
+else
+  ssh "$host" true
+fi
+
+# After
+[[ -n $host ]] || return 1
+ssh "$host" true
+```
+
+## duplicate-function
+
+A function is defined twice where both definitions run together: the later
+one silently replaces the first.
+
+```text
+run.sh:12:1 warning log is already defined at lib/log.sh:3: this definition replaces it [duplicate-function]
+```
+
+Two definitions run together when they are both at the top level of one
+file, or in two files of which one sources the other (directly or not),
+or that a third one sources. Sourcing is read from `source x` and `. x`,
+matched on the literal end of the path (`"$(dirname "$0")/lib/log.sh"`
+matches `lib/log.sh`). Not reported:
+
+- two independent scripts that each define `usage` or `main`;
+- alternatives in the branches of an `if`
+  (`if mac; then f() { …; }; else f() { …; }; fi`), and functions declared
+  inside a function.
+
+**Fix it.** Keep one definition. If the script overrides a library
+function on purpose, give the new one its own name.
+
+## identical-functions
+
+Two functions have the same body, in any files of the project: a copy that
+will drift. The finding is on the later one and names the first.
+
+```text
+tools/rollback.sh:8:1 warning rollback_switch has the same body as switch_release at tools/release.sh:46: keep one, in a library both source [identical-functions]
+```
+
+Bodies are compared once printed in canonical form, one command per line:
+`{ a; b; c; }` and the same commands over three lines are the same body.
+Quoting and comments count. Bodies of fewer than 3 commands are not
+compared: two one-line wrappers alike are no copy worth a library. A
+function with a `( … )` body runs in a subshell and never matches one with
+a `{ … }` body. The same function defined twice in one file is
+`duplicate-function`'s finding, not this one's.
+
+Larger copies are also `duplication` findings; this rule finds the short
+ones it misses, and names the function.
+
+**Fix it.** Keep one function in a library that both scripts source.
+
+## loop-runs-once
+
+A `for`, `while` or `until` loop whose body ends with `break`, `return` or
+`exit`, outside any `if`: it never reaches a second iteration.
+
+```text
+find.sh:4:1 warning loop always stops in its first iteration: remove the loop, or the break at its end [loop-runs-once]
+```
+
+A loop with a `continue` anywhere in its body is not reported: the
+`continue` can skip the end (the first file that matches,
+`[[ -f $f ]] || continue; …; break`).
+
+**Fix it.** If the loop is a way to jump forward with `break` (a
+"one-time loop"), write a function and `return` from it. If only the first
+item matters, take it directly: `read -r first < file`, `set -- *.log`.
+
+## identical-branches
+
+Two branches of an `if` / `elif` / `else` chain, or two items of a `case`,
+have the same body. One of them is probably a copy that was never edited,
+or the conditions should be merged.
+
+```text
+backup.sh:14 warning this branch does the same as an earlier one: merge their conditions [identical-branches]
+```
+
+Bodies are compared once printed canonically, so indentation, quoting style
+and comments do not matter. The later branch is reported. Empty `case`
+items and items that fall through (`;&`, `;;&`) are not compared.
+
+**Fix it.** Merge the conditions (`if a || b; then`) or the patterns
+(`start|restart)`), or fix the branch that was meant to differ.
+
+## duplicate-condition
+
+An `elif` tests a condition already tested earlier in the same chain: its
+branch never runs.
+
+```text
+backup.sh:20 warning this condition was already tested earlier in the chain: its branch never runs [duplicate-condition]
+```
+
+Only conditions made of tests count: `[[ … ]]`, `[ … ]`, `test`, `(( … ))`,
+joined with `&&`, `||` and `!`, with no `$( … )`, `$RANDOM` or assignment.
+A command (`read`, `shift`, a function) may answer differently the second
+time, and is not reported. The same pattern twice in a `case` is
+ShellCheck's (SC2221, SC2222).
+
+**Fix it.** Test what the branch was meant to test, or delete it.
+
+## identical-operands
+
+Both sides of an operator are the same: `[[ $a == $a ]]` is always true,
+`(( n - n ))` always 0, `[[ -f $f ]] || [[ -f $f ]]` is one test. One side
+is probably a typo.
+
+```text
+backup.sh:9:9 warning both sides of == are the same: one of them is probably a typo [identical-operands]
+```
+
+Checked: the binary operators of `[[ ]]`, `[ ]` and `test`; the arithmetic
+`-`, `/`, `%`, comparisons, `&&`, `||` and bit operators (not `+` or `*`:
+`a * a` is a square); `&&` and `||` between two identical tests. A side
+with a command substitution or `$RANDOM` may differ and is not reported.
+Two literals (`test yes = yes`) are
+[`constant-condition`](#constant-condition)'s.
+
+**Fix it.** Compare with what was meant: `[[ $a == "$b" ]]`.
+
+## collapsible-if
+
+An `if` with no `elif` or `else` holds only another `if` with no `elif` or
+`else`. One `if` with both conditions says the same with one level of
+nesting less, which is also one point of cognitive complexity less.
+
+```text
+backup.sh:30 note this if only holds another if: join their conditions with && [collapsible-if]
+```
+
+**Fix it.** `if a && b; then …; fi`.
+
+## case-without-default
+
+A `case` on an argument (`$1`, `${2}`, `"$@"`…) has no `*)` branch: an
+unexpected value, a typo of the user, passes silently.
+
+```text
+backup.sh:41 warning case on an argument with no *) branch: an unexpected value passes silently; add *) with an error [case-without-default]
+```
+
+A `*` pattern anywhere counts, alone or among others (`c|*)`). A quoted
+`'*'` is a literal and does not. Not reported: a `case` on another variable,
+on `$0`, or on the output of a command (`case $(kind "$1") in`).
+
+**Fix it.**
+
+```bash
+case "$1" in
+  start) start ;;
+  stop) stop ;;
+  *) echo "unknown command: $1" >&2; exit 2 ;;
+esac
+```
+
+## self-assignment
+
+A variable is assigned its own value: `x=$x`, `x="${x}"`. The line does
+nothing.
+
+```text
+backup.sh:7 warning x is assigned its own value: the line does nothing [self-assignment]
+```
+
+Not reported: `local x=$x` and `export X=$X`, which copy the value into a
+new scope or export it; `x=${x:-default}` and any other expansion with an
+operator; `x+=$x`.
+
+**Fix it.** Delete the line, or assign what was meant.
+
+## boolean-literal
+
+The two traps of `true` and `false` in bash:
+
+- the word alone in a test, `[[ false ]]`, `[ false ]`, `test false`: a
+  non-empty string, so always true;
+- a variable that only ever holds `true` or `false` in the file, run as a
+  condition, `if $verbose`: its value runs as a command. Whatever it holds
+  one day, a path or a typo, runs.
+
+```text
+backup.sh:12:4 warning $verbose runs its value as a command: test it with [[ $verbose == true ]] [boolean-literal]
+```
+
+`[[ $flag == true ]]` is the safe idiom and is not reported. Neither are the
+commands `true` and `false` themselves (`if true`, see
+[`constant-condition`](#constant-condition)).
+
+**Fix it.** Compare the variable: `if [[ $verbose == true ]]; then`.
+
+## inverted-condition
+
+A negated comparison that has an opposite operator: `! [[ a != b ]]` is
+`[[ a == b ]]`, `[[ ! $n -lt 3 ]]` is `[[ $n -ge 3 ]]`, `! (( a < b ))` is
+`(( a >= b ))`.
+
+```text
+backup.sh:18 note negated comparison: use -gt instead of the ! [inverted-condition]
+```
+
+Not reported: negated file tests (`! [[ -f $f ]]`, no opposite operator),
+negated `&&` and `||`, string `<` and `>` in `[[ ]]` (no `>=`), and negated
+commands.
+
+**Fix it.** Use the opposite operator and drop the `!`.
+
+## constant-condition
+
+A condition made only of literals, whose answer never changes:
+`[[ yes ]]`, `[[ -n x ]]`, `[[ 1 -eq 1 ]]`, `[ a = b ]`, `(( 2 > 1 ))`,
+`if true`, `if false`, and loops that never run (`while false`,
+`until true`, `while (( 0 ))`).
+
+```text
+backup.sh:3:4 warning this condition is made of literals: its answer never changes [constant-condition]
+```
+
+Often a leftover of a configure-time substitution (`if test "no" = yes`), or
+a variable whose `$` was forgotten (`[[ -n name ]]`). Not reported: loops
+that never end (`while true`, `until false`, `while (( 1 ))`), which are
+[`unbounded-loop`](#unbounded-loop)'s; the words `true` and `false` alone in
+a test, which are [`boolean-literal`](#boolean-literal)'s; file tests
+(`[ -d /tmp ]`), which read the disk; a literal next to an expansion
+(`[[ -n "$x " ]]`), which is ShellCheck's SC2157.
+
+**Fix it.** Remove the dead branch, or test the variable that was meant
+(`[[ -n $name ]]`).
+
+## infinite-recursion
+
+A function calls itself as one of its statements, not inside an `if`, a
+`case`, a loop or a `&&` / `||` list, and no `return`, `exit` or `exec`
+comes before the call: every call makes another one, until bash runs out of
+stack. The severity is `error`.
+
+```text
+backup.sh:5:3 error retry calls itself on every path: it never stops; return before the call when the work is done [infinite-recursion]
+```
+
+A guard before the call, even a conditional one
+(`[[ $1 -le 0 ]] && return`), makes the recursion bounded and is not
+reported, nor is a call in the background.
+
+**Fix it.** Return before the call when the work is done, or write a loop.
+
+## shadowed-variable
+
+A function declares a `local` that hides a global from the functions it
+calls. Bash scopes are dynamic: while `run`, which declares `local count`,
+calls `bump`, the `count` that `bump` reads and changes is `run`'s local,
+not the global it means.
+
+```text
+counter.sh:6:9 warning local count in run hides the global count that bump uses: rename one of them [shadowed-variable]
+```
+
+A global is a variable assigned outside functions. The local is reported
+when a function called from its function, directly or through other calls
+in the same file, uses the global (reads or assigns it) without declaring
+it local itself. A local named like a global is not reported on its own:
+that is what `local` is for. `declare -g` names the global and is not a
+local.
+
+**Fix it.** Rename the local, or pass the value as an argument.
+
+## loop-variable-modified
+
+The variable of a `for` loop is assigned inside the loop: the next
+iteration overwrites it, and a reader no longer knows which value the body
+works on.
+
+```text
+backup.sh:22:3 warning f is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]
+```
+
+Every assignment counts: plain, arithmetic (`(( x++ ))`), `read x`, a
+nested `for x`. Not reported: a `local` of the same name (a new variable),
+an assignment in a subshell, and the counter of a C-style loop
+(`for ((i = 0; …; i++))`), which is the loop's own.
+
+**Fix it.** `name=${f%.txt}` instead of `f=${f%.txt}`.
+
+## arithmetic-errexit
+
+In a script with `set -e` (from a top-level `set` or the shebang), an
+arithmetic command whose value can be 0: `(( i++ ))` when `i` is 0,
+`(( n = 0 ))`, `(( total - 1 ))`, `let count--`. A value of 0 is a status
+of 1, and `set -e` stops the script there, typically on the first
+iteration of a counter. The severity is `error`.
+
+```text
+backup.sh:12:3 error this arithmetic command fails when its value is 0, and set -e stops the script: write i=$((i + 1)), or add || true [arithmetic-errexit]
+```
+
+Not reported: comparisons and logical tests written as statements
+(`(( a < b ))`, `(( !done ))`), which are asserts, stopping is what they
+mean; pre-increments (`(( ++i ))`, 0 only when `i` was -1); a non-zero
+number; commands in a condition or a list (`(( i++ )) || true`); scripts
+without `set -e`, or that turn it off again (`set +e`).
+
+**Fix it.** `i=$((i + 1))`, or `(( ++i ))` for a counter that starts at 0.
+
+## missing-double-dash
+
+A file command (`rm`, `cp`, `mv`, `ln`, `touch`, `mkdir`, `rmdir`, `cat`,
+`ls`, `chmod`, `chown`, `chgrp`) or `grep` takes an operand that starts
+with an expansion, with no `--` before it. A value starting with `-` is
+read as an option: `rm "$f"` with `f=-rf` is `rm -rf`.
+
+```text
+cleanup.sh:9:7 warning rm takes a file from an expansion: a value starting with - is read as an option; put -- before it [missing-double-dash]
+```
+
+For `grep`, the pattern counts too, unless it is given with `-e` or `-f`.
+`chmod`'s mode and `chown`'s owner are skipped. Not reported:
+
+- a word that starts with a literal (`./"$f"`, `"/srv/$f"`);
+- a word that starts with a variable that, in the whole file, only ever
+  holds a value starting with `/`, `./`, `../` or `~`, or the output of
+  `mktemp`, `pwd`, `realpath`, `readlink` or `dirname` (assignments and the
+  words of `for` loops);
+- `"$@"` and `$*`: a wrapper passes its own arguments, options included, on
+  purpose.
+
+**Fix it.** `rm -f -- "$f"`, or prefix relative names: `./"$f"`.
+
+## glob-without-nullglob
+
+A `for` loop iterates over an unquoted glob (`*.log`, `"$dir"/*/`) in a file
+that never sets `nullglob` or `failglob`, and its body does not start by
+checking that the file exists. With no match, bash leaves the pattern as it
+is, and the body runs once on a file named `*.log`.
+
+```text
+rotate.sh:8:1 warning with no match, the loop runs once on the pattern itself: shopt -s nullglob, or start the body with [[ -e $f ]] || continue [glob-without-nullglob]
+```
+
+The check counts when the first statement of the body tests a path built
+from the loop variable: `[[ -e $f ]] || continue`, `[ -f "$f" ] || break`,
+`if [[ -d $d ]]; then`. `shopt -s nullglob` or `failglob` anywhere in the
+file turns the rule off for it.
+
+**Fix it.** `shopt -s nullglob` before the loop, or
+`[[ -e $f ]] || continue` as its first line.
+
+## read-without-ifs
+
+`while read` into one variable without `IFS=`: `read` trims the blanks at
+both ends of every line.
+
+```text
+import.sh:14:7 warning read trims the blanks around each line: write while IFS= read -r line [read-without-ifs]
+```
+
+Only `read` in the condition of a `while` loop, reading one variable, is
+reported. With several variables (`read -r key value`), splitting on `IFS`
+is the point; `read -a` splits into an array on purpose. A missing `-r`
+is ShellCheck's (SC2162).
+
+**Fix it.** `while IFS= read -r line; do`.
+
+## error-to-stdout
+
+An error message is written to standard output, where it mixes with the
+data a caller reads or pipes, instead of standard error.
+
+```text
+deploy-db.sh:17:5 warning error message written to standard output: add >&2 [error-to-stdout]
+```
+
+An `echo` or `printf` is an error message when:
+
+- its text reads as one: it starts with `error`, `fatal`, `failed`,
+  `failure`, `cannot`, `can't`, `could not`, `couldn't` or `unable to`
+  (any case, as a word), or holds `error:`;
+- or it comes right before an `exit` or a `return` with a non-zero status,
+  in the same block: the message of a failure, `usage:` included.
+
+Not reported: output redirected to stderr (`>&2`, `1>&2`,
+`>/dev/stderr`) or elsewhere, by the command itself or around its block,
+loop or function (`die() { …; } >&2`); output captured by `$( … )` or
+piped; `usage:` on its own, which a `--help` rightly prints to standard
+output.
+
+**Fix it.** `echo "error: no config" >&2`, or a `die` function that
+redirects once.
+
+## ifs-not-restored
+
+`IFS` is assigned for the rest of the script, or for the callers of a
+function: at the top level, or in a function without `local IFS`, with no
+restore after it in the same scope. Every later unquoted expansion and
+every `read` splits on the new value.
+
+```text
+import.sh:6:3 warning IFS is changed for everything that follows: use local IFS, a prefix (IFS=, read …), or restore it [ifs-not-restored]
+```
+
+A restore is an assignment of a saved value (`IFS=$old_ifs`), of the
+default (`IFS=$' \t\n'`), or `unset IFS`, after the change. Not reported: a
+prefix assignment (`IFS=, read -r a b`), which lasts one command; a change
+in a subshell; the strict mode's `IFS=$'\n\t'` at the top level, set for
+the whole script on purpose.
+
+**Fix it.** `local IFS=,` in a function, or `IFS=, read -r a b` for one
+command.
+
+## curl-without-fail
+
+`curl` without `--fail` when its output is used: piped, captured by
+`$( … )`, or written with `-o`, `-O`, `--output` or a redirection. Without
+`--fail`, an HTTP error (404, 500) still exits 0, and the error page
+becomes the output: the script carries on with it, or saves it as the
+file it downloaded.
+
+```text
+fetch.sh:4:8 warning curl exits 0 on an HTTP error and its error page becomes the output: add --fail (-f) [curl-without-fail]
+```
+
+`-f` counts in combined options (`-fsSL`, `-sf`), and so do
+`--fail-with-body` and `--fail-early`; the value of an option
+(`-o file`, `-ofile`) is not read as options. Not reported: `curl` whose
+status is checked by hand with `-w '%{http_code}'`, and `curl` printing to
+the terminal.
+
+**Fix it.** `curl -fsSL "$url" -o app.tgz`.
+
+## network-timeout
+
+A network command has no timeout. The day the other end stops answering, a
+dropped connection or a firewall that swallows packets, it waits forever,
+and so does the script: a deploy or a CI job hangs until someone kills it.
+
+```text
+sync.sh:14:3 warning ssh has no timeout: it hangs the script when the other end does not answer; add -o ConnectTimeout=10 [network-timeout]
+```
+
+| Command | Counts as a timeout |
+| --- | --- |
+| `curl` | `--max-time`, `-m`, `--connect-timeout` |
+| `wget` | `--timeout`, `-T`, `--read-timeout`, `--connect-timeout`, `--dns-timeout` |
+| `ssh`, `scp`, `sftp` | `-o ConnectTimeout=…`, in any case and spelling (`-oConnectTimeout=5`) |
+| `rsync`, only with a remote path (`host:path`, `host::module`, `rsync://`) | `--timeout`, `--contimeout`, or `-e 'ssh -o ConnectTimeout=…'` |
+| `nc`, `ncat`, `netcat` | `-w` (`ncat`: also `-i`, `--wait`, `--idle-timeout`); `-l` listens, and waits on purpose |
+
+A command run through `timeout 30 …` has its timeout and is not reported.
+Through `sudo`, `env` and the other wrappers it is checked like any other.
+Settings in `~/.curlrc`, `~/.wgetrc` or `~/.ssh/config` cannot be seen
+from the script: they depend on the machine, so bashq asks for the option
+on the command line, where every run gets it.
+
+**Fix it.** `curl --max-time 30`, `wget --timeout=30`,
+`ssh -o ConnectTimeout=10`, `nc -w 5`, or wrap the command:
+`timeout 60 rsync -a src/ host:dst/`.
+
+## tmp-without-cleanup
+
+A variable is assigned a file or directory made by `mktemp`, and no trap
+removes it when the script ends. An error, `set -e`, or Ctrl-C between
+the `mktemp` and the `rm` leaves it behind, in `/tmp`, run after run.
+
+```text
+build.sh:8:3 warning work holds a file from mktemp that no trap removes: an error or Ctrl-C leaves it behind; add trap 'rm -rf "$work"' EXIT [tmp-without-cleanup]
+```
+
+A trap counts when it runs on every exit, `EXIT` (or `0`), or `RETURN` in
+a function, anywhere in the file, before or after the `mktemp`, and when
+its action mentions the variable, runs `rm`, or calls a function of the
+file that does (`trap cleanup EXIT`). A trap whose action is a variable
+(`trap "$cleanup" EXIT`) cannot be read and is given the benefit of the
+doubt. A trap on `INT` or `TERM` alone misses the normal exit and does not
+count. A `rm` at the end of the function does not count either: it is
+exactly what an error skips. Each variable is reported once, on its first
+`mktemp`.
+
+**Fix it.**
+
+```bash
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+```
+
+## background-not-waited
+
+A command runs in the background (`cmd &`) and nothing after it in the
+file waits for it. Its failure goes unnoticed, and the script may end, and
+report success, while it still runs.
+
+```text
+fetch.sh:12:3 warning command runs in the background and nothing waits for it: its failure goes unnoticed; wait for it, or disown it on purpose [background-not-waited]
+```
+
+The command is handled when a `wait` (any form), a `disown` or a `kill`
+comes after it in the file. A command started with `nohup`, `setsid`,
+`daemonize` or `start-stop-daemon` detaches on purpose and is not
+reported.
+
+**Fix it.** Keep the pid and wait for it: `fetch & pid=$!` … `wait "$pid"`.
+For a daemon the script leaves running, say so: `disown`, or `nohup`.
+
+## wait-without-status
+
+A `wait` whose status nobody reads. `wait "$pid"` returns the status of the
+background command: ignored, its failure goes unnoticed.
+
+```text
+fetch.sh:20:3 warning the status of wait is not checked: a failed background command goes unnoticed; use wait "$pid" || …, or set -e [wait-without-status]
+```
+
+The status is read when the `wait` is the condition of an `if`, `while` or
+`until`, an operand of `&&` or `||`, or when the next command reads `$?`.
+In a file with `errexit` (`set -e`, or `-e` in the shebang), a failed
+`wait` stops the script, and the status counts as checked.
+
+`wait` without a pid always returns 0, whatever the commands it waited for
+returned: it is reported in any case, under `set -e` and in a condition
+too, when the file starts background commands.
+
+```text
+fetch.sh:30:1 warning wait without a pid always returns 0: the failures of the background commands are lost; wait for each pid and check it [wait-without-status]
+```
+
+**Fix it.**
+
+```bash
+pids=()
+for host in "${hosts[@]}"; do
+  sync_host "${host}" & pids+=("$!")
+done
+for pid in "${pids[@]}"; do
+  wait "${pid}" || failed=1
+done
+```
+
+## library-side-effects
+
+A library runs code when a script sources it. A library should only define
+functions and constants: anything else it runs at load time changes the
+script that sources it, often without that script knowing.
+
+```text
+lib/log.sh:3:1 warning set runs when a script sources this library: it changes the shell options of every script that does; a library should only define functions and constants [library-side-effects]
+```
+
+A library is a file with no shebang that defines at least one function and
+does not read the script's arguments outside its functions. A file with
+no shebang and no function, or one that runs `main "$@"`, is a script run
+as `bash x.sh`, and is not checked.
+
+Allowed at the top level of a library: function definitions, assignments
+and declarations (`readonly`, `declare`, `export`), `source` and `.` of
+other libraries, defaults (`: "${LEVEL:=info}"`), tests, and an include
+guard (`[[ -n ${LOADED:-} ]] && return 0`). Anything else is reported, one
+finding per top-level statement: `set`, `shopt`, `cd`, `trap`, `umask` and
+`exit` with what they do to the script, other commands as code to move
+into a function.
+
+**Fix it.** Move the code into a function the script calls when it wants
+it: `log::init() { exec 3>>"${LOG_FILE}"; }`. Leave the shell options to
+the script: it sets `set -euo pipefail` itself.
+
+## exit-in-library
+
+A function of a library calls `exit`. Called from a script that sourced the
+library, `exit` ends that script, which cannot handle the error, clean up,
+or try something else.
+
+```text
+lib/net.sh:12:5 warning exit in a library function ends the script that sourced it, which cannot handle the error: return a status instead [exit-in-library]
+```
+
+A library is defined as for [`library-side-effects`](#library-side-effects).
+`exit` in a subshell, `( … )` or `$( … )`, only ends the subshell and is not
+reported. A script (with a shebang) may exit from its own functions:
+`die() { echo "$1" >&2; exit 1; }` is fine there.
+
+**Fix it.** `return 1`, and let the caller decide: `net::fetch "$url" || exit 1`.
+
+## pushd-without-popd
+
+A function, or the code outside functions, calls `pushd` more often than
+`popd`. The caller is left in another directory, and its relative paths
+point somewhere else.
+
+```text
+build.sh:9:3 warning pushd with no popd: the caller is left in another directory; popd before returning, or cd in a subshell [pushd-without-popd]
+```
+
+The `pushd` calls left over are reported: with two `pushd` and one `popd`,
+the second. Code in a subshell is not counted, nor the functions declared
+inside the function, which count for themselves.
+
+**Fix it.** Pair them, `pushd "$dir" >/dev/null || return` … `popd >/dev/null`,
+or change directory in a subshell, which cannot leak: `( cd "$dir" && make )`.
+
+## missing-arg-check
+
+A function reads a positional parameter without checking that the caller
+gave it. Called with one argument too few, it goes on with an empty value:
+`rm -rf "$1/"` becomes `rm -rf /`.
+
+```text
+lib/fs.sh:4:13 warning fs::clean reads $1 without checking that it was given: an empty value goes on silently; use ${1:?…}, a default ${1:-…}, or test $# [missing-arg-check]
+```
+
+One finding per function, on the first parameter read unchecked. A
+parameter is checked by:
+
+- an expansion that handles a missing value: `${1:?usage: …}`,
+  `${1:-default}`, `${1-…}`, `${1:+…}`, anywhere in the function;
+- a test on it: `[[ -z $1 ]]`, `[[ -n $1 ]]`, `[[ $1 ]]`, `[ -n "$1" ]`,
+  `[ "$1" = "" ]`, `[ "x$1" = "x" ]`, `[[ $1 == "" ]]`.
+
+Any use of `$#`, or a `shift`, counts as checking them all: the function
+looks at how many arguments it has. A file with `nounset` (`set -u`, or
+`-u` in the shebang) is not checked: the shell already stops on a missing
+argument, with an error that names it.
+
+**Fix it.** `local dir="${1:?usage: fs::clean <dir>}"`, or turn on
+`set -u` in the script.
+
+## bash-version
+
+The code uses a feature newer than the bash version the project targets.
+The default target is 3.2, the bash that macOS still ships: a script that
+must run there cannot use bash 4.
+
+```text
+sync.sh:5:1 warning declare -A (associative array) needs bash 4.0, newer than the 3.2 targeted: macOS still ships bash 3.2; raise rules.bash-version.options.target if you do not support it [bash-version]
+```
+
+| Version | Features |
+| --- | --- |
+| 4.0 | `declare -A` / `local -A` / `typeset -A`, `${v,,}` `${v^^}` `${v,}` `${v^}`, `mapfile` / `readarray`, `\|&`, `&>>`, `;&` and `;;&` in a `case`, `coproc`, `{1..9..2}`, `shopt -s globstar` |
+| 4.2 | `[[ -v var ]]`, `declare -g`, a negative length `${v:1:-1}` |
+| 4.3 | a negative index `${a[-1]}`, `declare -n` / `local -n`, `wait -n` |
+| 4.4 | `${v@Q}` and the other `@` transformations |
+| 5.0 | `$EPOCHSECONDS`, `$EPOCHREALTIME`, `$BASH_ARGV0` |
+| 5.1 | `$SRANDOM` |
+
+They are read on the syntax tree: the same text in a string or a comment
+is not reported. Set the oldest bash you support as `major.minor`:
+
+```yaml
+rules:
+  bash-version:
+    options: {target: "4.4"}
+```
+
+A target bashq cannot read (`latest`) turns the rule off.
+
+**Fix it.** Use the older form (`tr '[:upper:]' '[:lower:]'` for `${v,,}`,
+a `while read` loop for `mapfile`, `"${a[${#a[@]}-1]}"` for `${a[-1]}`), or
+raise the target.
+
+## missing-usage
+
+A script takes arguments, and says nowhere how to call it. Whoever runs it
+with no argument, the wrong one, or `--help` learns nothing.
+
+```text
+backup.sh:1 warning script takes arguments and says nowhere how to call it: print a usage on -h, --help and bad arguments [missing-usage]
+```
+
+A script is a file with a shebang. It takes arguments when its top level,
+or its `main` function, reads `$1`… or `$#`, calls `shift`, or `getopts`.
+It says how to call it when its text holds `usage` (in any case), `--help`
+or a `-h` option, or `getopts` handles `h`. A wrapper that hands `"$@"` to
+`exec` leaves the usage to the program it runs and is not reported.
+
+**Fix it.**
+
+```bash
+usage() { echo "usage: backup.sh [-n] <host> <dir>" >&2; }
+[[ $# -eq 2 ]] || { usage; exit 2; }
+```
+
+## retry-without-backoff
+
+A retry loop waits the same time between tries. When a service struggles,
+every client retrying at the same fixed pace keeps it down: the wait
+should grow with each try.
+
+```text
+deploy-check.sh:7:3 note retry waits a constant 2 between tries: it hammers a service that struggles; back off, sleep $((2 ** attempt)) [retry-without-backoff]
+```
+
+A retry loop runs until a command succeeds: `until cmd; do …`, or any loop
+with a `break` inside. Its `sleep` with a literal duration (`2`, `0.5`,
+`5s`) is reported. A duration from an expansion, `$((attempt * 2))` or
+`"$delay"`, is taken as a backoff. A loop without `break` whose condition is
+a test (`while [[ $i -lt 5 ]]`, `until [[ -f ready ]]`) paces or polls, it
+does not retry, and is not reported. A `sleep` in an inner loop belongs to
+that loop.
+
+**Fix it.**
+
+```bash
+for attempt in 1 2 3 4 5; do
+  curl -fsS --max-time 10 "${url}" && break
+  sleep $((2 ** attempt))
+done
+```
+
+## tls-verification-disabled
+
+A command is told not to check the TLS certificate of the server. Anyone on
+the network path (a café Wi-Fi, a compromised proxy, a hostile CI runner
+neighbour) can then pose as the server and send what they like: a
+different binary, a different package, a different answer. The severity is
+`error`.
+
+```text
+install.sh:12:6 error curl --insecure does not check the server's certificate: anyone on the network can pose as the server; fix the certificate or trust its CA [tls-verification-disabled]
+```
+
+Reported:
+
+| Form | Example |
+| --- | --- |
+| curl | `curl -k`, grouped (`curl -sSkL`), `curl --insecure` |
+| wget | `wget --no-check-certificate` |
+| git | `git -c http.sslVerify=false …`, `git config [--global] http.sslVerify false` (also `0`, `no`, `off`) |
+| environment | `GIT_SSL_NO_VERIFY` set to anything (git turns checking off whatever the value, even `false`), `NODE_TLS_REJECT_UNAUTHORIZED=0`, `PYTHONHTTPSVERIFY=0`: assigned, exported, as a command prefix or through `env` |
+| package managers | `pip install --trusted-host …`, `npm`/`yarn`/`pnpm config set strict-ssl false` |
+| Kubernetes | `kubectl`, `helm`, `oc` with `--insecure-skip-tls-verify` (or `=true`) |
+
+Short options are parsed: the `k` in `curl -o key.txt` or `curl -H k` is a
+value, not `-k`. Commands are read through `sudo` and `env`. Text (`echo
+'curl -k'`, comments) is never a command.
+
+**Fix it.** Fix the certificate of the server, or trust its CA:
+`curl --cacert ca.pem`, `git config http.sslCAInfo ca.pem`,
+`NODE_EXTRA_CA_CERTS=ca.pem`, `pip --cert ca.pem`.
+
+## host-key-verification-disabled
+
+ssh, or a tool that runs it, is told not to check the host key. The first
+connection then trusts whoever answers, and so does every later one: a
+machine in the middle gets the session, the commands and the files. The
+severity is `error`.
+
+```text
+sync.sh:8:8 error StrictHostKeyChecking=no does not check the host key: anyone on the network can pose as the host; add its key to known_hosts (ssh-keyscan once, checked) [host-key-verification-disabled]
+```
+
+Reported in the arguments of `ssh`, `scp`, `sftp`, `autossh`, `sshfs`,
+`rsync` (in `-e "ssh -o …"`), `mosh` and `git`, and in the value of
+`GIT_SSH_COMMAND` and `RSYNC_RSH`: `StrictHostKeyChecking=no` (or `off`,
+`false`, `StrictHostKeyChecking no`, glued `-oStrictHostKeyChecking=no`)
+and `UserKnownHostsFile=/dev/null`. One finding per command.
+
+Not reported: `StrictHostKeyChecking=accept-new`, which trusts a host on
+the first connection only and still rejects a changed key, and `=yes`.
+
+**Fix it.** Record the host key once, after checking its fingerprint, and
+commit or provision the `known_hosts` file:
+
+```bash
+ssh-keyscan -t ed25519 deploy.example.com >> ~/.ssh/known_hosts
+ssh-keygen -lf ~/.ssh/known_hosts   # compare with the fingerprint the host's admin published
+```
+
+## clear-text-protocol
+
+A download, a clone or a package installation goes over `http://` or
+`ftp://`, or a tool that only speaks clear text runs. Anyone on the network
+can read what goes through, passwords included, and change what comes
+back.
+
+```text
+fetch.sh:4:6 warning http:// sends and receives in clear text: anyone on the network can read or change it; use https [clear-text-protocol]
+```
+
+Reported:
+
+- an `http://` or `ftp://` URL given to `curl`, `wget`, `aria2c`, `axel`,
+  `git` (`clone`, `remote add`, `fetch`…), `svn`, `hg`, `pip`, `npm`,
+  `yarn`, `pnpm`, `gem` or `bundle`, as an argument or as the value of an
+  option (`--index-url=http://…`, `--registry http://…`), even when the host
+  is a variable (`"http://${host}:8080/health"`);
+- the clear-text tools `telnet`, `ftp`, `tftp`, `rsh`, `rlogin` and `rcp`.
+
+Not reported: this machine (`localhost`, `127.*`, `[::1]`, `*.localhost`),
+where nothing crosses a network; URLs in text: `echo`, comments, heredocs.
+
+**Fix it.** Use `https://` (or `sftp`, `scp`, `ssh` instead of `ftp`,
+`rcp`, `telnet`). For a server that only has http, download over https from
+elsewhere, or check a signature or a checksum published over https.
+
+## remote-dynamic-code
+
+A string built at run time runs as code on another host, as another user,
+or in a container: the shell over there parses the values again, so a
+value with a space, a quote or a `;` changes the command. This is
+[`dynamic-code`](#dynamic-code) across a boundary.
+
+```text
+release.sh:14:3 warning ssh runs a string built at run time on the host, whose shell parses the values again: quote them with printf %q, or pass them to a script on the host [remote-dynamic-code]
+```
+
+Reported:
+
+- `ssh host "…$x…"`: a remote command with an expansion. ssh's options and
+  their values (`-p 2222`, `-i key`, `-o …`, `-l user`) are skipped to find
+  the host; a variable host with a static command (`ssh "$host" uptime`) is
+  fine;
+- `su -c "…$x…"`, `su --command="…$x…"`;
+- `docker`/`podman exec … sh -c "…$x…"`, `kubectl`/`oc exec … -- bash -c "…$x…"`,
+  `xargs sh -c "…$x…"`;
+- `find … -exec sh -c '…{}…'`, `xargs -I{} sh -c '…{}…'`: the file name is
+  put inside the code, where a name like `a';rm -rf ~;'` runs.
+
+Not reported: static code (`su app -c 'deploy --all'`), values passed as
+arguments (`find … -exec sh -c 'gzip "$1"' _ {} \;`), and `sudo sh -c
+"$x"`, which [`dynamic-code`](#dynamic-code) already reports.
+
+**Fix it.** Pass the values as arguments, never inside the code:
+`sh -c 'cd "$1" && make' _ "$dir"`. Over ssh, where the command is always a
+string, quote each value for the remote shell with `printf %q`:
+
+```bash
+ssh "$host" "cd $(printf %q "$dir") && make"
+```
+
+or put the code in a script on the host and pass it the values.
+
+## secret-on-command-line
+
+A password or a token is in the arguments of a command. Every user of the
+machine can read the arguments of every process (`ps`, `/proc/*/cmdline`),
+and CI systems, audit logs and shell histories record them. It does not
+matter whether the secret is written in the script or comes from a
+variable: once expanded, it is on the command line. The severity is
+`error`.
+
+```text
+backup.sh:7:13 error mysqldump --password puts a secret on the command line, where any user can read it with ps: set MYSQL_PWD or use --defaults-extra-file [secret-on-command-line]
+```
+
+Reported:
+
+| Command | Form | Instead |
+| --- | --- | --- |
+| `mysql`, `mariadb`, `mysqldump`, `mysqladmin` | `-p"$pw"` (glued), `--password=…` | `MYSQL_PWD`, `--defaults-extra-file` |
+| `curl` | `-u user:pass`, `--user …:…`, `-H "Authorization: …"` (also `X-Api-Key`, `Private-Token`, `Cookie`…) | `.netrc` (`--netrc-file`), `-K config`, `-H @file` |
+| `sshpass` | `-p "$pw"` | `sshpass -e` (`SSHPASS`), `-f file` |
+| `wget` | `--password=`, `--http-password=`, `--ftp-password=`, `--proxy-password=` | `.netrc`, `.wgetrc`, `--ask-password` |
+| `docker`, `podman`, `helm`, `nerdctl` | `login -p …`, `login --password …` | `--password-stdin` |
+| `htpasswd` | `-b` | `htpasswd -i` (standard input) |
+| `openssl` | `-pass pass:…`, `-passin pass:…`, `-passout pass:…` | `pass env:VAR`, `pass file:path`, `pass stdin` |
+| any command | a URL with a password, `"postgresql://app:$pw@db/app"`, `"https://bot:${TOKEN}@github.com/…"` | `.pgpass`, a git credential helper |
+
+Not reported: `mysql -p` alone and `curl -u user` alone, which prompt;
+`docker run -p 8080:80`, a port; and literal secrets that
+[`hardcoded-secret`](#hardcoded-secret) reports already (`--password=hunter2`,
+a URL with a literal password): fixing that finding fixes this one.
+
+**Fix it.** Give the secret through the environment, a file readable by
+the user only, or standard input, as each tool allows (the last column).
+
+## secret-echoed
+
+`echo`, `printf` or `logger` prints a variable named like a secret
+(`TOKEN`, `DB_PASSWORD`, `API_KEY`…, the names of
+[`hardcoded-secret`](#hardcoded-secret)), its length included. The value
+ends up on a screen, in a terminal scrollback, in CI logs that many people
+read and that are kept for months, in syslog.
+
+```text
+release.sh:21:3 warning echo prints GITHUB_TOKEN, which ends up on screens and in CI logs: print that it is set, not its value [secret-echoed]
+```
+
+Reported when the output goes to the terminal, to standard error
+(`>&2`, `/dev/stderr`), or to a file ending in `.log`, and always for
+`logger`.
+
+Not reported:
+
+- a pipe into a command: `echo "$TOKEN" | docker login --password-stdin`
+  is how a secret should be passed;
+- a redirection to another file: writing a secret into a configuration or
+  a credentials file (`> "$HOME/.token"`, `>> .env`) is how it is stored;
+- `printf -v var …`, and `$( echo … )`, whose output is captured.
+
+**Fix it.** Say that the secret is set, not what it is:
+
+```bash
+echo "GITHUB_TOKEN is ${GITHUB_TOKEN:+set}${GITHUB_TOKEN:-missing}"
+```
+
+## secret-read-visible
+
+`read` reads a secret without `-s`: what the user types is shown on the
+screen, to anyone looking at it or at a recording of the session.
+
+```text
+setup.sh:5:3 warning read shows DB_PASSWORD on the screen as it is typed: use read -s [secret-read-visible]
+```
+
+Reported: `read` without `-s` (alone or grouped: `-rs`, `-srp`) into a
+variable named like a secret, or after a prompt that asks for one
+(`-p 'Password: '`, also passphrase, token, secret, API key, PIN).
+
+**Fix it.** `read -rsp 'Password: ' password; echo`: `-s` hides the
+input, and the `echo` ends the line the user did not see.
+
+## xtrace-with-secrets
+
+`set -x` prints every command before it runs, its expansions done: a
+secret in a command, or assigned to a variable, is printed on standard
+error, and lands in the CI log.
+
+```text
+publish.sh:3:1 warning set -x prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
+```
+
+The file is read in source order. `set -x`, `set -o xtrace` (also grouped:
+`set -eux`) and `-x` in the shebang turn tracing on; `set +x` and
+`set +o xtrace` turn it off. A `set -x` is reported, once, when a secret
+variable (named like one, see [`hardcoded-secret`](#hardcoded-secret)) is
+read or assigned while it is on. A secret used between `set +x` and the
+next `set -x` is fine. Source order is an approximation: a function
+defined before `set -x` but called after it is traced too, and is not
+reported.
+
+**Fix it.** Trace only what needs it, and turn tracing off around the
+secrets:
+
+```bash
+set +x
+npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
+set -x
+```
+
+## weak-hash
+
+md5 or sha1 checks the integrity of a download. Both are broken: anyone
+who can change the file can make another one with the same digest, so the
+check passes on a file you did not mean to run.
+
+```text
+install.sh:9:1 warning md5 is broken: two files can have the same digest; use sha256sum, or check a signature [weak-hash]
+```
+
+Reported: `md5sum`, `md5`, `sha1sum`, `sha1`, `shasum` without `-a` or
+with `-a 1` (its default is sha1), `openssl md5`, `openssl sha1`,
+`openssl dgst -md5`/`-sha1`, when they check digests (`-c`, `--check`) or
+when the file downloads something (`curl`, `wget`, `fetch`, `aria2c`,
+`scp`, `rsync`).
+
+Not reported: md5 or sha1 used to notice a local change (a configuration
+file edited since the package installed it), where nobody crafts the
+input; `sha256sum`, `shasum -a 256`, `openssl dgst -sha256`.
+
+**Fix it.** `sha256sum -c app.tar.gz.sha256`, or better, check a signature
+(`gpg --verify`, `cosign verify-blob`, `minisign -V`).
+
+## weak-cipher
+
+openssl encrypts with a broken cipher, or derives the key from a password
+the fast, old way. The data can be decrypted without the key. The severity
+is `error`.
+
+```text
+backup.sh:12:13 error des3 is a broken cipher: use -aes-256-cbc -pbkdf2, or age or gpg [weak-cipher]
+backup.sh:15:1 error openssl enc derives the key from the password with one round of hashing, quick to brute force: add -pbkdf2 -iter 600000 [weak-cipher]
+```
+
+Reported in `openssl` commands:
+
+- a broken cipher: DES and triple DES (`-des`, `-des3`, `-des-ede3-cbc`…),
+  RC2, RC4, Blowfish (`-bf`), CAST, SEED, IDEA, as an option or a
+  subcommand (`openssl rc4`), also protecting a key (`openssl genrsa
+  -des3`);
+- the ECB mode (`-aes-128-ecb`), which encrypts equal blocks the same way
+  and lets the shape of the data show through;
+- `openssl enc` with a cipher and a password but neither `-pbkdf2` nor
+  `-iter`: the key is one round of hashing of the password.
+
+Not reported: `-aes-256-cbc -pbkdf2`, `openssl enc` with a raw key
+(`-K`), `openssl enc -base64` alone, which only encodes.
+
+**Fix it.** `openssl enc -aes-256-cbc -pbkdf2 -iter 600000 …`, or a tool
+made for files: `age`, `gpg --symmetric`.
+
+## insecure-random
+
+`$RANDOM` makes something that must be unguessable. It has 32768 values
+and comes from a generator seeded with the process ID and the time: an
+attacker tries them all in a second.
+
+```text
+provision.sh:6:1 warning $RANDOM makes db_password: 32768 values, guessable; read /dev/urandom (openssl rand -hex 32) [insecure-random]
+```
+
+Reported:
+
+- an assignment of a value using `$RANDOM` (or `RANDOM` in `$(( … ))`) to
+  a variable named like a secret: password, passphrase, secret, token,
+  key, salt, nonce, OTP, PIN, session ID, cookie;
+- a path in `/tmp`, `/var/tmp` or `/dev/shm` named with `$RANDOM`
+  (`/tmp/build.$RANDOM`): another user guesses it and creates it first;
+- `$RANDOM` hashed into something that looks random
+  (`echo $RANDOM | md5sum`): still 32768 values.
+
+Not reported: `$RANDOM` for jitter or a port (`sleep $((RANDOM % 5))`),
+and `$SRANDOM` (bash 5.1), which reads the system's cryptographic
+generator.
+
+**Fix it.** `openssl rand -hex 32`, `head -c 32 /dev/urandom | base64`,
+`$SRANDOM` in bash 5.1 and later; `mktemp` for temporary files.
+
+## permissive-permissions
+
+A mode lets any user write: `chmod 777`, `chmod -R 0666`, `chmod o+w`,
+`chmod a=rwx`, `install -m 777`, `mkdir -m 0777`, or `umask 000`, which
+gives every file the script creates afterwards to everyone. Another user
+can then change a script, a configuration or a log that the script, or
+root, trusts later.
+
+```text
+setup.sh:14:1 warning chmod 777 lets any user write: give write to the owner only (755, 644, u+w) [permissive-permissions]
+```
+
+Reported: octal modes with the write bit of others (`777`, `0666`, `776`),
+symbolic clauses that add or set `w` for `o` or `a` (`o+w`, `ugo+rwx`,
+`u+x,o+w`), and `umask` values that do not mask the write bit of others
+(`000`, `0`, `001`). Through `sudo` too.
+
+Not reported: modes for the owner and the group (`775`, `g+w`, `umask 002`:
+a group-writable directory is often what a team wants); a clause with no
+"who", `chmod +w`, which follows the umask and usually leaves others out;
+a sticky directory, `chmod 1777`, the deliberate form of a shared directory
+where users cannot remove each other's files; a mode from a variable.
+
+**Fix it.** Give write to the owner only: `chmod 755` for a directory or a
+program, `644` for a file, `600` for a secret. For a shared directory, make
+a group and `chmod 2775` it.
+
+## unsafe-mktemp
+
+`mktemp -u` (or `--dry-run`, `-du`…) prints a name that is free now and
+creates nothing. Between that and the moment the script creates the file,
+another process can create it first, or a link of that name to a file of
+yours.
+
+```text
+build.sh:8:7 warning mktemp -u gives a name, not a file: another process can create it first; drop -u, and let mktemp create the file (or -d a directory) [unsafe-mktemp]
+```
+
+**Fix it.** Drop `-u`: `tmp="$(mktemp)"` creates the file, readable by you
+only, and `mktemp -d` a directory. When a tool insists on creating the file
+itself, give it a name inside a directory made by `mktemp -d`.
+
+## relative-path-entry
+
+An assignment to `PATH` has an empty entry (`PATH=:/usr/bin`,
+`PATH="$PATH:"`, `/usr/bin::/bin`) or a relative one (`.`, `./tools`,
+`bin`, a quoted `"~/bin"`, which is not expanded). The shell then looks up
+commands in the current directory: whoever controls that directory can
+plant an `ls` or a `git` that the script runs.
+
+```text
+env.sh:3:8 warning PATH has the relative entry ./tools: commands are looked up in the current directory; use absolute directories only [relative-path-entry]
+```
+
+Every assignment counts: plain, `export`, `local`, `+=`, and the prefix of a
+command (`PATH=./bin make`). For `PATH+=:/opt/bin`, the leading colon only
+separates the new entry from the old value and is not an empty entry.
+Entries that start with an expansion (`$PATH`, `$HOME/bin`, `${dir}`) are not
+judged, and an unquoted `~/bin` is the home directory: the shell expands it,
+even after a colon. Other variables (`MANPATH`, `CDPATH`) are not checked.
+
+**Fix it.** Use absolute directories: `PATH="${PWD}/tools:${PATH}"`, or
+`PATH="$(cd "$(dirname "$0")" && pwd)/bin:${PATH}"` for a directory next
+to the script.
+
+## source-from-untrusted
+
+`source` or `.` reads a file that is not under the script's control:
+
+- a file in `/tmp`, `/var/tmp` or `/dev/shm`, which any user can create or
+  replace;
+- a relative path, `source ./lib.sh`, `. lib/net.sh`, `source "lib/$name.sh"`,
+  which resolves from the current directory, not from the script's: run
+  from elsewhere, the script reads another file, or the one an attacker
+  left there. A bare name (`. config.sh`) is searched in the `PATH` first.
+
+```text
+release.sh:4:1 warning . sources lib/net.sh from the current directory, not from the script's: anchor it, . "${BASH_SOURCE%/*}/lib/net.sh" [source-from-untrusted]
+```
+
+Not reported: absolute paths (`/etc/os-release`), the home directory
+(`~/.bashrc`), and paths that start with an expansion, which anchor the file
+to the script or are not judged: `"$(dirname "$0")/lib.sh"`,
+`"${BASH_SOURCE%/*}/lib.sh"`, `"$SCRIPT_DIR/lib.sh"`, `"$HOME/.env"`.
+
+**Fix it.** Anchor the path to the script:
+`source "${BASH_SOURCE%/*}/lib/net.sh"`. Keep the files it sources in
+directories only their owner can write.
+
+## archive-extraction
+
+An archive is extracted without care:
+
+- `tar -P` (`--absolute-names`) extracts absolute paths and `..` as they
+  are: the archive can write anywhere the script can, `/etc` included;
+- an archive downloaded (`curl -o`, `curl -O`, `wget -O`, `wget URL`), then
+  extracted (`tar x`, `unzip`) with no check of a checksum or signature in
+  between, in source order: a compromised mirror or a cut download unpacks
+  whatever it sent;
+- a download piped straight into tar: `curl … | tar xz`.
+
+```text
+install.sh:12:1 warning app.tgz is extracted right after its download, unchecked: verify its checksum or signature first (sha256sum -c) [archive-extraction]
+```
+
+The download and the extraction are matched by the file name, as the script
+writes it. Any checksum or signature command between them counts as the
+check: `sha256sum` (and the other `sha*sum`, `shasum`, `b2sum`), `gpg
+--verify`, `gpgv`, `cosign`, `minisign`, `openssl … -verify`. Not followed:
+a download sent to standard output and redirected to a file
+(`wget -qO- … > a.tgz`), and extractions in another file. `tar -P` when
+creating an archive is not reported.
+
+**Fix it.**
+
+```bash
+curl -fsSLo app.tgz "https://example.com/app-${version}.tgz"
+echo "${expected_sha256}  app.tgz" | sha256sum -c -
+tar -xzf app.tgz
+```
+
+## unauthenticated-packages
+
+Packages are installed without checking their signature, so a mirror or a
+network in between can serve any package:
+
+| Tool | Reported |
+| --- | --- |
+| `apt-get`, `apt` | `--allow-unauthenticated`, `--allow-insecure-repositories`, `--force-yes`, `-o Acquire::AllowInsecureRepositories=true`, `-o APT::Get::AllowUnauthenticated=true` |
+| `aptitude` | `--allow-untrusted` |
+| `yum`, `dnf`, `microdnf` | `--nogpgcheck` |
+| `zypper` | `--no-gpg-checks`, `--gpg-auto-import-keys` |
+| `rpm` | `--nosignature`, `--nodigest`, `--nogpgcheck` |
+| `apk` | `--allow-untrusted` |
+| a sources line | `[trusted=yes]` anywhere in the code (`echo 'deb [trusted=yes] …' > …`) |
+| `apt-key add`, `apt-key adv` | the key is trusted for every repository of the host, not only the one it signs |
+
+```text
+provision.sh:7:1 error yum --nogpgcheck installs packages without checking their signature: keep the check, and add the repository's key with signed-by [unauthenticated-packages]
+```
+
+The severity is `error`. Comments are not read.
+
+**Fix it.** Keep the check, and give the repository its key:
+`curl -fsSL "$key_url" | gpg --dearmor -o /etc/apt/keyrings/app.gpg`, then
+`deb [signed-by=/etc/apt/keyrings/app.gpg] https://… stable main`.
+
+## unpinned-dependency
+
+A package is installed without a version. The same script installs
+different code from one run to the next, a build that passed yesterday
+breaks today, and a compromised release gets in unnoticed.
+
+```text
+Dockerfile.sh:5:1 warning apt-get installs curl, git without a version: pin it (curl=<version>), so that every run installs the same code [unpinned-dependency]
+```
+
+| Tool | Installs | Pinned |
+| --- | --- | --- |
+| `apt-get install`, `apt install` | packages | `curl=7.88.1-10` |
+| `yum`, `dnf`, `microdnf install` | packages | `nginx-1.20.1` |
+| `apk add` | packages | `curl=8.5.0-r0`, `curl~8.5` |
+| `pip install`, `pip3`, `python -m pip` | packages | `requests==2.31.0`, `~=`, a URL with `@`, a wheel or an archive |
+| `npm install`, `npm i`, `npm add`, `yarn add`, `yarn global add`, `pnpm add` | packages | `typescript@5.4.5`, `@scope/pkg@1.2.3` |
+| `gem install` | gems | `-v 2.5.6`, `bundler:2.5.6` |
+| `go install` | modules | `gopls@v0.15.3`; `@latest` is not a version |
+| `cargo install` | crates | `--version 14.1.0`, `ripgrep@14.1.0` |
+
+Not reported: installs from a lockfile or a requirements file (`npm ci`,
+`npm install`, `yarn install`, `pip install -r requirements.txt`), local
+packages (`./tool.deb`, `pip install .`, `pip install -e .`,
+`go install ./cmd/x`, `cargo install --path .`), a package list from a
+variable (`"${pkgs[@]}"`), and other subcommands (`apt-get update`).
+
+**Fix it.** Pin the versions in the script, or move them to a lockfile or a
+requirements file the script installs from, and update them on purpose.
+
+## npm-install-scripts
+
+`npm install`, `npm ci`, `yarn` (bare, `install` or `add`) or `pnpm install`
+run the install scripts (`preinstall`, `postinstall`…) of every dependency
+and of their dependencies, with the rights of the script. A compromised
+package anywhere in the tree runs code on the machine, the CI runner
+included.
+
+```text
+ci.sh:9:3 warning npm install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself [npm-install-scripts]
+```
+
+Not reported: installs with `--ignore-scripts`, other subcommands (`npm run`,
+`npm test`, `pnpm exec`), and a file that turns the scripts off for good,
+with `npm_config_ignore_scripts=true` (exported or not) or
+`npm config set ignore-scripts true`.
+
+**Fix it.** `npm ci --ignore-scripts`, then run the scripts you need by
+name (`npm rebuild esbuild`), or set `ignore-scripts=true` in `.npmrc`.
+
+## docker-privileged
+
+`docker run` or `docker create` (also `docker container run`, `podman`,
+`nerdctl`) gives the container root access to the host:
+
+- `--privileged`;
+- the Docker socket mounted (`-v /var/run/docker.sock:…`, `--mount
+  source=/run/docker.sock,…`, the Podman socket), which lets the container
+  start a privileged container of its own, or the root of the host
+  (`-v /:/host`);
+- the host's namespaces: `--pid=host`, `--net=host`, `--network host`,
+  `--ipc=host`, `--uts=host`, `--userns=host`;
+- capabilities that amount to root: `--cap-add=ALL`, `SYS_ADMIN`,
+  `SYS_PTRACE`, `SYS_MODULE`;
+- protections turned off: `--security-opt seccomp=unconfined`,
+  `apparmor=unconfined`, `label=disable`, `systempaths=unconfined`.
+
+```text
+ci.sh:21:1 warning docker --privileged, --pid=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
+```
+
+The options are read up to the image: what follows is the container's
+command. `docker exec` is not checked.
+
+**Fix it.** Drop the option, and add only what the container needs:
+`--cap-add=NET_BIND_SERVICE`, a volume of the one directory it works on, a
+user network. To build images in CI, use a rootless builder (BuildKit
+rootless, kaniko, buildah) rather than the host's socket.
+
+## hardcoded-ip
+
+An IP address is written in the code: in an argument, an assignment, a URL
+or a heredoc body. When the host moves, every copy has to be found, and the
+script cannot run against another environment.
+
+```text
+backup.sh:6:5 warning 10.0.4.12 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
+```
+
+IPv4 and IPv6 addresses are read on the syntax tree, so comments are not
+read. Not reported: addresses that mean the same on every host (`0.0.0.0`,
+`127.x.x.x`, `255.x.x.x` and netmasks, the cloud metadata address
+`169.254.169.254`, `::`, `::1`), the documentation ranges (`192.0.2.x`,
+`198.51.100.x`, `203.0.113.x`, `2001:db8::`), and versions: a number after a
+`v`, a letter, `-` or `_` (`v1.2.3.4`, `app-1.2.3.4.tgz`), the value of an
+option or a variable named like a version (`--version 2.0.0.1`,
+`VERSION=1.2.3.4`). `12:30:45`, MAC addresses and `a::b` function names are
+not addresses. One finding per line.
+
+**Fix it.** Take the address from the environment or a configuration file
+(`db_host="${DB_HOST:?}"`), or use a DNS name.
+
+## hardcoded-uri
+
+The same URL is written several times in a file. When it changes, every
+copy has to be found, and a copy that is missed keeps the old one. The
+severity is `note`.
+
+```text
+release.sh:18:6 note https://api.example.com/v1 is written again (first on line 4): make it a constant [hardcoded-uri]
+```
+
+Each repetition after the first is reported, on another line than the first.
+The literal start of a word counts, up to its first expansion, so a base URL
+repeated with different paths is reported too
+(`"https://x.io/dl/$v/app.tgz"` and `"https://x.io/dl/${w}.sig"`). A scheme
+alone (`"http://$host/"`) is no URL. Heredoc bodies, which are text, and
+comments are not read.
+
+**Fix it.** `readonly API=https://api.example.com/v1` at the top, then
+`curl "${API}/users"`.
+
+## sudo-in-script
+
+The script calls `sudo` along the way. In the middle of a run it stops and
+waits for a password, which hangs a CI job, or, with credentials still
+cached, runs a command as root without the reader of the script noticing
+which parts need it.
+
+```text
+setup.sh:22:3 warning sudo in the middle of the script waits for a password or runs as root unnoticed: run the whole script as root (exec sudo "$0" "$@" at the top), or say which privilege it needs [sudo-in-script]
+```
+
+Not reported:
+
+- re-running the whole script as root, the recommended form:
+  `[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"`, `sudo -E "${BASH_SOURCE[0]}"`,
+  `sudo -u app "$0"`;
+- the credential checks a script does up front: `sudo -v`, `sudo -n true`,
+  `sudo -k`, `sudo -l`;
+- a `sudo` that is an argument of another command (`ssh "$host" sudo
+  systemctl restart app`): it runs on the other host, whose sudo rules
+  decide.
+
+**Fix it.** Check for root at the top and re-run the script with `sudo`
+once, or document in the script's comment which commands need which
+privilege, and give the CI user a sudoers rule for exactly those.
+
+## variable-naming
+
+A variable a function declares with `local`, `declare` or `typeset` has a
+name that does not match the convention: by default
+`^[a-z_][a-z0-9_]*$`, lowercase words separated by `_`, as in
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#variable-names).
+
+```text
+sync.sh:14:9 warning variable name hostName does not match ^[a-z_][a-z0-9_]*$ [variable-naming]
+```
+
+Not reported:
+
+- the variables of the shell and of the environment that a function makes
+  local to change its behaviour for a while: `local IFS=,`, `local LC_ALL=C`,
+  `PATH`, `OPTIND`, `OPTARG`, `REPLY`, `TMOUT`, `TMPDIR`, `TZ`, `LANG`,
+  `HOME`, `PS4`… and every `LC_*` and `BASH_*`;
+- a local constant (`local -r MAX_TRIES=3`, `declare -r`), which may also be
+  named like a constant ([`constant-naming`](#constant-naming)'s pattern);
+- globals: `declare -g`, `export`, `readonly`, and every variable outside
+  functions, whose names [`constant-naming`](#constant-naming) checks when
+  they are constants.
+
+Set your own convention with `pattern`:
+
+```yaml
+rules:
+  variable-naming:
+    pattern: '^[a-z][a-zA-Z0-9]*$'   # camelCase
+```
+
+**Fix it.** Rename the variable: `local host_name`.
+
+## constant-naming
+
+A constant or an environment variable has a name that does not match the
+convention: by default `^[A-Z_][A-Z0-9_]*$`, uppercase words separated by
+`_`. A constant is a name declared with `readonly` or `export`, or with
+`declare -r` / `declare -x` outside functions (or with `-g` inside one).
+
+```text
+release.sh:5:10 warning constant name releases does not match ^[A-Z_][A-Z0-9_]*$ [constant-naming]
+```
+
+`local -r` declares a local constant, checked by
+[`variable-naming`](#variable-naming). `export -f` and `readonly -f` name
+functions, and `declare -n` a reference: none of them is checked.
+
+**Fix it.** Rename it in uppercase: `readonly RELEASES=/srv/app/releases`.
+
+## missing-readonly
+
+A global of a script is assigned once, at the top level, to a value with
+no expansion, and nothing in the file ever changes it: a constant that
+does not say so. `readonly` makes the intent plain and turns an accidental
+change into an error.
+
+```text
+build.sh:6 note OUT_DIR is assigned once and never changed: declare it readonly [missing-readonly]
+```
+
+The variable counts as changed when the file, functions included, assigns
+it again (`=`, `+=`, `${X:=…}`), declares it (`local`, `declare`, `export`,
+`readonly`), uses it as the prefix of a command (`LANG=C sort`), reads into
+it (`read`, `mapfile`, `printf -v`, `getopts`), loops over it, changes it
+in arithmetic (`(( X++ ))`), or unsets it. Not reported either:
+
+- a value with an expansion (`DIR=$(pwd)`, `LOG="$HOME/log"`): it may differ
+  from one run to the next, so the name is not a constant of the code;
+- an assignment inside an `if`, a loop or a function, or of an array;
+- a library (a file without a shebang): sourcing it twice would fail on a
+  readonly variable, and the script that sources it may set it first.
+
+**Fix it.** `readonly OUT_DIR=/srv/build`.
+
+## main-function
+
+A script longer than the max (default 50 lines) does its work at the top
+level instead of in a `main` function called on its last line. A reader
+has to read the whole file to find where it starts, and the top-level
+variables are globals of every function.
+
+```text
+backup.sh:1 warning script is 84 lines long and runs its code at the top level: move it into a main function, called last with main "$@" (max 50) [main-function]
+```
+
+The top level may hold, in any order, function definitions, assignments
+and declarations (`readonly`, `export`, `declare`), and setup commands:
+`set`, `shopt`, `trap`, `umask`, `source` and `.`. Its last statement may
+call a function of the file: `main "$@"`, or the guarded forms
+`[[ "${BASH_SOURCE[0]}" == "$0" ]] && main "$@"` and the same in an `if`.
+Anything else, a command, a loop, an `if`, is code that runs at the top
+level. Libraries (no shebang) are not checked.
+
+**Fix it.** Move the top-level code into `main() { … }` and end the script
+with `main "$@"`.
+
+## functions-first
+
+A function is defined, at the top level, after code that runs: a reader
+has to look for the definitions between the steps, and a step that runs
+before a definition cannot call it. Every function defined after the first
+command that runs is reported, with the line of that command.
+
+```text
+sync.sh:40 note upload is defined after code that runs (line 12): define the functions first, after the constants [functions-first]
+```
+
+Assignments, declarations, `set`, `shopt`, `trap`, `umask`, `source` and
+`.` do not count as code that runs: constants and setup may come first.
+Functions defined inside other functions are not checked.
+
+**Fix it.** Move the functions up, after the constants, and the code that
+runs to the end of the file, ideally in a `main` function.
+
+## function-keyword
+
+A function is declared in a style other than the one most of the project
+uses. Bash accepts `f() {`, `function f {` and `function f() {`; a project
+should pick one. The style that most declarations of the analysed files
+use is the convention; on a tie, `f()`, which
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#function-names)
+recommends.
+
+```text
+lib/net.sh:12:1 note fetch is declared as function f, the project declares functions as f() (41 of 44): use one style [function-keyword]
+```
+
+**Fix it.** Rewrite the declaration in the project's style:
+`fetch() {`.
+
+## file-comment
+
+A file does not start with a comment saying what it does. After the
+shebang, blank lines and directives (`# shellcheck …`, `# vim: …`), the
+first line must be a comment.
+
+```text
+release.sh:1 warning file does not start with a comment: say what it does, and how to use it [file-comment]
+```
+
+A comment further down, after the first command, does not count. Libraries
+are checked too: they need a description as much as scripts do.
+
+**Fix it.**
+
+```bash
+#!/usr/bin/env bash
+# Builds the release archive of the app and uploads it.
+# Usage: release.sh <version>
+```
+
+## function-comment-sections
+
+A function has a header comment and reads its arguments (`$1`…, `$@`, `$*`,
+`$#`, or `shift`), but the comment does not say what they are. Reported
+when the comment has none of: an `Arguments:` section (also `Args`,
+`Params`, `Parameters`, `Usage`), a `$1`-style reference, or a `<name>`
+placeholder.
+
+```text
+lib/fs.sh:21 note the comment of copy_tree does not describe the arguments it reads: add an Arguments: section, or name them ($1, <name>) [function-comment-sections]
+```
+
+A function with no comment at all is
+[`function-comment`](#function-comment)'s business, not this rule's.
+
+**Fix it.** Follow
+[Google's template](https://google.github.io/styleguide/shellguide.html#function-comments):
+
+```bash
+# Copies a directory tree, keeping modes and times.
+# Arguments:
+#   Source directory.
+#   Destination directory, created when missing.
+copy_tree() {
+```
+
+## todo-format
+
+A `TODO`, `FIXME`, `XXX` or `HACK` comment does not follow the convention:
+by default `^(TODO|FIXME|XXX|HACK)\([^)]+\):`, the marker followed by its
+owner, as in
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#todo-comments):
+`TODO(alice): retry on timeout`. A marker nobody owns stays forever.
+
+```text
+release.sh:27:5 note TODO comment does not match ^(TODO|FIXME|XXX|HACK)\([^)]+\): (say who owns it, TODO(name): …) [todo-format]
+```
+
+The pattern is matched from the marker, which may be anywhere in the
+comment. Each comment is reported once. Set another convention, such as
+an issue number, with `pattern`:
+
+```yaml
+rules:
+  todo-format:
+    pattern: '^(TODO|FIXME) #[0-9]+:'   # TODO #123: …
+```
+
+[`todo-comment`](#todo-comment) reports every marker, owned or not.
+
+**Fix it.** Name the owner, or the issue that tracks the work.
+
+## alias-in-script
+
+A script defines an alias. Aliases are not expanded in a non-interactive
+shell unless `shopt -s expand_aliases` is set, they are expanded when a
+line is read rather than when it runs, and they take no arguments.
+
+```text
+build.sh:8 warning alias ll: a script does not expand aliases by default; define a function [alias-in-script]
+```
+
+`alias` alone (which lists them), `alias ll` (which prints one) and
+`unalias` are not reported.
+
+**Fix it.** Define a function: `ll() { ls -l "$@"; }`.
+
+## string-as-array
+
+A list of words is kept in a string and split by an unquoted expansion.
+The split also applies globbing, and an argument holding a space or a
+quote cannot be written in the list at all.
+[BashFAQ/050](https://mywiki.wooledge.org/BashFAQ/050) explains it at
+length.
+
+```text
+sync.sh:31:7 warning $opts splits a string of options into words: make it an array, opts=(…), and pass "${opts[@]}" [string-as-array]
+```
+
+Reported when a variable is assigned a string of at least two words with
+an option among them (`opts="-a -v --delete"`, `cmd="ls -l"`), and later
+expanded unquoted, alone, as an argument (`rsync $opts src dst`) or as the
+command (`$cmd /srv`). A quoted expansion, an expansion with an operator
+(`${opts:-}`), and a value built from other variables are not reported.
+
+**Fix it.**
+
+```bash
+opts=(-a -v --delete)
+rsync "${opts[@]}" src dst
+```
+
+## duplicated-string
+
+The same string is written more times than the max (default 2) in a file:
+a path, a host, a message. Changing it means finding every copy.
+
+```text
+release.sh:58:21 note "/srv/app/current" is written 3 times (first on line 12): make it a constant (max 2) [duplicated-string]
+```
+
+A string counts when it has no expansion and is at least 10 characters
+long, as the argument of a command, an assigned value, or the target of a
+redirection. Not counted: the command name itself (`journalctl_tail`),
+options (`--no-pager`), URLs (see [`hardcoded-uri`](#hardcoded-uri)), and
+heredoc bodies. Each occurrence after the max is reported, with the line of
+the first one, so a baseline row tolerates a number of extra copies per
+function.
+
+**Fix it.** `readonly CURRENT=/srv/app/current`, then `"${CURRENT}"`.
+
+## magic-number
+
+A number in a computation or a numeric comparison has no name:
+`(( tries > 5 ))`, `[[ $n -ge 30 ]]`, `$(( secs / 60 ))`. A name says
+what it is, and changing it happens in one place.
+
+```text
+retry.sh:9:16 note 5 is a magic number: name it with a readonly constant [magic-number]
+```
+
+Read in `(( … ))`, `$(( … ))`, `let`, `for (( … ))`, and the operands of
+`-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` in `[[ … ]]`, `[ … ]` and `test`.
+Not reported:
+
+- 0, 1, 2 and -1;
+- a number assigned to a variable, which names it: `(( max = 5 ))`,
+  `let limit=40`;
+- a number compared with `$#` (the count of arguments) or `$?` (a status,
+  compared with 126, 127, 128…);
+- array indexes, exit statuses and the arguments of commands (`sleep 5`,
+  `head -n 20`), which are not computations.
+
+**Fix it.** `readonly MAX_TRIES=5`, then `(( tries > MAX_TRIES ))`.
+
+## file-extension
+
+An executable script ends in `.sh` or `.bash`.
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#file-extensions):
+executables have no extension, since the language is a detail of the
+command and may change; libraries end in `.sh` and are not executable.
+bashq reads the file mode, so a file it cannot `stat` is skipped.
+
+```text
+tools/release.sh:1 note release.sh is an executable with an extension: name it release, and keep .sh for libraries [file-extension]
+```
+
+**Fix it.** Rename the file without its extension, or remove its
+executable bit if it is a library that scripts source.
+
+## shebang-style
+
+The scripts of the project run the same shell in different ways:
+`#!/bin/bash` in some, `#!/usr/bin/env bash` in others. The way most
+scripts running that shell use is the convention; on a tie, the first
+script's, in path order.
+
+```text
+tools/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (12 of 13): use one [shebang-style]
+```
+
+Options do not count (`#!/bin/bash -e` is `#!/bin/bash`), and different
+shells are compared apart: `#!/bin/sh` is not a variant of
+`#!/usr/bin/env bash`. `env -S` and `env VAR=x` forms are read as `env`.
+Libraries have no shebang and are not checked.
+
+**Fix it.** Use the project's shebang.
+
+## setuid
+
+A script has the setuid or setgid bit. Most kernels ignore the bit on
+scripts; where it is honoured, the interpreter can be tricked into running
+other code with the owner's rights.
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#suid-sgid)
+forbids it. The severity is `error`.
+
+```text
+bin/rotate:1 error script has the setuid bit: it runs with its owner's rights, and bash scripts cannot do that safely; use sudo with a rule for this command [setuid]
+```
+
+**Fix it.** `chmod u-s,g-s` the file, and give the users who need it a
+`sudo` rule for this one command.
+
+## formatting
+
+The file is not formatted the way [shfmt](https://github.com/mvdan/sh)
+formats it. bashq prints the syntax tree with the printer of shfmt (the
+same library, comments kept) and compares the result with the file.
+
+```text
+backup.sh:18 note file is not formatted like shfmt formats it (4 lines differ from here): run shfmt -i 2 -w backup.sh [formatting]
+```
+
+One finding per file, on the first line that differs. The count is the
+size of the range between the first and the last differing lines, once the
+lines the file and the formatted text share at their start and end are set
+aside. A missing final line feed alone is not reported here: that is
+[`final-newline`](#final-newline).
+
+The `indent` option is the indentation shfmt uses: a number of spaces
+(default `2`, as `shfmt -i 2`), or `tab` (or `0`) for tabs, as plain
+`shfmt`. Any other value turns the rule off.
+
+```yaml
+rules:
+  formatting:
+    options: {indent: tab}
+```
+
+**Fix it.** Run the command of the message, `shfmt -i 2 -w <file>`, and
+commit the result on its own, so the diff of the next change stays
+readable.
+
+## indentation
+
+Lines are not indented with the configured unit: by default 2 spaces, as
+in [Google's shell style guide](https://google.github.io/styleguide/shellguide.html#indentation).
+A line is wrong when its indentation holds a tab (in space mode) or a space
+(in tab mode), or when its width is not a multiple of the unit.
+
+```text
+backup.sh:27 note 6 lines are not indented with 2 spaces [indentation]
+```
+
+One finding per function, and one for the code outside functions, on its
+first wrong line, with the number of wrong lines. Not checked:
+
+- blank lines;
+- data: heredoc bodies and the lines of a quoted string over several
+  lines, whose blanks belong to the text;
+- continuation lines, after a line that ends with `\`, `|`, `&&` or `||`,
+  which are often aligned with what they continue.
+
+The `indent` option takes a number of spaces (default `2`) or `tab` (or
+`0`). Any other value turns the rule off.
+
+**Fix it.** Let [`formatting`](#formatting)'s shfmt reindent the file with
+the same width.
+
+## trailing-whitespace
+
+A line ends with spaces or tabs. They are invisible, and every editor that
+strips them on save turns a one-line change into a diff of the whole file.
+
+```text
+backup.sh:12:21 note line ends with blanks: remove them [trailing-whitespace]
+```
+
+One finding per line, at the first trailing blank. Comments count. Blanks
+inside data do not: a heredoc body, or the end of a line inside a quoted
+string over several lines. A carriage return alone (a file with CRLF line
+ends) is not a blank.
+
+**Fix it.** Configure the editor to strip trailing blanks, or run
+`sed -i 's/[[:blank:]]*$//' <file>` outside heredocs.
+
+## final-newline
+
+The file does not end with a line feed. `wc -l` counts one line fewer,
+`while read` skips the last line, and the next edit shows a change on a
+line nobody touched. An empty file is fine.
+
+```text
+backup.sh:1 note file does not end with a line feed: add one [final-newline]
+```
+
+**Fix it.** Add a line feed after the last line; most editors can do it on
+save.
+
+## then-do-same-line
+
+A `then` or a `do` stands on a line of its own, below its condition.
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#loops)
+puts it on the line of the `if`, `elif`, `for`, `while` or `until`, after
+`;`.
+
+```text
+backup.sh:14 note then is alone on its line: put it after the condition, `; then` [then-do-same-line]
+```
+
+Reported when the keyword is on a later line than the end of the condition
+(or of the list of a `for`). A condition over several lines with `; then`
+at the end of its last line is fine. The `for x in …; { …; }` form has no
+`do`.
+
+**Fix it.** `if [[ -f "${file}" ]]; then`, `for host in "$@"; do`.
+
+## one-statement-per-line
+
+Two commands of the same list stand on one line, separated by `;` or `&`:
+`cd build; make`, a loop body `do a; b; done`. One command per line is
+easier to read, to change and to blame.
+
+```text
+backup.sh:9:11 note several commands on one line: put each on its own line [one-statement-per-line]
+```
+
+`a && b` and `a | b` are one statement and are not reported. Neither is a
+group that fits on one line, read as one unit:
+
+- a one-line function, `die() { echo "$*" >&2; exit 1; }`;
+- a one-line `{ …; }` or `( …; )`, as in `cd "$dir" || { log "no dir"; return 1; }`;
+- a case branch, `-h) usage; exit 0 ;;`;
+- a command substitution, `$(cd "$dir"; pwd)`.
+
+One finding per line, on its second command.
+
+**Fix it.** Put each command on its own line. If the commands belong
+together, join them with `&&`, so that the second does not run when the
+first failed.
+
+## braced-variables
+
+A variable is expanded without braces: `$name` instead of `${name}`, as
+[Google's shell style guide](https://google.github.io/styleguide/shellguide.html#variable-expansion)
+asks. With braces, `"${name}_backup"` cannot be misread as `$name_backup`,
+and every expansion looks the same.
+
+```text
+backup.sh:21:9 note $name has no braces: write ${name} [braced-variables]
+```
+
+One finding per line, at its first unbraced expansion. Not reported:
+
+- positional and special parameters, `$1`, `$@`, `$*`, `$#`, `$?`, `$$`,
+  `$!`, `$0`, `$-`, which the guide leaves unbraced;
+- arithmetic, `$(( n + 1 ))`, `(( i > 0 ))`, `let`, `for (( … ))`, where
+  variables need no `$` at all;
+- text: single quotes and quoted heredocs (`<<'EOF'`).
+
+Off by default: it reports nearly every line of code that did not follow
+the convention from the start (5,165 findings on 158 system scripts).
+Turn it on when braces are your convention, and accept the existing
+findings in the [baseline](baseline.md):
+
+```yaml
+rules:
+  braced-variables: {enabled: true}
+```
+
+**Fix it.** Write `"${name}"`. In arithmetic, drop the `$`: `$(( n + 1 ))`.
+
+## test-brackets
+
+A `[ … ]` or `test …` in a script whose shell has `[[ … ]]`. `[[ … ]]` does
+not split words nor expand globs in its operands, so `[[ -n $x ]]` works
+when `$x` is empty or has spaces, and it knows `&&`, `||`, pattern `==` and
+`=~`.
+
+```text
+backup.sh:30:6 note [ in a bash script: use [[ … ]], which does not split words nor expand globs [test-brackets]
+```
+
+A script has `[[ … ]]` when its shebang names bash, ksh, zsh or mksh
+(`#!/bin/bash`, `#!/usr/bin/env bash`, `#!/usr/bin/env -S bash -e`), or,
+without a shebang, when its name ends in `.bash`. A `#!/bin/sh` or
+`#!/bin/dash` script is exempt: `[[` is not POSIX. So is a `.sh` file
+without a shebang, which may be a POSIX library.
+
+**Fix it.** `if [[ -f "${file}" ]]; then`; replace `-a` and `-o` with `&&`
+and `||` inside `[[ … ]]`.
+
 ## duplication
 
 A block of at least 15 commands and keywords, spanning at least 10 lines,
@@ -496,7 +2769,7 @@ finding is on the later copy and names the earlier one. SARIF and Sonar
 reports carry it as a related location.
 
 ```text
-rollback.sh:8 warning 23 lines duplicate deploy.sh:46-68 [duplication]
+rollback.sh:9 warning 25 lines duplicate deploy.sh:52-76 [duplication]
 ```
 
 A block found in three places is reported once for each pair of copies.

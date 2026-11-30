@@ -25,6 +25,7 @@ in ShellCheck's findings, and gates CI on new issues only.
 | [Metrics](metrics.md) | how cognitive and cyclomatic complexity, length, nesting, lines and duplication are counted |
 | [Rules](rules.md) | what each rule reports, its default, how to fix it |
 | [Configuration](configuration.md) | every key of `.bashq.yaml` |
+| [Embedded shell](embedded.md) | how the shell code of CI workflows, Dockerfiles and Makefiles is analysed |
 | [How it works](how-it-works.md) | the pipeline, and the Go API (`metrics`, `dup`) |
 | [Troubleshooting](troubleshooting.md) | parse errors, surprising scores, baseline mismatches |
 | [Contributing](../CONTRIBUTING.md) | checks, commit messages, releases |

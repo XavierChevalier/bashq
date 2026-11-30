@@ -12,14 +12,15 @@ along on your own scripts.
 ```console
 $ bashq metrics examples/deploy
   cognitive  cyclomatic  lines  nesting
-         17           9     32        4  deploy::main examples/deploy/deploy.sh:12
-          1           2     20        1  deploy::switch examples/deploy/deploy.sh:46
-          1           2     20        1  rollback::switch examples/deploy/rollback.sh:8
-          0           1      3        0  deploy::usage examples/deploy/deploy.sh:7
-          0           1      3        0  journalctl_tail examples/deploy/deploy.sh:67
-          0           1      3        0  journalctl_tail examples/deploy/rollback.sh:29
+         19           9     35        4  deploy::main examples/deploy/deploy.sh:15
+          1           2     21        1  deploy::switch examples/deploy/deploy.sh:52
+          1           2     21        1  rollback::switch examples/deploy/rollback.sh:9
+          1           2     41        1  (top level) examples/deploy/rollback.sh:1
+          0           1      3        0  deploy::usage examples/deploy/deploy.sh:10
+          0           1      3        0  journalctl_tail examples/deploy/deploy.sh:75
+          0           1      3        0  journalctl_tail examples/deploy/rollback.sh:32
 
-2 files, 104 lines (86 of code), 6 functions, cognitive complexity 19, 46 duplicated lines (44.2 %)
+2 files, 120 lines (98 of code), 6 functions, cognitive complexity 22, 50 duplicated lines (41.7 %)
 ```
 
 The functions come sorted by cognitive complexity, highest first. On a big
@@ -29,15 +30,16 @@ project, `--top 20` shows where to look first.
 
 ```console
 $ bashq check examples/deploy
-examples/deploy/deploy.sh:12 warning deploy::main has a cognitive complexity of 17 (max 15) [cognitive-complexity]
-examples/deploy/rollback.sh:8 warning 23 lines duplicate examples/deploy/deploy.sh:46-68 [duplication]
+examples/deploy/deploy.sh:15 warning deploy::main has a cognitive complexity of 19 (max 15) [cognitive-complexity]
+examples/deploy/rollback.sh:9 warning 25 lines duplicate examples/deploy/deploy.sh:52-76 [duplication]
+examples/deploy/rollback.sh:9:1 warning rollback::switch has the same body as deploy::switch at examples/deploy/deploy.sh:52: keep one, in a library both source [identical-functions]
 
-✗ 2 issues: cognitive-complexity 1, duplication 1 (2 files, 6 functions)
+✗ 3 issues: cognitive-complexity 1, duplication 1, identical-functions 1 (2 files, 6 functions)
 $ echo $?
 1
 ```
 
-Two issues, so the check fails with exit code 1. With ShellCheck installed,
+Three issues, so the check fails with exit code 1. With ShellCheck installed,
 its findings show up here too, as `SC…` rules.
 
 ## 3. Understand and fix
@@ -45,22 +47,23 @@ its findings show up here too, as `SC…` rules.
 ```console
 $ bashq explain examples/deploy/deploy.sh:deploy::main
 …
-  30 +3  │       for attempt in 1 2 3; do  # +3 for (nesting 2)
-  31 +4  │         if scp "app-${version}.tar.gz" "${host}:${RELEASES}/"; then  # +4 if (nesting 3)
-  32     │           break
-  33 +1  │         elif [[ "${attempt}" -eq 3 ]]; then  # +1 elif
+  36 +3  │       for ((attempt = 1; attempt <= TRIES; attempt++)); do  # +3 for (nesting 2)
+  37 +4  │         if scp "${SSH_OPTS[@]}" "app-${version}.tar.gz" "${host}:${RELEASES}/"; then  # +4 if (nesting 3)
+  38     │           break
+  39     │         fi
+  40 +4  │         if ((attempt == TRIES)); then  # +4 if (nesting 3)
 …
 ```
 
-The upload retry loop costs 9 of the 17 because it sits three levels deep.
+The upload retry loop costs 11 of the 19 because it sits three levels deep.
 Move it into a function:
 
 ```bash
-# Uploads the release archive to <host>, three attempts.
+# Uploads the release archive to <host>, TRIES attempts.
 deploy::upload() {
-  local host="$1" version="$2"
-  for attempt in 1 2 3; do
-    if scp "app-${version}.tar.gz" "${host}:${RELEASES}/"; then
+  local host="$1" version="$2" attempt
+  for ((attempt = 1; attempt <= TRIES; attempt++)); do
+    if scp "${SSH_OPTS[@]}" "app-${version}.tar.gz" "${host}:${RELEASES}/"; then
       return 0
     fi
     sleep $((attempt * 2))
@@ -73,7 +76,8 @@ deploy::upload() {
 `deploy::main` then calls `deploy::upload "${host}" "${version}" || return 1`
 and drops to 8, while `deploy::upload` is 3. The duplication goes the same
 way: `rollback.sh` sources a library holding `switch` instead of carrying a
-copy of it.
+copy of it, which clears both `duplication` (the copied lines) and
+`identical-functions` (the copied function).
 
 ## 4. Configure and baseline
 
@@ -84,7 +88,7 @@ configuration, then accept the current issues:
 $ bashq init
 wrote .bashq.yaml
 $ bashq baseline
-wrote .bashq-baseline.tsv: 2 rows for 2 issues
+wrote .bashq-baseline.tsv: 3 rows for 3 issues
 add it to .bashq.yaml so that check uses it:
   baseline: .bashq-baseline.tsv
 ```
@@ -93,7 +97,7 @@ Uncomment `baseline: .bashq-baseline.tsv` in `.bashq.yaml`, then:
 
 ```console
 $ bashq check
-✓ No issues (2 files, 6 functions; 2 baselined)
+✓ No issues (2 files, 6 functions; 3 baselined)
 ```
 
 From now on the check fails on a new issue, on a function that gets worse,

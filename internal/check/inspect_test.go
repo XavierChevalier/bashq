@@ -282,8 +282,10 @@ func TestTodoComment(t *testing.T) {
 	}
 	project(t, map[string]string{"a.sh": "# TODO: retry\necho hi\n"})
 	r, _ := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"a.sh"}})
-	if len(r.New) != 0 {
-		t.Errorf("off by default: %s", rules(r.New))
+	for _, f := range r.New {
+		if f.Rule == "todo-comment" {
+			t.Errorf("off by default: %s", rules(r.New))
+		}
 	}
 	runCases(t, "todo-comment", "", []ruleCase{
 		{"every marker", "# TODO a\n# FIXME b\n# XXX c\n# HACK d\necho hi\n", "1:(top level) 2:(top level) 3:(top level) 4:(top level)"},
@@ -384,7 +386,7 @@ func TestHardcodedSecret(t *testing.T) {
 func TestNewRulesInTheBaseline(t *testing.T) {
 	project(t, map[string]string{"a.sh": "#!/bin/bash\nf() {\n  n=1\n  eval \"$x\"\n}\n"})
 	cfg := cfgWith(t, "shellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"a.sh"}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"a.sh"}, Only: []string{"strict-mode", "missing-local", "dynamic-code"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +439,7 @@ func FuzzInspect(f *testing.F) {
 			return
 		}
 		file := metrics.Measure("fuzz.sh", []byte(src), tree)
-		for _, c := range inspect(file, []byte(src), tree) {
+		for _, c := range inspect(file, []byte(src), tree, nil) {
 			if c.Line < 1 || c.Message == "" {
 				t.Fatalf("candidate %+v", c)
 			}

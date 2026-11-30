@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/XavierChevalier/bashq/internal/config"
@@ -39,6 +40,9 @@ type Rule struct {
 	// DefaultPattern is the regular expression of a rule that has one
 	// (function-naming), "" otherwise.
 	DefaultPattern string
+	// Options are the settings of the rule, with their default values
+	// (rules.<rule>.options in the configuration); nil when it has none.
+	Options map[string]string
 }
 
 // Catalog lists every rule, in the order `bashq rules` shows them.
@@ -67,11 +71,140 @@ var Catalog = []Rule{
 	{Name: "remote-code", Summary: "code downloaded and run at once: curl | bash", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "hardcoded-tmp", Summary: "a fixed path in /tmp, which any user can create first", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "hardcoded-secret", Summary: "a password, token or key written in the code", Kind: Count, Severity: "error", DefaultEnabled: true},
+	// Complexity and size.
+	{Name: "too-many-returns", Summary: "a function has too many return and exit", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 5},
+	{Name: "case-too-many-branches", Summary: "a case has too many branches", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 30},
+	{Name: "case-branch-length", Summary: "a branch of a case is too long", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 10},
+	{Name: "nested-case", Summary: "a case inside a case", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "nested-ternary", Summary: "a ?: inside a ?:", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "pipeline-length", Summary: "a pipeline has too many stages", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 5},
+	{Name: "substitution-depth", Summary: "command substitutions nested too deep", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 2},
+	{Name: "embedded-program-length", Summary: "an awk, sed, jq or python program inside the script is too long", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 20},
+	{Name: "global-variables", Summary: "a file has too many global variables", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 20},
+	{Name: "file-complexity", Summary: "the cognitive complexity of a whole file is too high", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 200},
+	{Name: "heredoc-length", Summary: "a heredoc is too long: make it a template file", Kind: Measure, Severity: "warning", DefaultEnabled: true, DefaultMax: 50},
+	// Dead and useless code.
+	{Name: "unused-function", Summary: "a function is never called, in any file", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "argument-count-mismatch", Summary: "a call passes more or fewer arguments than the function reads", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "dead-store", Summary: "a value is assigned, then overwritten before it is read", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "empty-function", Summary: "a function does nothing", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "empty-block", Summary: "a then, else, loop body or case branch does nothing", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "redundant-jump", Summary: "a return or continue that changes nothing", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "else-after-return", Summary: "an else after a branch that returns or exits", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "duplicate-function", Summary: "a function is defined twice: the last one wins", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "identical-functions", Summary: "two functions have the same body", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "loop-runs-once", Summary: "a loop always stops in its first iteration", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	// Logic.
+	{Name: "identical-branches", Summary: "two branches of an if or a case do the same thing", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "duplicate-condition", Summary: "an if and elif chain tests the same condition twice", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "identical-operands", Summary: "both sides of an operator are the same", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "collapsible-if", Summary: "an if holds only another if: join their conditions", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "case-without-default", Summary: "a case on an argument has no *) branch", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "self-assignment", Summary: "a variable is assigned its own value", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "boolean-literal", Summary: "a condition tests the words true or false", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "inverted-condition", Summary: "a negated comparison that has an opposite operator", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "constant-condition", Summary: "a condition is always true or always false", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "infinite-recursion", Summary: "a function calls itself with no condition", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "shadowed-variable", Summary: "a local hides a global or a caller's variable", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "loop-variable-modified", Summary: "a for loop variable is assigned in the loop", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "arithmetic-errexit", Summary: "(( … )) stops a set -e script when its value is 0", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "missing-double-dash", Summary: "a variable passed as a file to rm, cp, mv… without --", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "glob-without-nullglob", Summary: "a loop over a glob runs once on the pattern when nothing matches", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "read-without-ifs", Summary: "while read without IFS= trims the lines", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "error-to-stdout", Summary: "an error message is written to standard output", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "ifs-not-restored", Summary: "IFS is changed for the whole script", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "curl-without-fail", Summary: "curl without --fail: an HTTP error passes", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	// Reliability.
+	{Name: "network-timeout", Summary: "a network command has no timeout", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "tmp-without-cleanup", Summary: "a temporary file with no trap to remove it", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "background-not-waited", Summary: "a command runs in the background and is never waited for", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "wait-without-status", Summary: "the status of a background command is never checked", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "library-side-effects", Summary: "a library runs code, sets options or changes directory when sourced", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "exit-in-library", Summary: "a library function exits the script that sourced it", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "pushd-without-popd", Summary: "a pushd without popd in the same function", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "missing-arg-check", Summary: "a function reads $1 without checking it was given", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "bash-version", Summary: "a feature newer than the bash version targeted", Kind: Count, Severity: "warning", DefaultEnabled: true, Options: map[string]string{"target": "3.2"}},
+	{Name: "missing-usage", Summary: "a script takes arguments and has no usage", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "retry-without-backoff", Summary: "a retry loop waits the same time between tries", Kind: Count, Severity: "note", DefaultEnabled: true},
+	// Security: network, secrets, host and packages.
+	{Name: "tls-verification-disabled", Summary: "TLS certificates are not checked: curl -k, wget --no-check-certificate", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "host-key-verification-disabled", Summary: "SSH host keys are not checked: StrictHostKeyChecking=no", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "clear-text-protocol", Summary: "a download or clone over http, ftp or telnet", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "remote-dynamic-code", Summary: "a string built at run time runs on another host or user: ssh host \"$cmd\"", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "permissive-permissions", Summary: "a file or directory any user can write: chmod 777, umask 000", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "secret-on-command-line", Summary: "a secret passed as an argument, visible in ps", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "secret-echoed", Summary: "a secret is printed or logged", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "secret-read-visible", Summary: "a password is read without read -s", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "xtrace-with-secrets", Summary: "set -x prints the secrets the script handles", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "weak-hash", Summary: "md5 or sha1 checks the integrity of a file", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "weak-cipher", Summary: "openssl encrypts with a broken cipher", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "insecure-random", Summary: "$RANDOM makes a password, token or file name", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "unsafe-mktemp", Summary: "mktemp -u gives a name, not a file", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "relative-path-entry", Summary: "PATH has a relative or empty entry", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "source-from-untrusted", Summary: "a file in /tmp or the current directory is sourced", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "archive-extraction", Summary: "an archive is extracted with absolute paths or unchecked", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "unauthenticated-packages", Summary: "packages installed without checking their signature", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "unpinned-dependency", Summary: "a package installed without a version", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "npm-install-scripts", Summary: "npm install runs the install scripts of every dependency", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "docker-privileged", Summary: "a container with root access to the host", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "hardcoded-ip", Summary: "an IP address written in the code", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "hardcoded-uri", Summary: "the same URL written twice in a file: make it a constant", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "sudo-in-script", Summary: "sudo in the middle of a script", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	// Style and conventions.
+	{Name: "variable-naming", Summary: "a local variable name does not follow the naming convention", Kind: Count, Severity: "warning", DefaultEnabled: true, DefaultPattern: `^[a-z_][a-z0-9_]*$`},
+	{Name: "constant-naming", Summary: "a readonly or exported name does not follow the naming convention", Kind: Count, Severity: "warning", DefaultEnabled: true, DefaultPattern: `^[A-Z_][A-Z0-9_]*$`},
+	{Name: "missing-readonly", Summary: "a global assigned once and never changed is not readonly", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "main-function", Summary: "a long script runs its code without a main function", Kind: Count, Severity: "warning", DefaultEnabled: true, DefaultMax: 50},
+	{Name: "functions-first", Summary: "a function is defined after code that runs", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "function-keyword", Summary: "function declarations mix function f, f() and function f()", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "file-comment", Summary: "a file has no comment at the top saying what it is", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "function-comment-sections", Summary: "a function comment does not describe arguments, outputs or returns", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "todo-format", Summary: "a TODO without an owner: TODO(name)", Kind: Count, Severity: "note", DefaultEnabled: true, DefaultPattern: `^(TODO|FIXME|XXX|HACK)\([^)]+\):`},
+	{Name: "formatting", Summary: "the code is not formatted like shfmt formats it", Kind: Count, Severity: "note", DefaultEnabled: true, Options: map[string]string{"indent": "2"}},
+	{Name: "indentation", Summary: "a line is not indented with the configured width", Kind: Count, Severity: "note", DefaultEnabled: true, Options: map[string]string{"indent": "2"}},
+	{Name: "trailing-whitespace", Summary: "a line ends with blanks", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "final-newline", Summary: "a file does not end with a line feed", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "then-do-same-line", Summary: "then or do alone on its line", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "one-statement-per-line", Summary: "several commands on one line, separated by ;", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "braced-variables", Summary: "an expansion without braces: $var instead of ${var}", Kind: Count, Severity: "note", DefaultEnabled: false},
+	{Name: "test-brackets", Summary: "[ … ] or test in a bash script instead of [[ … ]]", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "alias-in-script", Summary: "an alias in a script: use a function", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "string-as-array", Summary: "a list of words in a string, split unquoted: use an array", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "duplicated-string", Summary: "the same string written several times: make it a constant", Kind: Count, Severity: "note", DefaultEnabled: true, DefaultMax: 2},
+	{Name: "magic-number", Summary: "a number with no name", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "file-extension", Summary: "an executable ends in .sh, or a library does not", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "shebang-style", Summary: "the scripts of a project mix shebangs", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "setuid", Summary: "a script with the setuid or setgid bit", Kind: Count, Severity: "error", DefaultEnabled: true},
 	// Copies, ShellCheck, and the checks of the check itself.
 	{Name: "duplication", Summary: "a block of code is a copy of another one", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "shellcheck", Summary: "ShellCheck findings, one rule per SC code", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "parse-error", Summary: "a file is not valid bash", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "baseline-stale", Summary: "a baseline row tolerates more than the code needs: lower it", Kind: Count, Severity: "error", DefaultEnabled: true},
+}
+
+// optionChecks validate the values of the options, by option name.
+var optionChecks = map[string]func(string) error{
+	// indent: a number of spaces from 1 to 16, or tab (0 is tab, as in shfmt).
+	"indent": func(v string) error {
+		if v == "tab" {
+			return nil
+		}
+		if n, err := strconv.Atoi(v); err != nil || n < 0 || n > 16 {
+			return fmt.Errorf("want a number of spaces from 1 to 16, or tab")
+		}
+		return nil
+	},
+	// target: a bash version, major.minor.
+	"target": func(v string) error {
+		major, minor, ok := strings.Cut(v, ".")
+		if _, err := strconv.Atoi(major); err != nil || !ok {
+			return fmt.Errorf("want a bash version: major.minor, such as 4.4")
+		}
+		if _, err := strconv.Atoi(minor); err != nil {
+			return fmt.Errorf("want a bash version: major.minor, such as 4.4")
+		}
+		return nil
+	},
 }
 
 // Lookup returns the rule named name. ShellCheck codes (SC2086) are the
@@ -98,17 +231,24 @@ type Settings struct {
 	enabled map[string]bool
 	max     map[string]int
 	pattern map[string]*regexp.Regexp
+	options map[string]map[string]string
 	exclude map[string][]*regexp.Regexp
 }
 
 // Resolve applies a configuration to the catalog defaults.
 func Resolve(cfg *config.Config) (*Settings, error) {
-	s := &Settings{enabled: map[string]bool{}, max: map[string]int{}, pattern: map[string]*regexp.Regexp{}, exclude: map[string][]*regexp.Regexp{}}
+	s := &Settings{enabled: map[string]bool{}, max: map[string]int{}, pattern: map[string]*regexp.Regexp{}, options: map[string]map[string]string{}, exclude: map[string][]*regexp.Regexp{}}
 	for _, r := range Catalog {
 		s.enabled[r.Name] = r.DefaultEnabled
 		s.max[r.Name] = r.DefaultMax
 		if r.DefaultPattern != "" {
 			s.pattern[r.Name] = regexp.MustCompile(r.DefaultPattern)
+		}
+		if r.Options != nil {
+			s.options[r.Name] = map[string]string{}
+			for k, v := range r.Options {
+				s.options[r.Name][k] = v
+			}
 		}
 	}
 	names := make([]string, 0, len(cfg.Rules))
@@ -147,6 +287,22 @@ func Resolve(cfg *config.Config) (*Settings, error) {
 			}
 			s.pattern[name] = re
 		}
+		keys := make([]string, 0, len(rc.Options))
+		for k := range rc.Options {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if _, ok := r.Options[k]; !ok {
+				return nil, fmt.Errorf("rule %s has no option %q", name, k)
+			}
+			if check := optionChecks[k]; check != nil {
+				if err := check(rc.Options[k]); err != nil {
+					return nil, fmt.Errorf("rule %s: option %s is %q: %v", name, k, rc.Options[k], err)
+				}
+			}
+			s.options[name][k] = rc.Options[k]
+		}
 	}
 	return s, nil
 }
@@ -175,6 +331,10 @@ func (s *Settings) Excluded(rule, path string) bool {
 
 // Max returns the threshold of a rule that has one.
 func (s *Settings) Max(name string) int { return s.max[name] }
+
+// Option returns the value of an option of a rule: the configuration's, or
+// the default.
+func (s *Settings) Option(rule, key string) string { return s.options[rule][key] }
 
 // Pattern returns the regular expression of a rule that has one.
 func (s *Settings) Pattern(name string) *regexp.Regexp { return s.pattern[name] }

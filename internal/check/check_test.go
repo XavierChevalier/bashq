@@ -61,7 +61,7 @@ func rules(findings []Finding) string {
 func TestThresholds(t *testing.T) {
 	project(t, map[string]string{"a.sh": complex})
 	cfg := cfgWith(t, "rules:\n  cognitive-complexity: {max: 5}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestThresholds(t *testing.T) {
 	}
 
 	cfg = cfgWith(t, "rules:\n  cognitive-complexity: {max: 6}\nshellcheck: {enabled: never}\n")
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}}); len(r.New) != 0 {
 		t.Errorf("at the max: findings = %s, want none", rules(r.New))
 	}
 }
@@ -111,7 +111,7 @@ func TestRuleSettings(t *testing.T) {
 
 func TestParseErrorsAreFindings(t *testing.T) {
 	project(t, map[string]string{"bad.sh": "f() {\n  if a; then\n}\n", "good.sh": "echo ok\n"})
-	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}})
+	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{"parse-error"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestDuplicationFinding(t *testing.T) {
 		"b.sh": "b() {\n" + body.String() + "}\n",
 	})
 	cfg := cfgWith(t, "duplication: {min-units: 10, min-lines: 10}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"duplication"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +145,14 @@ func TestDuplicationFinding(t *testing.T) {
 	}
 
 	cfg = cfgWith(t, "rules:\n  duplication: {enabled: false}\nshellcheck: {enabled: never}\n")
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}}); len(r.New) != 0 || len(r.Analysis.Blocks) != 0 {
-		t.Errorf("duplication disabled: %s", rules(r.New))
+	r, _ = Run(Options{Config: cfg, Paths: []string{"."}})
+	for _, f := range r.New {
+		if f.Rule == "duplication" {
+			t.Errorf("duplication disabled: %s", rules(r.New))
+		}
+	}
+	if len(r.Analysis.Blocks) != 0 {
+		t.Errorf("duplication disabled: blocks = %d, want none searched", len(r.Analysis.Blocks))
 	}
 }
 
@@ -156,7 +162,7 @@ func TestBaselineRatchet(t *testing.T) {
 	baseline := filepath.Join(dir, "baseline.tsv")
 	run := func() *Report {
 		t.Helper()
-		r, err := Run(Options{Config: cfg, Paths: []string{"."}, Baseline: baseline, Ratchet: true})
+		r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}, Baseline: baseline, Ratchet: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -198,7 +204,7 @@ func TestBaselineRatchet(t *testing.T) {
 	if got := rules(r.New); got != "baseline-stale@a.sh:f" || !strings.Contains(r.New[0].Message, "at 6, the code is now at 3") {
 		t.Errorf("better: findings = %s %+v", got, r.New)
 	}
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Baseline: baseline}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity"}, Baseline: baseline}); len(r.New) != 0 {
 		t.Errorf("without ratchet: findings = %s", rules(r.New))
 	}
 
@@ -209,7 +215,7 @@ func TestBaselineRatchet(t *testing.T) {
 	}
 
 	// Rows of files not analysed are left alone.
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"b.sh"}, Baseline: baseline, Ratchet: true}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"b.sh"}, Only: []string{"cognitive-complexity"}, Baseline: baseline, Ratchet: true}); len(r.New) != 0 {
 		t.Errorf("subset: findings = %s", rules(r.New))
 	}
 }
@@ -239,7 +245,7 @@ func TestLineLength(t *testing.T) {
 	wide := "  echo " + strings.Repeat("x", 30)
 	project(t, map[string]string{"a.sh": "# Long lines.\nf() {\n" + wide + "\n" + wide + "x\n}\n" + wide + "\n"})
 	cfg := cfgWith(t, "rules:\n  line-length: {max: 36}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"line-length"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -267,14 +273,14 @@ func TestLineLength(t *testing.T) {
 	}
 
 	cfg = cfgWith(t, "rules:\n  line-length: {max: 38}\nshellcheck: {enabled: never}\n")
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}}); len(r.New) != 0 {
+	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"line-length"}}); len(r.New) != 0 {
 		t.Errorf("at the max: findings = %s, want none", rules(r.New))
 	}
 }
 
 func TestUnboundedLoop(t *testing.T) {
 	project(t, map[string]string{"a.sh": "f() {\n  while true; do\n    poll || break\n  done\n}\nwhile :; do f; done\n"})
-	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}})
+	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{"unbounded-loop"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +331,7 @@ exit 1
 		t.Fatal(err)
 	}
 	cfg := cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -334,17 +340,17 @@ exit 1
 	}
 
 	cfg = cfgWith(t, "shellcheck: {enabled: always, path: /does/not/exist}\n")
-	if _, err := Run(Options{Config: cfg, Paths: []string{"."}}); err != ErrNoShellCheck {
+	if _, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err != ErrNoShellCheck {
 		t.Errorf("missing and required: err = %v", err)
 	}
 	cfg = cfgWith(t, "shellcheck: {enabled: auto, path: /does/not/exist}\n")
-	if r, err := Run(Options{Config: cfg, Paths: []string{"."}}); err != nil || r.ShellCheck {
+	if r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err != nil || r.ShellCheck {
 		t.Errorf("missing and auto: err = %v, ran = %v", err, r.ShellCheck)
 	}
 
 	os.WriteFile(fake, []byte("#!/bin/sh\necho boom >&2\nexit 3\n"), 0o755)
 	cfg = cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n")
-	if _, err := Run(Options{Config: cfg, Paths: []string{"."}}); err == nil || !strings.Contains(err.Error(), "boom") {
+	if _, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("shellcheck crash: err = %v", err)
 	}
 }
@@ -366,7 +372,7 @@ rules:
 duplication: {min-units: 10, min-lines: 10}
 shellcheck: {enabled: never}
 `)
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity", "duplication"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +383,7 @@ shellcheck: {enabled: never}
 	// A baseline row on an excluded path is not stale: the rule does not apply there.
 	baseline := filepath.Join(dir, "b.tsv")
 	os.WriteFile(baseline, []byte("cognitive-complexity\tlib/a.sh\tf\t6\ncognitive-complexity\toneshot/new.sh\tf\t6\n"), 0o644)
-	r, _ = Run(Options{Config: cfg, Paths: []string{"."}, Baseline: baseline, Ratchet: true})
+	r, _ = Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"cognitive-complexity", "duplication"}, Baseline: baseline, Ratchet: true})
 	if len(r.New) != 0 {
 		t.Errorf("findings = %s, want none", rules(r.New))
 	}

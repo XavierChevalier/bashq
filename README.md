@@ -16,13 +16,17 @@ SonarQube, for the language SonarQube's free edition does not analyse.
   scripts, whatever their indentation, quoting style or comments.
 - **Gate** with `bashq check`. It applies thresholds, merges in ShellCheck's
   findings, and fails on new issues only: a baseline keeps today's debt, and
-  that baseline can only shrink. Beyond the measures, [24 rules](docs/rules.md)
-  check what ShellCheck does not: variables that leak out of functions
-  without `local`, scripts without `set -euo pipefail`, conditions with too
-  many `&&`, commented-out code, long functions with no comment, lines over
-  100 characters, loops with no bound (`while true`), and security:
-  `curl | bash`, `eval` of a variable, fixed paths in `/tmp`, secrets in
-  the code.
+  that baseline can only shrink. Beyond the measures, [122 rules](docs/rules.md)
+  check what ShellCheck does not: dead and duplicated functions across
+  files, identical branches, variables that leak out of functions, `(( ))`
+  that stops a `set -e` script, network calls with no timeout, scripts
+  without `set -euo pipefail`, commented-out code, naming and layout
+  (`shfmt`), bash features newer than the version you target, and
+  security: `curl | bash`, `curl -k`, `ssh host "$cmd"`, secrets on the
+  command line or in the code, `chmod 777`, unpinned packages.
+- **Look inside** CI workflows (GitHub Actions, GitLab CI), Dockerfiles and
+  Makefiles: their shell code gets the same rules, reported at its line in
+  the host file ([Embedded shell](docs/embedded.md)).
 - **Report** as text, JSON, SARIF (GitHub code scanning), GitHub
   annotations, SonarQube's generic issues, or Prometheus metrics for a
   Grafana dashboard.
@@ -51,32 +55,33 @@ back an app. Check them:
 
 ```console
 $ bashq check examples/deploy
-examples/deploy/deploy.sh:12 warning deploy::main has a cognitive complexity of 17 (max 15) [cognitive-complexity]
-examples/deploy/rollback.sh:8 warning 23 lines duplicate examples/deploy/deploy.sh:46-68 [duplication]
+examples/deploy/deploy.sh:15 warning deploy::main has a cognitive complexity of 19 (max 15) [cognitive-complexity]
+examples/deploy/rollback.sh:9 warning 25 lines duplicate examples/deploy/deploy.sh:52-76 [duplication]
+examples/deploy/rollback.sh:9:1 warning rollback::switch has the same body as deploy::switch at examples/deploy/deploy.sh:52: keep one, in a library both source [identical-functions]
 
-✗ 2 issues: cognitive-complexity 1, duplication 1 (2 files, 6 functions)
+✗ 3 issues: cognitive-complexity 1, duplication 1, identical-functions 1 (2 files, 6 functions)
 ```
 
-Where does the 17 come from?
+Where does the 19 come from?
 
 ```console
 $ bashq explain examples/deploy/deploy.sh:deploy::main
-deploy::main examples/deploy/deploy.sh:12: cognitive complexity 17, cyclomatic 9, 32 lines, nesting 4
+deploy::main examples/deploy/deploy.sh:15: cognitive complexity 19, cyclomatic 9, 35 lines, nesting 4
 
-  12     │ deploy::main() {
+  15     │ deploy::main() {
   ...
-  22 +1  │   for host in "$@"; do  # +1 for
-  23 +2  │     if ! ssh "${host}" true; then  # +2 if (nesting 1)
+  28 +1  │   for host in "$@"; do  # +1 for
+  29 +2  │     if ! ssh "${SSH_OPTS[@]}" "${host}" true; then  # +2 if (nesting 1)
   ...
-  27 +2  │     if [[ "${dry_run}" == true ]]; then  # +2 if (nesting 1)
-  28     │       echo "would deploy ${version} to ${host}"
-  29 +1  │     else  # +1 else
-  30 +3  │       for attempt in 1 2 3; do  # +3 for (nesting 2)
-  31 +4  │         if scp "app-${version}.tar.gz" "${host}:${RELEASES}/"; then  # +4 if (nesting 3)
+  33 +2  │     if [[ "${dry_run}" == true ]]; then  # +2 if (nesting 1)
+  34     │       echo "would deploy ${version} to ${host}"
+  35 +1  │     else  # +1 else
+  36 +3  │       for ((attempt = 1; attempt <= TRIES; attempt++)); do  # +3 for (nesting 2)
+  37 +4  │         if scp "${SSH_OPTS[@]}" "app-${version}.tar.gz" "${host}:${RELEASES}/"; then  # +4 if (nesting 3)
 ```
 
 Each `if` and loop costs 1, plus 1 for every structure it sits in. The
-upload retry loop alone costs 9, because it is nested three levels deep.
+upload retry loop alone costs 11, because it is nested three levels deep.
 Extract it into a function of its own and both functions drop under 15.
 
 All the measures, highest first:
@@ -84,12 +89,12 @@ All the measures, highest first:
 ```console
 $ bashq metrics examples/deploy
   cognitive  cyclomatic  lines  nesting
-         17           9     32        4  deploy::main examples/deploy/deploy.sh:12
-          1           2     20        1  deploy::switch examples/deploy/deploy.sh:46
-          1           2     20        1  rollback::switch examples/deploy/rollback.sh:8
+         19           9     35        4  deploy::main examples/deploy/deploy.sh:15
+          1           2     21        1  deploy::switch examples/deploy/deploy.sh:52
+          1           2     21        1  rollback::switch examples/deploy/rollback.sh:9
   ...
 
-2 files, 104 lines (86 of code), 6 functions, cognitive complexity 19, 46 duplicated lines (44.2 %)
+2 files, 120 lines (98 of code), 6 functions, cognitive complexity 22, 50 duplicated lines (41.7 %)
 ```
 
 On an existing project, accept today's debt once and fail only on what gets

@@ -75,11 +75,11 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go build -o bashq ./cmd/bashq
-      - name: The example has exactly its two known issues
+      - name: The example has exactly its three known issues
         run: |
           rc=0
           ./bashq check --shellcheck always --format json examples/deploy >report.json || rc=$?
           test "${rc}" -eq 1
-          test "$(jq -r '[.findings[].rule] | join(" ")' report.json)" = "cognitive-complexity duplication"
+          test "$(jq -r '[.findings[].rule] | join(" ")' report.json)" = "cognitive-complexity duplication identical-functions"
       - name: Measures in the job summary
         run: ./bashq metrics examples/deploy >>"${GITHUB_STEP_SUMMARY}"

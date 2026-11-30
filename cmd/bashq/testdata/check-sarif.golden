@@ -21,6 +21,13 @@
                 "text": "a block of code is a copy of another one"
               },
               "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#duplication"
+            },
+            {
+              "id": "identical-functions",
+              "shortDescription": {
+                "text": "two functions have the same body"
+              },
+              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#identical-functions"
             }
           ]
         }
@@ -30,7 +37,7 @@
           "ruleId": "cognitive-complexity",
           "level": "warning",
           "message": {
-            "text": "deploy::main has a cognitive complexity of 17 (max 15)"
+            "text": "deploy::main has a cognitive complexity of 19 (max 15)"
           },
           "locations": [
             {
@@ -39,21 +46,21 @@
                   "uri": "examples/deploy/deploy.sh"
                 },
                 "region": {
-                  "startLine": 12,
-                  "endLine": 43
+                  "startLine": 15,
+                  "endLine": 49
                 }
               }
             }
           ],
           "partialFingerprints": {
-            "bashq/v1": "34a6cb4245533bde"
+            "bashq/v1": "b42608b246d5eb48"
           }
         },
         {
           "ruleId": "duplication",
           "level": "warning",
           "message": {
-            "text": "23 lines duplicate examples/deploy/deploy.sh:46-68"
+            "text": "25 lines duplicate examples/deploy/deploy.sh:52-76"
           },
           "locations": [
             {
@@ -62,8 +69,8 @@
                   "uri": "examples/deploy/rollback.sh"
                 },
                 "region": {
-                  "startLine": 8,
-                  "endLine": 30
+                  "startLine": 9,
+                  "endLine": 33
                 }
               }
             }
@@ -75,8 +82,8 @@
                   "uri": "examples/deploy/deploy.sh"
                 },
                 "region": {
-                  "startLine": 46,
-                  "endLine": 68
+                  "startLine": 52,
+                  "endLine": 76
                 }
               },
               "message": {
@@ -85,7 +92,30 @@
             }
           ],
           "partialFingerprints": {
-            "bashq/v1": "feaa919c79d33c4c"
+            "bashq/v1": "27acffa6f370b0c8"
+          }
+        },
+        {
+          "ruleId": "identical-functions",
+          "level": "warning",
+          "message": {
+            "text": "rollback::switch has the same body as deploy::switch at examples/deploy/deploy.sh:52: keep one, in a library both source"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "examples/deploy/rollback.sh"
+                },
+                "region": {
+                  "startLine": 9,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "bashq/v1": "3ec17818566d6056"
           }
         }
       ]

@@ -16,7 +16,7 @@ CI runs the same checks, and more:
 | `lint` | `gofmt`, `go vet`, `go.mod` tidy, the GoReleaser configuration |
 | `test (ubuntu-latest, macos-latest)` | the whole suite with the race detector; coverage in the job summary |
 | `fuzz` | one minute of fuzzing of the analyzer: no panic, increments that add up |
-| `example` | `bashq check` with ShellCheck on `examples/deploy`: exactly its two known issues |
+| `example` | `bashq check` with ShellCheck on `examples/deploy`: exactly its three known issues |
 | `PR title` | the title follows Conventional Commits (below) |
 
 ## Where things are

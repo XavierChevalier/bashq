@@ -11,7 +11,9 @@ paths ─▶ discover ─▶ parse (mvdan/sh) ─┬─▶ metrics ─┐
 
 1. **Discover** (`internal/discover`): walk the paths, keep `.sh` and
    `.bash` files and files with a sh or bash shebang, and drop the excluded
-   globs.
+   globs. With `embedded`, keep CI workflows, Dockerfiles and Makefiles
+   too: `internal/embedded` extracts their shell code as snippets that keep
+   the host's line numbers ([Embedded shell](embedded.md)).
 2. **Parse** each file with [mvdan.cc/sh/v3/syntax](https://pkg.go.dev/mvdan.cc/sh/v3/syntax),
    the parser of shfmt, in bash mode with comments kept. Files are parsed
    in parallel, one worker per CPU.
@@ -20,11 +22,12 @@ paths ─▶ discover ─▶ parse (mvdan/sh) ─┬─▶ metrics ─┐
    position, which is what `bashq explain` prints, and the loops whose
    condition never ends them. The width of each line is read on the text.
 4. **Inspect** (`internal/check`): the rules that read more than measures
-   walk the same tree, in the same worker: the variables of each function
-   (`missing-local`, `function-parameters`), conditions, `set` at the top
-   level, `eval` and pipes into a shell, words starting with `/tmp/`,
-   secrets, and the comments (`commented-code`, `function-comment`,
-   `todo-comment`). They yield candidate findings, before the settings.
+   walk the syntax tree and the comments, once the settings are known, in
+   parallel. Each family of rules lives in its own `rules_<family>.go` and
+   registers its checks: one per file (a check of one script) or one per
+   run (a check of every script at once: a function defined in one file
+   and never called in any, two files defining the same function). They
+   yield candidate findings, that the settings then filter.
 5. **Find duplicates** (`dup`): print every simple command back in canonical
    form, hash windows of consecutive units, then extend each match as far as
    both copies stay equal ([details](metrics.md#duplicated-lines)).

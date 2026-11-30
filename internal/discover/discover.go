@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	hosts "github.com/XavierChevalier/bashq/internal/embedded"
 )
 
 // skipped are directories never walked into.
@@ -20,6 +22,13 @@ var skipped = map[string]bool{".git": true, "node_modules": true}
 // file is a script when its name ends in .sh or .bash, or when its first
 // line is a sh or bash shebang. Paths matching an exclude glob are skipped.
 func Scripts(paths []string, exclude []string) ([]string, error) {
+	return Files(paths, exclude, false)
+}
+
+// Files returns the scripts under paths, like Scripts, and with embedded,
+// the files that embed shell code too: GitHub Actions workflows, GitLab CI
+// files, Dockerfiles and Makefiles (see package embedded).
+func Files(paths []string, exclude []string, embedded bool) ([]string, error) {
 	globs := make([]*regexp.Regexp, 0, len(exclude))
 	for _, g := range exclude {
 		globs = append(globs, Glob(g))
@@ -75,7 +84,7 @@ func Scripts(paths []string, exclude []string) ([]string, error) {
 				}
 				return nil
 			}
-			if d.Type().IsRegular() && IsScript(path) {
+			if d.Type().IsRegular() && (IsScript(path) || (embedded && hostKind(path) != "")) {
 				add(path)
 			}
 			return nil
@@ -87,6 +96,9 @@ func Scripts(paths []string, exclude []string) ([]string, error) {
 	sort.Strings(scripts)
 	return scripts, nil
 }
+
+// hostKind is the kind of file that embeds shell code, or "".
+var hostKind = hosts.Kind
 
 var shebang = regexp.MustCompile(`^#!\s*\S*/(?:env\s+(?:-\S+\s+)*)?(?:ba)?sh(?:\s|$)`)
 

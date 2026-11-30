@@ -3,22 +3,22 @@
     {
       "ruleId": "cognitive-complexity",
       "primaryLocation": {
-        "message": "deploy::main has a cognitive complexity of 17 (max 15)",
+        "message": "deploy::main has a cognitive complexity of 19 (max 15)",
         "filePath": "examples/deploy/deploy.sh",
         "textRange": {
-          "startLine": 12,
-          "endLine": 43
+          "startLine": 15,
+          "endLine": 49
         }
       }
     },
     {
       "ruleId": "duplication",
       "primaryLocation": {
-        "message": "23 lines duplicate examples/deploy/deploy.sh:46-68",
+        "message": "25 lines duplicate examples/deploy/deploy.sh:52-76",
         "filePath": "examples/deploy/rollback.sh",
         "textRange": {
-          "startLine": 8,
-          "endLine": 30
+          "startLine": 9,
+          "endLine": 33
         }
       },
       "secondaryLocations": [
@@ -26,11 +26,21 @@
           "message": "original copy",
           "filePath": "examples/deploy/deploy.sh",
           "textRange": {
-            "startLine": 46,
-            "endLine": 68
+            "startLine": 52,
+            "endLine": 76
           }
         }
       ]
+    },
+    {
+      "ruleId": "identical-functions",
+      "primaryLocation": {
+        "message": "rollback::switch has the same body as deploy::switch at examples/deploy/deploy.sh:52: keep one, in a library both source",
+        "filePath": "examples/deploy/rollback.sh",
+        "textRange": {
+          "startLine": 9
+        }
+      }
     }
   ],
   "rules": [
@@ -51,6 +61,19 @@
       "id": "duplication",
       "name": "a block of code is a copy of another one",
       "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#duplication",
+      "engineId": "bashq",
+      "cleanCodeAttribute": "DISTINCT",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "id": "identical-functions",
+      "name": "two functions have the same body",
+      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#identical-functions",
       "engineId": "bashq",
       "cleanCodeAttribute": "DISTINCT",
       "impacts": [
