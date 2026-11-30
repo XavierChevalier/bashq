@@ -282,8 +282,10 @@ func TestTodoComment(t *testing.T) {
 	}
 	project(t, map[string]string{"a.sh": "# TODO: retry\necho hi\n"})
 	r, _ := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"a.sh"}})
-	if len(r.New) != 0 {
-		t.Errorf("off by default: %s", rules(r.New))
+	for _, f := range r.New {
+		if f.Rule == "todo-comment" {
+			t.Errorf("off by default: %s", rules(r.New))
+		}
 	}
 	runCases(t, "todo-comment", "", []ruleCase{
 		{"every marker", "# TODO a\n# FIXME b\n# XXX c\n# HACK d\necho hi\n", "1:(top level) 2:(top level) 3:(top level) 4:(top level)"},

@@ -111,7 +111,7 @@ func TestRuleSettings(t *testing.T) {
 
 func TestParseErrorsAreFindings(t *testing.T) {
 	project(t, map[string]string{"bad.sh": "f() {\n  if a; then\n}\n", "good.sh": "echo ok\n"})
-	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}})
+	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{"parse-error"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +280,7 @@ func TestLineLength(t *testing.T) {
 
 func TestUnboundedLoop(t *testing.T) {
 	project(t, map[string]string{"a.sh": "f() {\n  while true; do\n    poll || break\n  done\n}\nwhile :; do f; done\n"})
-	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}})
+	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{"unbounded-loop"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ exit 1
 		t.Fatal(err)
 	}
 	cfg := cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,17 +340,17 @@ exit 1
 	}
 
 	cfg = cfgWith(t, "shellcheck: {enabled: always, path: /does/not/exist}\n")
-	if _, err := Run(Options{Config: cfg, Paths: []string{"."}}); err != ErrNoShellCheck {
+	if _, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err != ErrNoShellCheck {
 		t.Errorf("missing and required: err = %v", err)
 	}
 	cfg = cfgWith(t, "shellcheck: {enabled: auto, path: /does/not/exist}\n")
-	if r, err := Run(Options{Config: cfg, Paths: []string{"."}}); err != nil || r.ShellCheck {
+	if r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err != nil || r.ShellCheck {
 		t.Errorf("missing and auto: err = %v, ran = %v", err, r.ShellCheck)
 	}
 
 	os.WriteFile(fake, []byte("#!/bin/sh\necho boom >&2\nexit 3\n"), 0o755)
 	cfg = cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n")
-	if _, err := Run(Options{Config: cfg, Paths: []string{"."}}); err == nil || !strings.Contains(err.Error(), "boom") {
+	if _, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err == nil || !strings.Contains(err.Error(), "boom") {
 		t.Errorf("shellcheck crash: err = %v", err)
 	}
 }
