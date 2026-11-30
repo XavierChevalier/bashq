@@ -313,7 +313,7 @@ printf '{"comments":[%s]}' "$out"
 exit 1
 `)
 	os.Chmod(fake, 0o755)
-	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n"), Paths: []string{"."}})
+	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n"), Paths: []string{"."}, Only: []string{"shellcheck"}})
 	if err != nil {
 		t.Fatal(err)
 	}
