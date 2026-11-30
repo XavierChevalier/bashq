@@ -96,7 +96,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`secret-echoed`](#secret-echoed) | on | a secret is printed or logged |
 | [`secret-read-visible`](#secret-read-visible) | on | a password is read without read -s |
 | [`xtrace-with-secrets`](#xtrace-with-secrets) | on | set -x prints the secrets the script handles |
-| [`weak-hash`](#weak-hash) | on | md5 or sha1 checks the integrity of a download |
+| [`weak-hash`](#weak-hash) | on | md5 or sha1 checks the integrity of a file |
 | [`weak-cipher`](#weak-cipher) | on, error | openssl encrypts with a broken cipher |
 | [`insecure-random`](#insecure-random) | on | $RANDOM makes a password, token or file name |
 | [`unsafe-mktemp`](#unsafe-mktemp) | on | mktemp -u gives a name, not a file |
@@ -108,7 +108,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`npm-install-scripts`](#npm-install-scripts) | on | npm install runs the install scripts of every dependency |
 | [`docker-privileged`](#docker-privileged) | on | a container with root access to the host |
 | [`hardcoded-ip`](#hardcoded-ip) | on | an IP address written in the code |
-| [`hardcoded-uri`](#hardcoded-uri) | on, note | a URL written several times: make it a constant |
+| [`hardcoded-uri`](#hardcoded-uri) | on, note | the same URL written twice in a file: make it a constant |
 | [`sudo-in-script`](#sudo-in-script) | on | sudo in the middle of a script |
 | **Style and conventions** | | |
 | [`variable-naming`](#variable-naming) | on, pattern | a local variable name does not follow the naming convention |

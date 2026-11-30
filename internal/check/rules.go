@@ -136,7 +136,7 @@ var Catalog = []Rule{
 	{Name: "secret-echoed", Summary: "a secret is printed or logged", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "secret-read-visible", Summary: "a password is read without read -s", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "xtrace-with-secrets", Summary: "set -x prints the secrets the script handles", Kind: Count, Severity: "warning", DefaultEnabled: true},
-	{Name: "weak-hash", Summary: "md5 or sha1 checks the integrity of a download", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "weak-hash", Summary: "md5 or sha1 checks the integrity of a file", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "weak-cipher", Summary: "openssl encrypts with a broken cipher", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "insecure-random", Summary: "$RANDOM makes a password, token or file name", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "unsafe-mktemp", Summary: "mktemp -u gives a name, not a file", Kind: Count, Severity: "warning", DefaultEnabled: true},
@@ -148,7 +148,7 @@ var Catalog = []Rule{
 	{Name: "npm-install-scripts", Summary: "npm install runs the install scripts of every dependency", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "docker-privileged", Summary: "a container with root access to the host", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "hardcoded-ip", Summary: "an IP address written in the code", Kind: Count, Severity: "warning", DefaultEnabled: true},
-	{Name: "hardcoded-uri", Summary: "a URL written several times: make it a constant", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "hardcoded-uri", Summary: "the same URL written twice in a file: make it a constant", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "sudo-in-script", Summary: "sudo in the middle of a script", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	// Style and conventions.
 	{Name: "variable-naming", Summary: "a local variable name does not follow the naming convention", Kind: Count, Severity: "warning", DefaultEnabled: true, DefaultPattern: `^[a-z_][a-z0-9_]*$`},

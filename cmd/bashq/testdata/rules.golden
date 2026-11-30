@@ -79,7 +79,7 @@ secret-on-command-line          on     -     a secret passed as an argument, vis
 secret-echoed                   on     -     a secret is printed or logged
 secret-read-visible             on     -     a password is read without read -s
 xtrace-with-secrets             on     -     set -x prints the secrets the script handles
-weak-hash                       on     -     md5 or sha1 checks the integrity of a download
+weak-hash                       on     -     md5 or sha1 checks the integrity of a file
 weak-cipher                     on     -     openssl encrypts with a broken cipher
 insecure-random                 on     -     $RANDOM makes a password, token or file name
 unsafe-mktemp                   on     -     mktemp -u gives a name, not a file
@@ -91,7 +91,7 @@ unpinned-dependency             on     -     a package installed without a versi
 npm-install-scripts             on     -     npm install runs the install scripts of every dependency
 docker-privileged               on     -     a container with root access to the host
 hardcoded-ip                    on     -     an IP address written in the code
-hardcoded-uri                   on     -     a URL written several times: make it a constant
+hardcoded-uri                   on     -     the same URL written twice in a file: make it a constant
 sudo-in-script                  on     -     sudo in the middle of a script
 variable-naming                 on     -     a local variable name does not follow the naming convention
 constant-naming                 on     -     a readonly or exported name does not follow the naming convention
