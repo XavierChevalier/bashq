@@ -28,6 +28,9 @@ type Config struct {
 	ShellCheck ShellCheck `yaml:"shellcheck"`
 	// Baseline is the baseline file, relative to the configuration file.
 	Baseline string `yaml:"baseline"`
+	// Embedded tunes the analysis of the shell code embedded in CI
+	// workflows, Dockerfiles and Makefiles.
+	Embedded Embedded `yaml:"embedded"`
 
 	// Dir is the directory of the configuration file ("" when none was
 	// found): relative paths in it are relative to Dir.
@@ -58,6 +61,17 @@ type Duplication struct {
 	MinUnits int `yaml:"min-units"`
 	MinLines int `yaml:"min-lines"`
 }
+
+// Embedded configures the analysis of embedded shell code.
+type Embedded struct {
+	// Enabled finds the files that embed shell code when walking
+	// directories; nil is the default, true.
+	Enabled *bool `yaml:"enabled"`
+}
+
+// On reports whether directories are searched for files that embed shell
+// code.
+func (e Embedded) On() bool { return e.Enabled == nil || *e.Enabled }
 
 // ShellCheck configures the ShellCheck integration.
 type ShellCheck struct {

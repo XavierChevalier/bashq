@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -49,21 +51,50 @@ type shellCheckComment struct {
 // batches, and returns its comments as findings, attributed to the function
 // they are in.
 func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) {
-	size := min(shellCheckBatch, max(1, (len(a.Files)+runtime.GOMAXPROCS(0)-1)/runtime.GOMAXPROCS(0)))
-	var batches [][]string
-	for start := 0; start < len(a.Files); start += size {
-		var batch []string
-		for _, f := range a.Files[start:min(start+size, len(a.Files))] {
-			batch = append(batch, f.Path)
+	// The snippets of host files (workflows, Dockerfiles…) are not files:
+	// ShellCheck reads them from temporary files, as bash. Their sources
+	// keep the lines of their host, so its lines are the host's.
+	var scripts, snippets []string
+	virtual := map[string]string{}
+	var dir string
+	for _, f := range a.Files {
+		if _, ok := a.embedded[f.Path]; !ok {
+			scripts = append(scripts, f.Path)
+			continue
 		}
-		batches = append(batches, batch)
+		if dir == "" {
+			var err error
+			if dir, err = os.MkdirTemp("", "bashq-embedded-"); err != nil {
+				return nil, err
+			}
+			defer os.RemoveAll(dir)
+		}
+		tmp := filepath.Join(dir, fmt.Sprintf("%d.sh", len(snippets)))
+		if err := os.WriteFile(tmp, a.sources[f.Path].src, 0o600); err != nil {
+			return nil, err
+		}
+		virtual[tmp] = f.Path
+		snippets = append(snippets, tmp)
+	}
+
+	type batch struct {
+		paths []string
+		extra []string
+	}
+	var batches []batch
+	size := min(shellCheckBatch, max(1, (len(scripts)+runtime.GOMAXPROCS(0)-1)/runtime.GOMAXPROCS(0)))
+	for start := 0; start < len(scripts); start += size {
+		batches = append(batches, batch{paths: scripts[start:min(start+size, len(scripts))]})
+	}
+	for start := 0; start < len(snippets); start += shellCheckBatch {
+		batches = append(batches, batch{paths: snippets[start:min(start+shellCheckBatch, len(snippets))], extra: []string{"--shell=bash"}})
 	}
 
 	comments := make([][]shellCheckComment, len(batches))
 	errs := make([]error, len(batches))
 	var wg sync.WaitGroup
-	for i, batch := range batches {
-		wg.Go(func() { comments[i], errs[i] = runShellCheck(cfg, batch) })
+	for i, b := range batches {
+		wg.Go(func() { comments[i], errs[i] = runShellCheck(cfg, b.extra, b.paths) })
 	}
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {
@@ -72,14 +103,18 @@ func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) 
 	var out []Finding
 	for _, batch := range comments {
 		for _, c := range batch {
+			if v, ok := virtual[c.File]; ok {
+				c.File = v
+			}
 			out = append(out, a.shellCheckFinding(c))
 		}
 	}
-	return out, nil
+	return a.toHosts(out), nil
 }
 
-func runShellCheck(cfg config.ShellCheck, paths []string) ([]shellCheckComment, error) {
+func runShellCheck(cfg config.ShellCheck, extra, paths []string) ([]shellCheckComment, error) {
 	args := []string{"--format=json1", "--severity=" + cfg.Severity}
+	args = append(args, extra...)
 	args = append(args, cfg.Args...)
 	args = append(args, "--")
 	args = append(args, paths...)
