@@ -551,6 +551,65 @@ func securitynetHardcoded(w *syntax.Word) bool {
 // securitynetSSHValues are the short options of ssh followed by a value.
 const securitynetSSHValues = "BbcDEeFIiJLlmOopQRSWw"
 
+// securitynetShellQuoted reports whether every expansion of a word is
+// quoted for the shell that parses it again: $(printf '%q ' …) with %q as
+// its only verb, or ${var@Q}. That is the fix remote-dynamic-code gives.
+func securitynetShellQuoted(w *syntax.Word) bool {
+	var parts []syntax.WordPart
+	for _, p := range w.Parts {
+		if dq, ok := p.(*syntax.DblQuoted); ok {
+			parts = append(parts, dq.Parts...)
+			continue
+		}
+		parts = append(parts, p)
+	}
+	for _, p := range parts {
+		switch x := p.(type) {
+		case *syntax.Lit, *syntax.SglQuoted:
+		case *syntax.ParamExp:
+			if x.Exp == nil || x.Exp.Op != syntax.OtherParamOps || x.Exp.Word == nil || x.Exp.Word.Lit() != "Q" {
+				return false
+			}
+		case *syntax.CmdSubst:
+			if len(x.Stmts) != 1 {
+				return false
+			}
+			call, ok := x.Stmts[0].Cmd.(*syntax.CallExpr)
+			if !ok || len(call.Args) < 2 {
+				return false
+			}
+			name, _ := static(call.Args[0])
+			format, ok := static(call.Args[1])
+			if name != "printf" || !ok || !securitynetOnlyQ(format) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// securitynetOnlyQ reports whether a printf format quotes every value: it
+// has %q verbs and no other (%% aside).
+func securitynetOnlyQ(format string) bool {
+	verbs := 0
+	for i := 0; i < len(format); i++ {
+		if format[i] != '%' {
+			continue
+		}
+		if i+1 < len(format) && format[i+1] == '%' {
+			i++
+			continue
+		}
+		if i+1 >= len(format) || format[i+1] != 'q' {
+			return false
+		}
+		verbs++
+	}
+	return verbs > 0
+}
+
 // securitynetRemoteCode reports remote-dynamic-code.
 func securitynetRemoteCode(in *inspector) {
 	if !in.on("remote-dynamic-code") {
@@ -561,7 +620,7 @@ func securitynetRemoteCode(in *inspector) {
 		switch name {
 		case "ssh":
 			for _, w := range securitynetAfterOperand(args, securitynetSSHValues) {
-				if _, ok := static(w); !ok {
+				if _, ok := static(w); !ok && !securitynetShellQuoted(w) {
 					report(c, "ssh runs a string built at run time on the host, whose shell parses the values again: quote them with printf %q, or pass them to a script on the host")
 					return
 				}
