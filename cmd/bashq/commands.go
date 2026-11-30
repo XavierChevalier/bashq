@@ -18,7 +18,7 @@ import (
 
 // analyze discovers and measures the scripts of a command.
 func analyze(c *common, cfg *config.Config, dupOpts *dup.Options) (*check.Analysis, error) {
-	paths, err := discover.Scripts(c.paths, cfg.Exclude)
+	paths, err := discover.Files(c.paths, cfg.Exclude, cfg.Embedded.On())
 	if err != nil {
 		return nil, err
 	}

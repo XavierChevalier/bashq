@@ -43,8 +43,18 @@ baseline: quality/baseline.tsv
 
 func TestEmptyFileIsTheDefaults(t *testing.T) {
 	c, err := Load(write(t, t.TempDir(), ""))
-	if err != nil || c.ShellCheck.Enabled != "auto" || c.Rules == nil {
+	if err != nil || c.ShellCheck.Enabled != "auto" || c.Rules == nil || !c.Embedded.On() {
 		t.Fatalf("config = %+v, err = %v", c, err)
+	}
+}
+
+func TestEmbedded(t *testing.T) {
+	c, err := Load(write(t, t.TempDir(), "embedded: {enabled: false}\n"))
+	if err != nil || c.Embedded.On() {
+		t.Errorf("embedded off: %+v, %v", c.Embedded, err)
+	}
+	if _, err := Load(write(t, t.TempDir(), "embedded: {enable: false}\n")); err == nil {
+		t.Errorf("unknown key under embedded: want an error")
 	}
 }
 

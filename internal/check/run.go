@@ -46,7 +46,7 @@ func Run(opts Options) (*Report, error) {
 			return nil, err
 		}
 	}
-	paths, err := discover.Scripts(opts.Paths, opts.Config.Exclude)
+	paths, err := discover.Files(opts.Paths, opts.Config.Exclude, opts.Config.Embedded.On())
 	if err != nil {
 		return nil, err
 	}
