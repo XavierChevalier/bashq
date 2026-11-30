@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 	"text/tabwriter"
 
@@ -176,57 +177,49 @@ func cmdRules(args []string, stdout, stderr io.Writer) (int, error) {
 	return exitOK, tw.Flush()
 }
 
-const initConfig = `# bashq configuration: https://github.com/XavierChevalier/bashq/blob/main/docs/configuration.md
+// initConfig is the configuration bashq init writes: every rule at its
+// default, spelled out, so that a project sees what it can tune.
+func initConfig() string {
+	var b strings.Builder
+	b.WriteString(`# bashq configuration: https://github.com/XavierChevalier/bashq/blob/main/docs/configuration.md
 
 # Paths not to analyse (globs; a name without a slash matches anywhere).
 exclude:
   - vendor
   - "**/testdata"
 
-# Thresholds. A function over a max is an issue; enabled: false turns a rule off.
+# The rules (docs/rules.md), at their defaults. A value over a max is an
+# issue; enabled: false turns a rule off.
 rules:
-  cognitive-complexity:  # functions, and the code outside them
-    max: 15
-  cyclomatic-complexity:
-    enabled: false
-    max: 20
-  function-length:
-    max: 70
-  nesting-depth:
-    max: 4
-  condition-complexity:  # && and || in one condition
-    max: 3
-  function-parameters:   # highest $N a function reads
-    max: 5
-  file-length:
-    max: 1000
-  functions-per-file:
-    max: 30
-  line-length:           # characters per line, heredocs and comments included
-    max: 100
-  unbounded-loop:        # while true, while :, until false
-    enabled: true
-  missing-local:         # a function assigns a lowercase variable without local
-    enabled: true
-  strict-mode:           # a script (with a shebang) without set -euo pipefail
-    enabled: true
-  function-naming:
-    pattern: '^[a-z_][a-z0-9_]*(::[a-z_][a-z0-9_]*)*$'
-  function-comment:      # functions longer than max need a comment above them
-    max: 20
-  commented-code:
-    enabled: true
-  todo-comment:          # TODO, FIXME, XXX, HACK
-    enabled: false
-  dynamic-code:          # eval, sh -c of a string built at run time
-    enabled: true
-  remote-code:           # curl | bash
-    enabled: true
-  hardcoded-tmp:         # fixed paths in /tmp, /var/tmp, /dev/shm
-    enabled: true
-  hardcoded-secret:      # passwords, tokens and keys in the code
-    enabled: true
-
+`)
+	for _, r := range check.Catalog {
+		switch r.Name {
+		case "duplication", "shellcheck", "parse-error", "baseline-stale":
+			continue // their own sections below, or always on
+		}
+		fmt.Fprintf(&b, "  %s:  # %s\n", r.Name, r.Summary)
+		if !r.DefaultEnabled || (r.DefaultMax == 0 && r.DefaultPattern == "" && r.Options == nil) {
+			fmt.Fprintf(&b, "    enabled: %v\n", r.DefaultEnabled)
+		}
+		if r.DefaultMax > 0 {
+			fmt.Fprintf(&b, "    max: %d\n", r.DefaultMax)
+		}
+		if r.DefaultPattern != "" {
+			fmt.Fprintf(&b, "    pattern: '%s'\n", r.DefaultPattern)
+		}
+		if r.Options != nil {
+			keys := make([]string, 0, len(r.Options))
+			for k := range r.Options {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			b.WriteString("    options:\n")
+			for _, k := range keys {
+				fmt.Fprintf(&b, "      %s: %q\n", k, r.Options[k])
+			}
+		}
+	}
+	b.WriteString(`
 # Duplicated blocks: at least min-units commands and keywords over min-lines lines.
 duplication:
   min-units: 15
@@ -239,7 +232,9 @@ shellcheck:
 
 # Known debt, written by "bashq baseline": these issues do not fail the check.
 # baseline: .bashq-baseline.tsv
-`
+`)
+	return b.String()
+}
 
 func cmdInit(args []string, stdout, stderr io.Writer) (int, error) {
 	c := newCommon("init", "init", stderr)
@@ -250,7 +245,7 @@ func cmdInit(args []string, stdout, stderr io.Writer) (int, error) {
 	if _, err := os.Stat(config.FileName); err == nil && !*force {
 		return exitError, fmt.Errorf("%s already exists (--force to overwrite it)", config.FileName)
 	}
-	if err := os.WriteFile(config.FileName, []byte(initConfig), 0o644); err != nil {
+	if err := os.WriteFile(config.FileName, []byte(initConfig()), 0o644); err != nil {
 		return exitError, err
 	}
 	fmt.Fprintf(stdout, "wrote %s\n", config.FileName)

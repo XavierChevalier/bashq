@@ -45,6 +45,9 @@ type Rule struct {
 	// Pattern is the regular expression of a rule that has one
 	// (function-naming); "" keeps the default.
 	Pattern string `yaml:"pattern"`
+	// Options are the settings of a rule that has some (bash-version:
+	// target), by name; a missing one keeps its default.
+	Options map[string]string `yaml:"options"`
 	// Exclude lists globs of paths where the rule does not apply (same
 	// syntax as the top-level exclude).
 	Exclude []string `yaml:"exclude"`

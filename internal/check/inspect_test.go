@@ -437,7 +437,7 @@ func FuzzInspect(f *testing.F) {
 			return
 		}
 		file := metrics.Measure("fuzz.sh", []byte(src), tree)
-		for _, c := range inspect(file, []byte(src), tree) {
+		for _, c := range inspect(file, []byte(src), tree, nil) {
 			if c.Line < 1 || c.Message == "" {
 				t.Fatalf("candidate %+v", c)
 			}

@@ -12,11 +12,12 @@ import (
 
 // inspect reads on the syntax tree and the comments of a script what the
 // rules need beyond the measures of package metrics. It returns candidate
-// findings, before the settings: Findings drops those of the rules that are
-// off, and for a rule with a max, those at or under it, then adds the max to
-// the message.
-func inspect(file *metrics.File, src []byte, tree *syntax.File) []Finding {
-	in := &inspector{file: file, src: src, tree: tree}
+// findings: Findings drops those of the rules that are off, and for a rule
+// with a max, those at or under it, then adds the max to the message. The
+// settings are there for the options of a rule (rules.<rule>.options), and
+// to skip the work of rules that are off (in.on).
+func inspect(file *metrics.File, src []byte, tree *syntax.File, s *Settings) []Finding {
+	in := &inspector{file: file, src: src, tree: tree, s: s, lines: lines(src)}
 	in.scopes()
 	in.conditions()
 	in.strictMode()
@@ -25,14 +26,65 @@ func inspect(file *metrics.File, src []byte, tree *syntax.File) []Finding {
 	in.hardcodedTmp()
 	in.hardcodedSecrets()
 	in.comments()
+	for _, check := range fileChecks {
+		check(in)
+	}
 	return in.found
 }
+
+// fileChecks are the checks of one script that the files rules_*.go
+// register in their init function, one per rule or family of rules.
+var fileChecks []func(*inspector)
+
+// registerFileCheck adds a check that runs on every script. It reads
+// in.tree, in.src, in.lines and in.file, and reports with in.add or
+// in.addAt.
+func registerFileCheck(check func(*inspector)) { fileChecks = append(fileChecks, check) }
 
 type inspector struct {
 	file  *metrics.File
 	src   []byte
 	tree  *syntax.File
+	s     *Settings
+	lines []string // the lines of src, without their line feed
 	found []Finding
+}
+
+// on reports whether a rule runs: a check skips its work when it does not.
+func (in *inspector) on(rule string) bool { return in.s == nil || in.s.Enabled(rule) }
+
+// addAt records a candidate at a line and column, in the function that
+// holds the line; col 0 is the whole line.
+func (in *inspector) addAt(rule string, line, col, value int, msg string) {
+	in.found = append(in.found, Finding{
+		Rule: rule, Location: Location{Path: in.file.Path, Line: line, Col: col},
+		Function: in.file.FunctionAt(line).Name, Value: value, Message: msg,
+	})
+}
+
+// addFile records a candidate about the whole file: line 1, no function.
+func (in *inspector) addFile(rule string, value int, msg string) {
+	in.found = append(in.found, Finding{
+		Rule: rule, Location: Location{Path: in.file.Path, Line: 1}, Value: value, Message: msg,
+	})
+}
+
+// addFunc records a candidate about a whole function: its first line, its
+// range, its name.
+func (in *inspector) addFunc(rule string, fn *metrics.Function, value int, msg string) {
+	in.found = append(in.found, Finding{
+		Rule: rule, Location: Location{Path: in.file.Path, Line: fn.Line, EndLine: fn.EndLine},
+		Function: fn.Name, Value: value, Message: msg,
+	})
+}
+
+// option returns the value of an option of a rule, or its default.
+func (in *inspector) option(rule, key string) string {
+	if in.s == nil {
+		r, _ := Lookup(rule)
+		return r.Options[key]
+	}
+	return in.s.Option(rule, key)
 }
 
 // add records a candidate at pos, in the function that holds it.
