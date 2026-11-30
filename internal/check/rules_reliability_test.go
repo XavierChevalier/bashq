@@ -172,8 +172,8 @@ func TestBashVersion(t *testing.T) {
 	if _, got := findingsOf(t, "bash-version", "echo \"${v@Q}\" $EPOCHSECONDS $SRANDOM\nwait -n\n", "rules:\n  bash-version: {options: {target: \"5.0\"}}\n"); got != "1:(top level)" {
 		t.Errorf("target 5.0: only SRANDOM (5.1) left, got %q", got)
 	}
-	if _, got := findingsOf(t, "bash-version", "declare -A m\n", "rules:\n  bash-version: {options: {target: \"latest\"}}\n"); got != "" {
-		t.Errorf("an unreadable target reports nothing: %q", got)
+	if _, err := Resolve(cfgWith(t, "rules:\n  bash-version: {options: {target: \"latest\"}}\n")); err == nil {
+		t.Errorf("an unreadable target: want a configuration error")
 	}
 	fs, _ := findingsOf(t, "bash-version", "declare -A m\n", "")
 	if f := fs[0]; f.Message != "declare -A (associative array) needs bash 4.0, newer than the 3.2 targeted: macOS still ships bash 3.2; raise rules.bash-version.options.target if you do not support it" {
