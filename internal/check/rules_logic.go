@@ -853,10 +853,17 @@ func logicPrint(nodes ...syntax.Node) string {
 	var b bytes.Buffer
 	printer := syntax.NewPrinter()
 	for _, n := range nodes {
-		if s, ok := n.(*syntax.Stmt); ok {
-			copied := *s
+		switch x := n.(type) {
+		case *syntax.Stmt:
+			copied := *x
 			copied.Comments = nil
 			n = &copied
+		case syntax.TestExpr:
+			n = &syntax.TestClause{X: x} // the printer prints no bare test
+		case syntax.ArithmExpr:
+			if _, word := x.(*syntax.Word); !word {
+				n = &syntax.ArithmCmd{X: x} // nor a bare arithmetic expression
+			}
 		}
 		printer.Print(&b, n)
 		b.WriteByte('\n')
