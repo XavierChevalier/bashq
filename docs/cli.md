@@ -66,13 +66,13 @@ A JSON finding:
 {
   "rule": "cognitive-complexity",
   "path": "examples/deploy/deploy.sh",
-  "line": 12,
-  "end_line": 43,
+  "line": 15,
+  "end_line": 49,
   "function": "deploy::main",
-  "value": 17,
+  "value": 19,
   "max": 15,
   "severity": "warning",
-  "message": "deploy::main has a cognitive complexity of 17 (max 15)"
+  "message": "deploy::main has a cognitive complexity of 19 (max 15)"
 }
 ```
 

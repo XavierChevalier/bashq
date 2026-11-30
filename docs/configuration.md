@@ -47,6 +47,9 @@ shellcheck:
   severity: warning
   args: ["-x", "-e", "SC1091"]
 
+embedded:
+  enabled: true
+
 baseline: .bashq-baseline.tsv
 ```
 
@@ -73,7 +76,9 @@ the path relative to each directory given on the command line. `--exclude
 Files named on the command line are always analysed. In a directory, bashq
 analyses files ending in `.sh` or `.bash`, plus files whose first line is a
 `sh` or `bash` shebang (`#!/bin/sh`, `#!/usr/bin/env bash`,
-`#!/usr/bin/env -S bash -e`).
+`#!/usr/bin/env -S bash -e`). With `embedded.enabled`, it also analyses the
+shell code of GitHub Actions workflows, GitLab CI files, Dockerfiles and
+Makefiles: see [Embedded shell](embedded.md).
 
 ## rules
 
@@ -83,7 +88,8 @@ One entry per rule, by its name ([Rules](rules.md)):
 | --- | --- | --- |
 | `enabled` | boolean | turn the rule on or off (default: the rule's) |
 | `max` | integer ≥ 1 | the threshold of a rule that has one (the measure rules, `line-length` and `function-comment`): values over it are reported |
-| `pattern` | regular expression | the convention of `function-naming`: a function name must match it ([Go syntax](https://pkg.go.dev/regexp/syntax)) |
+| `pattern` | regular expression | the convention of a rule that has one (`function-naming`, `variable-naming`, `constant-naming`, `todo-format`): a name must match it ([Go syntax](https://pkg.go.dev/regexp/syntax)) |
+| `options` | map | the settings of a rule that has some, by name: `bash-version` `target` (a bash version, `major.minor`, default `3.2`), `formatting` and `indentation` `indent` (spaces from 1 to 16, or `tab`, default `2`). An unknown option or a bad value is an error |
 | `exclude` | list of globs | paths where the rule does not apply ([same syntax](#exclude)); the files are still analysed by the other rules |
 
 ```yaml
@@ -126,6 +132,15 @@ ShellCheck codes are not rules of their own here. Exclude them with
 Pin `always` in CI, so that a runner without ShellCheck fails instead of
 passing with fewer checks. `--shellcheck <mode>` overrides `enabled` for one
 run.
+
+## embedded
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `true` | find, when walking directories, the files that embed shell code (GitHub Actions workflows, GitLab CI files, Dockerfiles, Makefiles) and analyse that code ([Embedded shell](embedded.md)) |
+
+A host file named on the command line is analysed even when `enabled` is
+`false`.
 
 ## baseline
 

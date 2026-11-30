@@ -31,7 +31,7 @@ baseline with the same configuration.
 
 ```text
 # bashq baseline: rule, path, function, tolerated value (measure rules) or count. Regenerate with `bashq baseline`.
-cognitive-complexity	examples/deploy/deploy.sh	deploy::main	17
+cognitive-complexity	examples/deploy/deploy.sh	deploy::main	19
 duplication	examples/deploy/rollback.sh	rollback::switch	1
 SC2086	lib/net.sh	net::fetch	2
 ```

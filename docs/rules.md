@@ -155,7 +155,7 @@ script with no function at all is not exempt. Its finding is on the line of
 its first `if`, loop or operator that costs something.
 
 ```text
-deploy.sh:12 warning deploy::main has a cognitive complexity of 17 (max 15) [cognitive-complexity]
+deploy.sh:15 warning deploy::main has a cognitive complexity of 19 (max 15) [cognitive-complexity]
 ```
 
 **Fix it.** Run `bashq explain <file>:<function>` and look for the biggest
@@ -2763,7 +2763,7 @@ finding is on the later copy and names the earlier one. SARIF and Sonar
 reports carry it as a related location.
 
 ```text
-restore.sh:8 warning 23 lines duplicate deploy.sh:46-68 [duplication]
+rollback.sh:9 warning 25 lines duplicate deploy.sh:52-76 [duplication]
 ```
 
 A block found in three places is reported once for each pair of copies.
