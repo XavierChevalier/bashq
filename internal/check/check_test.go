@@ -133,7 +133,7 @@ func TestDuplicationFinding(t *testing.T) {
 		"b.sh": "b() {\n" + body.String() + "}\n",
 	})
 	cfg := cfgWith(t, "duplication: {min-units: 10, min-lines: 10}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}})
+	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"duplication"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,8 +145,14 @@ func TestDuplicationFinding(t *testing.T) {
 	}
 
 	cfg = cfgWith(t, "rules:\n  duplication: {enabled: false}\nshellcheck: {enabled: never}\n")
-	if r, _ := Run(Options{Config: cfg, Paths: []string{"."}}); len(r.New) != 0 || len(r.Analysis.Blocks) != 0 {
-		t.Errorf("duplication disabled: %s", rules(r.New))
+	r, _ = Run(Options{Config: cfg, Paths: []string{"."}})
+	for _, f := range r.New {
+		if f.Rule == "duplication" {
+			t.Errorf("duplication disabled: %s", rules(r.New))
+		}
+	}
+	if len(r.Analysis.Blocks) != 0 {
+		t.Errorf("duplication disabled: blocks = %d, want none searched", len(r.Analysis.Blocks))
 	}
 }
 
