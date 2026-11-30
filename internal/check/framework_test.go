@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
@@ -68,4 +69,21 @@ func projectFindingsOf(t *testing.T, rule string, files map[string]string, yaml 
 		parts = append(parts, fmt.Sprintf("%s:%d:%s", f.Path, f.Line, f.Function))
 	}
 	return out, strings.Join(parts, " ")
+}
+
+// TestEveryRuleIsDocumented keeps docs/rules.md in step with the catalog:
+// SARIF and Sonar reports link every finding to its rule's section.
+func TestEveryRuleIsDocumented(t *testing.T) {
+	doc, err := os.ReadFile("../../docs/rules.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range Catalog {
+		if !strings.Contains(string(doc), "\n## "+r.Name+"\n") {
+			t.Errorf("docs/rules.md has no section ## %s", r.Name)
+		}
+		if !strings.Contains(string(doc), "| [`"+r.Name+"`](#"+r.Name+") |") {
+			t.Errorf("docs/rules.md has no row for %s in its table", r.Name)
+		}
+	}
 }

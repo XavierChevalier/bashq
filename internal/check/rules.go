@@ -126,7 +126,7 @@ var Catalog = []Rule{
 	{Name: "bash-version", Summary: "a feature newer than the bash version targeted", Kind: Count, Severity: "warning", DefaultEnabled: true, Options: map[string]string{"target": "3.2"}},
 	{Name: "missing-usage", Summary: "a script takes arguments and has no usage", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "retry-without-backoff", Summary: "a retry loop waits the same time between tries", Kind: Count, Severity: "note", DefaultEnabled: true},
-	// Security.
+	// Security: network, secrets, host and packages.
 	{Name: "tls-verification-disabled", Summary: "TLS certificates are not checked: curl -k, wget --no-check-certificate", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "host-key-verification-disabled", Summary: "SSH host keys are not checked: StrictHostKeyChecking=no", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "clear-text-protocol", Summary: "a download or clone over http, ftp or telnet", Kind: Count, Severity: "warning", DefaultEnabled: true},
