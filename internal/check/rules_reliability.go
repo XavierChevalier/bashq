@@ -62,6 +62,7 @@ func reliabilityNetworkTimeout(in *inspector) {
 	if !in.on("network-timeout") {
 		return
 	}
+	values := reliabilityOptionValues(in.tree)
 	syntax.Walk(in.tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
@@ -69,12 +70,63 @@ func reliabilityNetworkTimeout(in *inspector) {
 		}
 		name, args := command(c)
 		spec, ok := reliabilityTimeouts[name]
-		if !ok || reliabilityHasTimeout(spec, args) || (spec.remote && !reliabilityRemote(args)) {
+		if !ok || reliabilityHasTimeout(spec, reliabilityExpand(args, values)) || (spec.remote && !reliabilityRemote(args)) {
 			return true
 		}
 		in.add("network-timeout", c.Pos(), 1, name+" has no timeout: it hangs the script when the other end does not answer; add "+spec.fix)
 		return true
 	})
+}
+
+// reliabilityOptionValues returns the static words assigned to each
+// variable of a file: SSH_OPTS=(-o ConnectTimeout=10) gives SSH_OPTS its
+// two words, CURL_OPTS='--max-time 5' its two fields. Options kept in a
+// constant are as good as written on the command.
+func reliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
+	values := map[string][]*syntax.Word{}
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		a, ok := n.(*syntax.Assign)
+		if !ok || a.Name == nil {
+			return true
+		}
+		if a.Array != nil {
+			for _, e := range a.Array.Elems {
+				if e.Value != nil {
+					values[a.Name.Value] = append(values[a.Name.Value], e.Value)
+				}
+			}
+			return true
+		}
+		if v, ok := static(a.Value); ok {
+			for _, f := range strings.Fields(v) {
+				values[a.Name.Value] = append(values[a.Name.Value], &syntax.Word{Parts: []syntax.WordPart{&syntax.Lit{Value: f}}})
+			}
+		}
+		return true
+	})
+	return values
+}
+
+// reliabilityExpand replaces the arguments that only expand a variable
+// ("${opts[@]}", $opts) with the words the file assigns to it.
+func reliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []*syntax.Word {
+	var out []*syntax.Word
+	for _, w := range args {
+		parts := w.Parts
+		if len(parts) == 1 {
+			if dq, ok := parts[0].(*syntax.DblQuoted); ok {
+				parts = dq.Parts
+			}
+		}
+		if len(parts) == 1 {
+			if p, ok := parts[0].(*syntax.ParamExp); ok && p.Param != nil && values[p.Param.Value] != nil {
+				out = append(out, values[p.Param.Value]...)
+				continue
+			}
+		}
+		out = append(out, w)
+	}
+	return out
 }
 
 // reliabilityHasTimeout reports whether arguments hold a timeout option.
