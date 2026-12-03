@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.1](https://github.com/XavierChevalier/bashq/compare/v0.2.0...v0.2.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **ci:** merge a release pull request that release-please left unchanged ([#13](https://github.com/XavierChevalier/bashq/issues/13)) ([3331f9b](https://github.com/XavierChevalier/bashq/commit/3331f9baab369f0b5591fa0458ba69487aaae8e1))
+
+
+### Documentation
+
+* CLAUDE.md, a bashq change checks bashx too ([#9](https://github.com/XavierChevalier/bashq/issues/9)) ([792e9aa](https://github.com/XavierChevalier/bashq/commit/792e9aa6ea87807c48314c82cc5f747dabb7a210))
+
 ## [0.2.0](https://github.com/XavierChevalier/bashq/compare/v0.1.0...v0.2.0) (2026-11-30)
 
 
