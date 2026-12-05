@@ -225,7 +225,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) (int, error) {
 	format := f.fs.String("format", "text", "output `format`: "+strings.Join(report.FindingFormats, ", "))
 	output := f.fs.String("output", "", "write the report to `file` instead of the standard output")
 	f.fs.BoolVar(&f.noBaseline, "no-baseline", false, "ignore the baseline: report every issue")
-	f.fs.BoolVar(&f.noRatchet, "no-ratchet", false, "do not fail on baseline rows that tolerate more than needed")
+	f.fs.BoolVar(&f.noRatchet, "no-ratchet", false, "do not fail on baseline rows that tolerate more than needed, nor on disable comments that turn off nothing")
 	cfg, err := f.parse(args)
 	if err != nil {
 		return exitError, err

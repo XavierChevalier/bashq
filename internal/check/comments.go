@@ -61,7 +61,7 @@ func (in *inspector) comments() {
 // # shellcheck disable=SC2086, # bashq…, # vim: …, # -*- … -*-.
 func directive(text string) bool {
 	t := strings.TrimSpace(text)
-	for _, p := range []string{"shellcheck ", "vim:", "vi:", "-*-", "noqa", "nolint"} {
+	for _, p := range []string{"shellcheck ", "bashq-", "bashx-", "no-mutate", "vim:", "vi:", "-*-", "noqa", "nolint"} {
 		if strings.HasPrefix(t, p) {
 			return true
 		}

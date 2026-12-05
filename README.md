@@ -106,6 +106,14 @@ bashq baseline   # writes .bashq-baseline.tsv; add "baseline: .bashq-baseline.ts
 bashq check      # passes; fails on a new issue, a function that got worse, or a row to lower
 ```
 
+A finding you keep on purpose is turned off where it is, with its reason
+([disable comments](docs/disable.md)):
+
+```bash
+# bashq-disable-next-line magic-number -- 86400: the API counts in seconds per day
+(( ttl = days * 86400 ))
+```
+
 ## Documentation
 
 Start with **[Getting started](docs/getting-started.md)**: a project from its
@@ -116,7 +124,7 @@ first check to a quality gate in CI. Everything else is in the
 | --- | --- |
 | [Installation](docs/installation.md) | [Command line](docs/cli.md): every command, option and exit code |
 | [Getting started](docs/getting-started.md) | [Metrics](docs/metrics.md): how each measure is counted |
-| [Baseline and ratchet](docs/baseline.md) | [Rules](docs/rules.md): what each rule reports and how to fix it |
+| [Baseline and ratchet](docs/baseline.md), [disable comments](docs/disable.md) | [Rules](docs/rules.md): what each rule reports and how to fix it |
 | [CI and dashboards](docs/ci.md) | [Configuration](docs/configuration.md): `.bashq.yaml` |
 | [bashq, SonarQube and ShellCheck](docs/comparison.md) | [How it works](docs/how-it-works.md), and the Go API |
 | [Troubleshooting](docs/troubleshooting.md) | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |

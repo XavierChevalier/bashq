@@ -88,6 +88,9 @@ func text(w io.Writer, r *check.Report, s Style) error {
 	if r.ShellCheck {
 		summary += ", ShellCheck"
 	}
+	if r.Disabled > 0 {
+		summary += fmt.Sprintf("; %d disabled", r.Disabled)
+	}
 	if r.Baselined > 0 {
 		summary += fmt.Sprintf("; %d baselined", r.Baselined)
 	}
@@ -133,8 +136,9 @@ func jsonFindings(w io.Writer, r *check.Report, version string) error {
 		Functions  int             `json:"functions"`
 		ShellCheck bool            `json:"shellcheck"`
 		Baselined  int             `json:"baselined"`
+		Disabled   int             `json:"disabled"`
 		Findings   []check.Finding `json:"findings"`
-	}{Version: version, Files: len(r.Analysis.Files) + len(r.Analysis.Errors), ShellCheck: r.ShellCheck, Baselined: r.Baselined, Findings: findings}
+	}{Version: version, Files: len(r.Analysis.Files) + len(r.Analysis.Errors), ShellCheck: r.ShellCheck, Baselined: r.Baselined, Disabled: r.Disabled, Findings: findings}
 	for _, f := range r.Analysis.Files {
 		out.Functions += len(f.Functions)
 	}

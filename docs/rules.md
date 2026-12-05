@@ -140,6 +140,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`shellcheck`](#shellcheck) | on when installed | ShellCheck findings, one rule per SC code |
 | [`parse-error`](#parse-error) | always | a file is not valid bash |
 | [`baseline-stale`](#baseline-stale) | always, with a baseline | a baseline row tolerates more than the code needs: lower it |
+| [`disable-directive`](#disable-directive) | always | a bashq-disable comment with no reason, an unknown rule, or nothing to turn off |
 
 A rule with a max reports a value **over** it: a function at exactly 15
 passes `cognitive-complexity`, a line of exactly 100 characters passes
@@ -2813,3 +2814,18 @@ baseline, and commit it with the improvement. This keeps the baseline
 shrinking: debt paid off cannot come back unnoticed.
 
 `--no-ratchet` turns this rule off for one run.
+
+## disable-directive
+
+A [disable comment](disable.md) is wrong: it has no reason after ` -- `,
+names no rule or a rule that does not exist, or turns off nothing (the code
+no longer breaks the rule). A wrong comment turns nothing off.
+
+```text
+deploy.sh:12 error bashq-disable-next-line has no reason: say why after " -- ", e.g. # bashq-disable-next-line magic-number -- <why> [disable-directive]
+```
+
+The rule always runs and cannot be turned off by a comment. `--no-ratchet`
+skips the "turns off nothing" check for one run, as it does for
+[`baseline-stale`](#baseline-stale).
+

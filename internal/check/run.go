@@ -15,7 +15,8 @@ type Options struct {
 	Only []string
 	// Baseline is the baseline file ("" for none).
 	Baseline string
-	// Ratchet reports baseline rows that tolerate more than needed.
+	// Ratchet reports baseline rows that tolerate more than needed, and
+	// bashq-disable directives that turn off nothing.
 	Ratchet bool
 }
 
@@ -23,8 +24,11 @@ type Options struct {
 type Report struct {
 	Analysis *Analysis
 	Settings *Settings
-	// All are the findings before the baseline.
+	// All are the findings that no bashq-disable directive turns off,
+	// before the baseline.
 	All []Finding
+	// Disabled counts the findings bashq-disable directives turn off.
+	Disabled int
 	// New are the findings the baseline does not tolerate: the check fails
 	// when there is one.
 	New []Finding
@@ -79,6 +83,8 @@ func Run(opts Options) (*Report, error) {
 	}
 
 	report.All = dropExcluded(report.All, settings)
+	directives := ApplyDirectives(report.All, paths, settings, opts.Ratchet)
+	report.All, report.Disabled = directives.Kept, directives.Disabled
 
 	baseline := Baseline{}
 	if opts.Baseline != "" {

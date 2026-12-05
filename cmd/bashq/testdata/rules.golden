@@ -121,3 +121,4 @@ duplication                     on     -     a block of code is a copy of anothe
 shellcheck                      on     -     ShellCheck findings, one rule per SC code
 parse-error                     on     -     a file is not valid bash
 baseline-stale                  on     -     a baseline row tolerates more than the code needs: lower it
+disable-directive               on     -     a bashq-disable comment with no reason, an unknown rule, or nothing to turn off

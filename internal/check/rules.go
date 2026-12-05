@@ -180,6 +180,7 @@ var Catalog = []Rule{
 	{Name: "shellcheck", Summary: "ShellCheck findings, one rule per SC code", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "parse-error", Summary: "a file is not valid bash", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "baseline-stale", Summary: "a baseline row tolerates more than the code needs: lower it", Kind: Count, Severity: "error", DefaultEnabled: true},
+	{Name: "disable-directive", Summary: "a bashq-disable comment with no reason, an unknown rule, or nothing to turn off", Kind: Count, Severity: "error", DefaultEnabled: true},
 }
 
 // optionChecks validate the values of the options, by option name.
@@ -340,7 +341,7 @@ func (s *Settings) Option(rule, key string) string { return s.options[rule][key]
 func (s *Settings) Pattern(name string) *regexp.Regexp { return s.pattern[name] }
 
 // Only runs the named rules, enabled by default or not, and disables the
-// others. parse-error and baseline-stale always run.
+// others. parse-error, baseline-stale and disable-directive always run.
 func (s *Settings) Only(names []string) error {
 	keep := map[string]bool{}
 	for _, n := range names {
@@ -354,7 +355,7 @@ func (s *Settings) Only(names []string) error {
 		keep[n] = true
 	}
 	for name := range s.enabled {
-		s.enabled[name] = keep[name] || name == "parse-error" || name == "baseline-stale"
+		s.enabled[name] = keep[name] || name == "parse-error" || name == "baseline-stale" || name == directiveRule
 	}
 	return nil
 }
