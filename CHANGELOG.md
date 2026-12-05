@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/XavierChevalier/bashq/compare/v0.2.1...v0.3.0) (2026-12-05)
+
+
+### Features
+
+* disable comments, with a required reason ([#15](https://github.com/XavierChevalier/bashq/issues/15)) ([09cf3d3](https://github.com/XavierChevalier/bashq/commit/09cf3d37424a19e04a30f00093f13c20eaa6dc44))
+
 ## [0.2.1](https://github.com/XavierChevalier/bashq/compare/v0.2.0...v0.2.1) (2026-12-03)
 
 
