@@ -47,7 +47,7 @@ reports the issues left.
 | `--max <rule>=<n>` | override a threshold; repeatable |
 | `--baseline <file>` | baseline to compare with (default: the configuration's `baseline`) |
 | `--no-baseline` | ignore the baseline: report every issue |
-| `--no-ratchet` | do not fail on baseline rows that tolerate more than needed |
+| `--no-ratchet` | do not fail on baseline rows that tolerate more than needed, nor on [disable comments](disable.md) that turn off nothing |
 | `--shellcheck <mode>` | `auto`, `always` or `never` (default: the configuration's, `auto`) |
 
 ### Formats

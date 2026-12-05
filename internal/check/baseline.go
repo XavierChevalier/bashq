@@ -33,7 +33,8 @@ func keyOf(f Finding) Key {
 func NewBaseline(findings []Finding) Baseline {
 	b := Baseline{}
 	for _, f := range findings {
-		if f.Rule == "baseline-stale" || f.Rule == "parse-error" {
+		// A bad bashq-disable comment is fixed in the comment, not tolerated.
+		if f.Rule == "baseline-stale" || f.Rule == "parse-error" || f.Rule == directiveRule {
 			continue
 		}
 		k := keyOf(f)

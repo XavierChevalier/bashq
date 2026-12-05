@@ -4,6 +4,7 @@
   "functions": 6,
   "shellcheck": false,
   "baselined": 0,
+  "disabled": 0,
   "findings": [
     {
       "rule": "cognitive-complexity",

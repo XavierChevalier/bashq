@@ -13,6 +13,7 @@ in ShellCheck's findings, and gates CI on new issues only.
 
 | Page | Read it to |
 | --- | --- |
+| [Disable comments](disable.md) | turn a rule off on a line, a block or a file, with the reason in a comment (`# bashq-disable-next-line <rule> -- <why>`) |
 | [Baseline and ratchet](baseline.md) | adopt bashq on existing code: accept today's debt, fail on what gets worse, pay it off |
 | [CI and dashboards](ci.md) | run bashq in GitHub Actions (annotations, SARIF), other CIs, before a commit; send issues to SonarQube and measures to Prometheus and Grafana |
 | [bashq, SonarQube and ShellCheck](comparison.md) | see what each tool covers for bash, and when to use which |
