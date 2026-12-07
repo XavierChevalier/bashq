@@ -16,13 +16,7 @@ removed, or never written.
 
 ### Noncompliant code example
 
-<!--
-```bash run
-touch present
-```
--->
-
-```bash file=check.sh
+```bash
 #!/usr/bin/env bash
 if [[ -f "$1" ]]; then :; else
   echo "missing: $1" >&2
@@ -31,17 +25,12 @@ fi
 echo "found: $1"
 ```
 
-```console
-$ bashq check --rule empty-block check.sh
-check.sh:2:19 warning then does nothing: remove it, or invert the condition [empty-block]
+On a file that exists, it prints `found: …` and exits with status 0; on
+one that does not, it prints `missing: …` and exits with status 1. bashq
+reports the empty `then`:
 
-✗ 1 issue: empty-block 1 (1 file, 0 functions)
-$ bash check.sh present; echo "exit status: $?"
-found: present
-exit status: 0
-$ bash check.sh absent; echo "exit status: $?"
-missing: absent
-exit status: 1
+```text
+check.sh:2:19 warning then does nothing: remove it, or invert the condition [empty-block]
 ```
 
 ## How to fix it
@@ -51,7 +40,7 @@ empty `else` or last `case` branch.
 
 ### Compliant solution
 
-```bash file=check.sh
+```bash
 #!/usr/bin/env bash
 if [[ ! -f "$1" ]]; then
   echo "missing: $1" >&2
@@ -60,37 +49,19 @@ fi
 echo "found: $1"
 ```
 
-The inverted condition does what the empty `then` did:
-
-```console
-$ bashq check --rule empty-block check.sh
-✓ No issues (1 file, 0 functions)
-$ bash check.sh present; echo "exit status: $?"
-found: present
-exit status: 0
-$ bash check.sh absent; echo "exit status: $?"
-missing: absent
-exit status: 1
-```
+The inverted condition does what the empty `then` did: same output, same
+status.
 
 Removing an empty `else` or last `case` branch changes nothing, the
-status included:
-
-```console
-$ bash -c 'if false; then echo then; else :; fi; echo "if: $?"; case x in a) echo a ;; *) ;; esac; echo "case: $?"'
-if: 0
-case: 0
-$ bash -c 'if false; then echo then; fi; echo "if: $?"; case x in a) echo a ;; esac; echo "case: $?"'
-if: 0
-case: 0
-```
+status included: an `if` that runs no branch, and a `case` that matches
+no pattern, both have the status 0, as with the empty branch.
 
 ## What bashq reports
 
 A `then`, `elif … then`, `else`, a loop body, or the last branch of a
 `case` that holds only `:` or `true`:
 
-```bash file=all.sh
+```bash
 #!/usr/bin/env bash
 if [[ $1 == a ]]; then
   echo a
@@ -106,14 +77,11 @@ case "$1" in
 esac
 ```
 
-```console
-$ bashq check --rule empty-block all.sh
+```text
 all.sh:4:21 warning then does nothing: remove it, or invert the condition [empty-block]
 all.sh:6:1 warning else does nothing: remove it [empty-block]
 all.sh:9:1 warning loop body does nothing: remove the loop, or say in a comment that it waits on its condition [empty-block]
 all.sh:12:3 warning case branch does nothing: remove it [empty-block]
-
-✗ 4 issues: empty-block 4 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -121,7 +89,7 @@ all.sh:12:3 warning case branch does nothing: remove it [empty-block]
 An empty `case` branch other than the last one: it keeps its values out of
 the branches after it (`-v) ;;` before `*) usage ;;`).
 
-```bash file=options.sh
+```bash
 #!/usr/bin/env bash
 case "$1" in
   -v) ;;
@@ -130,35 +98,17 @@ esac
 echo "ok"
 ```
 
-```console
-$ bashq check --rule empty-block options.sh
-✓ No issues (1 file, 0 functions)
-$ bash options.sh -v; echo "exit status: $?"
-ok
-exit status: 0
-```
-
-Without the empty branch, `-v` falls into the usage:
-
-```console
-$ sed -i '/^  -v) ;;$/d' options.sh && bash options.sh -v; echo "exit status: $?"
-usage: options.sh [-v]
-exit status: 2
-```
+`options.sh -v` prints `ok`. Without the empty branch, `-v` falls into the
+usage, and the script exits with status 2.
 
 A comment in the block says the emptiness is deliberate:
 
-```bash file=lock.sh
+```bash
 #!/usr/bin/env bash
 lock=/tmp/lock
 if [[ -f $lock ]]; then
   : # another run holds the lock: nothing to do
 fi
-```
-
-```console
-$ bashq check --rule empty-block lock.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

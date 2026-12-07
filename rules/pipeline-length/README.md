@@ -17,40 +17,20 @@ stages by default); the lost error is a behaviour.
 
 ### Noncompliant code example
 
-<!--
-```bash run
-printf '%s\n' "see https://example.org/a" "and https://EXAMPLE.org/b" "and https://test.net/c" >links.log
-printf '%s\n' "no link here" >plain.log
-```
--->
-
-`links.log` holds three links, `plain.log` none. (`uniq -c` pads its
-counts: `…` stands for the spaces.)
-
-```bash file=report.sh
+```bash
 #!/usr/bin/env bash
 # Prints the hosts the log links to, most linked first.
 cat "$1" | grep -o 'https://[^/" ]*' | cut -d/ -f3 | tr 'A-Z' 'a-z' | sort | uniq -c | sort -rn
 ```
 
-```console
-$ bashq check --rule pipeline-length report.sh
+On a log with two links to `example.org` and one to `test.net`, it prints
+`2 example.org` then `1 test.net`. On a log with no link, `grep` finds
+nothing and fails, stage 2 of 7: the script prints nothing and exits with
+status 0. Run with `bash -o pipefail`, it exits with status 1. bashq
+reports the pipeline:
+
+```text
 report.sh:3:1 warning pipeline has 7 stages: name the steps with functions, or do the work in one awk (max 5) [pipeline-length]
-
-✗ 1 issue: pipeline-length 1 (1 file, 0 functions)
-$ bash report.sh links.log
-…2 example.org
-…1 test.net
-```
-
-On `plain.log`, `grep` finds no link and fails, stage 2 of 7. The script
-prints nothing and reports success; only `pipefail` keeps the failure:
-
-```console
-$ bash report.sh plain.log; echo "exit status: $?"
-exit status: 0
-$ bash -o pipefail report.sh plain.log; echo "exit status: $?"
-exit status: 1
 ```
 
 ## How to fix it
@@ -62,7 +42,7 @@ where its input comes from.
 
 ### Compliant solution
 
-```bash file=report.sh
+```bash
 #!/usr/bin/env bash
 # Prints the hosts the log links to, most linked first.
 extract_hosts() {
@@ -77,31 +57,20 @@ most_first() {
 extract_hosts "$1" | count_by_host | most_first
 ```
 
-The named steps print what the pipeline printed:
-
-```console
-$ bashq check --rule pipeline-length report.sh
-✓ No issues (1 file, 3 functions)
-$ bash report.sh links.log
-…2 example.org
-…1 test.net
-```
+The named steps print what the pipeline printed.
 
 ## What bashq reports
 
 A pipeline with more stages than the max (default 5). `|&` counts like
 `|`:
 
-```bash file=both.sh
+```bash
 #!/usr/bin/env bash
 make 2>&1 |& grep -v '^make' |& sed 's/^/  /' | tee build.log | grep -c error | cat
 ```
 
-```console
-$ bashq check --rule pipeline-length both.sh
+```text
 both.sh:2:1 warning pipeline has 6 stages: name the steps with functions, or do the work in one awk (max 5) [pipeline-length]
-
-✗ 1 issue: pipeline-length 1 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -109,14 +78,9 @@ both.sh:2:1 warning pipeline has 6 stages: name the steps with functions, or do 
 A pipeline in a `$( … )` is measured on its own: its stages do not add to
 those of the pipeline around it. Here, 4 and 4 stages:
 
-```bash file=subst.sh
+```bash
 #!/usr/bin/env bash
 echo "$(ls | sort | uniq | head -n 3)" | tr a-z A-Z | sed 's/^/- /' | cat
-```
-
-```console
-$ bashq check --rule pipeline-length subst.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

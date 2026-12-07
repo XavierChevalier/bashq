@@ -3,7 +3,7 @@
 # or a continue at the end of a loop body, does what reaching the end does
 # anyway; return 1, an earlier return and continue 2 do something; and in a
 # function a trap runs, a return with no status returns the status from
-# before the trap (bash 5.2; dash returns the last command's), so it is not
+# before the trap (bash 5.2; bash 5.3 returns the last command's), so it is not
 # reported there. The cases check these, and what bashq reports.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -65,6 +65,7 @@ test_return_1_changes_the_status() {
 test_an_earlier_return_skips_the_rest() {
   capture bash -c 'f() { return; echo after; }; f'
   assert "${STDOUT}" empty
+  assert "${STATUS}" == 0
 }
 
 test_continue_2_skips_the_rest_of_the_outer_loop() {
@@ -92,10 +93,14 @@ for a in 1 2; do
     echo "$a$b"
     continue 2
   done
+  echo "end $a"
 done
 SH
 )"
   proof::silent redundant-jump "${file}"
+  capture bash "${file}"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == $'1x\n2x'
 }
 
 # Bash 5.2 and earlier: in a trap, a bare return gives the status from

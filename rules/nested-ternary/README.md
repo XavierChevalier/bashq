@@ -11,24 +11,20 @@
 In `a ? 1 : b ? 2 : 3`, the reader must work out which `:` belongs to
 which `?`, in an arithmetic expression that has no line breaks and no
 names. One `?:` reads well; nested, the cases hide in punctuation. This is
-a convention of style: bash computes both forms the same way.
+a convention of style: both forms compute the same value.
 
 ### Noncompliant code example
 
-```bash file=calc.sh
+```bash
 #!/usr/bin/env bash
 echo $(( $1 < 0 ? -1 : $1 == 0 ? 0 : 1 ))
 ```
 
-```console
-$ bashq check --rule nested-ternary calc.sh
-calc.sh:2:32 warning nested ?: operators: use an if [nested-ternary]
+It prints the sign of its argument: `-1` for `-5`, `0` for `0`, `1` for
+`7`. bashq reports the inner `?:`:
 
-✗ 1 issue: nested-ternary 1 (1 file, 0 functions)
-$ for n in -5 0 7; do bash calc.sh "$n"; done
--1
-0
-1
+```text
+calc.sh:2:32 warning nested ?: operators: use an if [nested-ternary]
 ```
 
 ## How to fix it
@@ -38,7 +34,7 @@ own condition.
 
 ### Compliant solution
 
-```bash file=calc.sh
+```bash
 #!/usr/bin/env bash
 if (( $1 < 0 )); then
   echo -1
@@ -49,23 +45,14 @@ else
 fi
 ```
 
-The `if` gives the values of the nested `?:`:
-
-```console
-$ bashq check --rule nested-ternary calc.sh
-✓ No issues (1 file, 0 functions)
-$ for n in -5 0 7; do bash calc.sh "$n"; done
--1
-0
-1
-```
+The `if` gives the values of the nested `?:`, for every argument.
 
 ## What bashq reports
 
 A `?:` inside another one, in its condition or in either of its values,
 in `(( ))` or in `$(( ))`:
 
-```bash file=all.sh
+```bash
 #!/usr/bin/env bash
 (( x = a ? b ? 1 : 2 : 3 ))
 y=$(( a ? 1 : b ? 2 : 3 ))
@@ -73,42 +60,22 @@ y=$(( a ? 1 : b ? 2 : 3 ))
 echo "${x} ${y} ${z}"
 ```
 
-```console
-$ bashq check --rule nested-ternary all.sh
-all.sh:2:14 warning nested ?: operators: use an if [nested-ternary]
-all.sh:3:17 warning nested ?: operators: use an if [nested-ternary]
-all.sh:4:11 warning nested ?: operators: use an if [nested-ternary]
-
-✗ 3 issues: nested-ternary 3 (1 file, 0 functions)
-```
+Each of the three lines is reported.
 
 Each inner `?:` is reported once: three levels give two findings.
 
-```bash file=deep.sh
+```bash
 #!/usr/bin/env bash
 echo $(( a ? 1 : b ? 2 : c ? 3 : 4 ))
-```
-
-```console
-$ bashq check --rule nested-ternary deep.sh
-deep.sh:2:20 warning nested ?: operators: use an if [nested-ternary]
-deep.sh:2:28 warning nested ?: operators: use an if [nested-ternary]
-
-✗ 2 issues: nested-ternary 2 (1 file, 0 functions)
 ```
 
 ## What is not reported
 
 A single `?:`, side by side with others or not.
 
-```bash file=single.sh
+```bash
 #!/usr/bin/env bash
 echo $(( $1 < 0 ? -1 : 1 )) $(( $1 == 0 ? 0 : 1 ))
-```
-
-```console
-$ bashq check --rule nested-ternary single.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

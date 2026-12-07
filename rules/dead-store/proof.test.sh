@@ -126,6 +126,14 @@ opts -v
 echo'
 }
 
+test_without_optind_the_second_getopts_finds_no_option_left() {
+  _silent_and_prints "v ?" 'opts() { getopts v opt "$@"; echo -n "${opt}"; }
+opts -v
+echo -n " "
+opts -v
+echo'
+}
+
 test_bashq_does_not_report_the_special_variables() {
   local file
   file="$(proof::write special.sh <<'SH'

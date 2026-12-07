@@ -43,6 +43,9 @@ SH
 )"
   proof::reports nested-ternary "${file}"
   assert "$(grep -c '\[nested-ternary\]' <<<"${STDOUT}")" == 3
+  assert "${STDOUT}" contains "all.sh:2:14 warning nested ?:"
+  assert "${STDOUT}" contains "all.sh:3:17 warning nested ?:"
+  assert "${STDOUT}" contains "all.sh:4:11 warning nested ?:"
 }
 
 test_each_inner_ternary_is_reported_once() {
@@ -54,6 +57,27 @@ SH
 )"
   proof::reports nested-ternary "${file}"
   assert "$(grep -c '\[nested-ternary\]' <<<"${STDOUT}")" == 2
+  assert "${STDOUT}" contains "deep.sh:2:20 warning nested ?:"
+  assert "${STDOUT}" contains "deep.sh:2:28 warning nested ?:"
+}
+
+test_a_single_ternary_beside_another_is_not_reported() {
+  local file
+  file="$(proof::write single.sh <<'SH'
+#!/usr/bin/env bash
+echo $(( $1 < 0 ? -1 : 1 )) $(( $1 == 0 ? 0 : 1 ))
+SH
+)"
+  proof::silent nested-ternary "${file}"
+}
+
+test_the_nested_ternary_gives_the_sign() {
+  capture bash "${BAD}" -5
+  assert "${STDOUT}" == "-1"
+  capture bash "${BAD}" 0
+  assert "${STDOUT}" == "0"
+  capture bash "${BAD}" 7
+  assert "${STDOUT}" == "1"
 }
 
 test_the_if_gives_the_values_of_the_nested_ternary() {

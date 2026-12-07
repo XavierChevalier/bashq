@@ -134,6 +134,16 @@ SH
   assert "${STDERR}" contains "timeout: failed to"
 }
 
+test_xargs_and_timeout_each_exit_127_on_the_function_name() {
+  local bash_c='work() { echo "work $1"; }; export -f work; '
+  capture bash -c "${bash_c}"'echo a | xargs -n1 work'
+  assert "${STATUS}" == 127
+  assert "${STDOUT}" empty
+  capture bash -c "${bash_c}"'timeout 5 work a'
+  assert "${STATUS}" == 127
+  assert "${STDOUT}" empty
+}
+
 test_main_at_the_bottom_is_a_call() {
   local file
   file="$(_write main.sh <<'SH'
@@ -159,7 +169,7 @@ countdown() {
 SH
 )"
   proof::reports unused-function "${file}"
-  assert "${STDOUT}" contains "countdown is never called"
+  assert "${STDOUT}" contains "recursion.sh:3:1 warning countdown is never called, in any file: remove it [unused-function]"
 }
 
 test_a_command_name_built_at_run_time_may_call_any_function() {
@@ -208,7 +218,7 @@ log "done"
 SH
 )"
   proof::reports unused-function "${common}"
-  assert "${STDOUT}" contains "log is never called"
+  assert "${STDOUT}" contains "split/common.sh:2:1 warning log is never called, in any file: remove it [unused-function]"
   proof::silent unused-function "${common}" "${deploy}"
   capture bash "${deploy}"
   assert "${STDOUT}" == "deploy: done"

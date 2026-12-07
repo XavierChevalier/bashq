@@ -43,6 +43,20 @@ SH
   assert "$(grep -c 'nested 3 deep' <<<"${STDOUT}")" == 2
 }
 
+test_the_finding_is_on_the_outermost_substitution() {
+  local file
+  file="$(proof::write other.sh <<'SH'
+#!/usr/bin/env bash
+a=$(dirname `cd \`dirname "$1"\` && pwd`)
+diff <(sort <(cut -d: -f1 <(cat /etc/passwd))) /dev/null
+echo "${a}"
+SH
+)"
+  proof::reports substitution-depth "${file}"
+  assert "${STDOUT}" contains "other.sh:2:3 warning command substitutions nested 3 deep"
+  assert "${STDOUT}" contains "other.sh:3:6 warning command substitutions nested 3 deep"
+}
+
 test_substitutions_side_by_side_do_not_add_up() {
   local file
   file="$(proof::write side.sh <<'SH'

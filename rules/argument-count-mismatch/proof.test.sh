@@ -55,11 +55,24 @@ test_a_missing_argument_is_an_empty_string() {
 }
 
 test_the_missing_argument_reaches_the_command_as_an_empty_string() {
-  capture bash "${BAD}"
-  assert "${STDERR}" contains "cp: cannot create regular file ''" # GNU cp
+  # cp gets an empty target and fails (its message varies with coreutils)
+  capture bash -c 'copy() { cp -- "$1" "$2"; }; copy dist.tar.gz'
+  assert "${STATUS}" -ne 0
+  assert "${STDERR}" !empty
   assert backup.tar.gz !exists
+  capture bash -c 'copy() { cp -- "$1" "$2"; }; copy dist.tar.gz ""'
+  assert "${STATUS}" -ne 0
+}
+
+test_the_script_ends_with_the_status_of_log_a_success() {
+  capture bash "${BAD}"
+  assert "${STATUS}" == 0
+}
+
+test_the_fix_copies_and_logs_the_file() {
   capture bash "${FIXED}"
   assert "${STATUS}" == 0
+  assert "${STDOUT}" == "release: copied dist.tar.gz"
   assert backup.tar.gz has archive
 }
 
@@ -124,6 +137,8 @@ count a b c
 SH
 )"
   proof::silent argument-count-mismatch "${file}"
+  capture bash "${file}"
+  assert "${STDOUT}" == $'a\nrest: b c\n3 a'
 }
 
 test_a_call_through_another_command_is_not_checked() {

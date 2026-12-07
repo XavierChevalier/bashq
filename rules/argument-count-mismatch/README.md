@@ -16,13 +16,7 @@ when the function reads it.
 
 ### Noncompliant code example
 
-<!--
-```bash run
-echo archive >dist.tar.gz
-```
--->
-
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 copy() {
   cp -- "$1" "$2"
@@ -36,38 +30,20 @@ log "copied" "dist.tar.gz"
 
 `copy` gets one argument: `cp` gets an empty string for its target and
 fails. `log` gets two: the second is dropped, and the log says "copied"
-with no file. The script ends with the status of `log`, a success (the
-message of `cp` varies with the coreutils):
+with no file: it prints `release: copied`. The script ends with the
+status of `log`, 0, a success. bashq reports both calls:
 
-```console
-$ bashq check --rule argument-count-mismatch release.sh
+```text
 release.sh:8:1 warning copy reads $2 but is called with 1 arguments: pass them all, or give $2 a default [argument-count-mismatch]
 release.sh:9:1 warning log is called with 2 arguments but reads only up to $1: remove the extra ones, or use them [argument-count-mismatch]
-
-✗ 2 issues: argument-count-mismatch 2 (1 file, 2 functions)
-$ bash release.sh; echo "exit status: $?"
-…
-release: copied
-exit status: 0
 ```
 
 A missing argument is an empty string, and a function reads it without
-error:
-
-```console
-$ bash -c 'f() { printf "[%s][%s]\n" "$1" "$2"; }; f a'; echo "exit status: $?"
-[a][]
-exit status: 0
-```
-
-Only `set -u` stops there, when the function reads the parameter (the
-status of that stop varies across bash versions; it is not 0):
-
-```console
-$ bash -u -c 'f() { echo "[$1][$2]"; }; f a; echo after' || echo "stopped"
-…$2: unbound variable
-stopped
-```
+error: `f() { printf "[%s][%s]\n" "$1" "$2"; }; f a` prints `[a][]` and
+succeeds. Only `set -u` stops there, when the function reads the
+parameter: bash prints `$2: unbound variable` and stops, before the next
+command, with a status that is not 0 (its value varies across bash
+versions).
 
 ## How to fix it
 
@@ -76,7 +52,7 @@ parameter optional on purpose: `local level="${2:-info}"`.
 
 ### Compliant solution
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 copy() {
   cp -- "$1" "$2"
@@ -88,19 +64,12 @@ copy dist.tar.gz backup.tar.gz
 log "copied dist.tar.gz"
 ```
 
-```console
-$ bashq check --rule argument-count-mismatch release.sh
-✓ No issues (1 file, 2 functions)
-$ bash release.sh; echo "exit status: $?"
-release: copied dist.tar.gz
-exit status: 0
-$ cat backup.tar.gz
-archive
-```
+`cp` copies `dist.tar.gz` to `backup.tar.gz`, and the log says
+`release: copied dist.tar.gz`.
 
 A default makes the parameter optional, under `set -u` too:
 
-```bash file=level.sh
+```bash
 #!/usr/bin/env bash
 set -u
 log() {
@@ -111,13 +80,7 @@ log "started"
 log "failed" error
 ```
 
-```console
-$ bashq check --rule argument-count-mismatch level.sh
-✓ No issues (1 file, 1 function)
-$ bash level.sh
-info: started
-error: failed
-```
+It prints `info: started`, then `error: failed`.
 
 ## What bashq reports
 
@@ -148,7 +111,7 @@ A parameter is optional, and never reported, when the function tests it
 (`inner "$2"`), which decides; and when some call passes it (`usage 1`
 makes `usage` alone fine):
 
-```bash file=optional.sh
+```bash
 #!/usr/bin/env bash
 greet() {
   if [[ -n $2 ]]; then echo "$1 $2"; else echo "$1"; fi
@@ -162,15 +125,10 @@ usage
 usage 1
 ```
 
-```console
-$ bashq check --rule argument-count-mismatch optional.sh
-✓ No issues (1 file, 2 functions)
-```
-
 A function that reads all its arguments (`$*`, `$#`, `shift`) takes any
 number of them:
 
-```bash file=variadic.sh
+```bash
 #!/usr/bin/env bash
 say() {
   echo "$1"
@@ -184,19 +142,12 @@ say a b c
 count a b c
 ```
 
-```console
-$ bashq check --rule argument-count-mismatch variadic.sh
-✓ No issues (1 file, 2 functions)
-$ bash variadic.sh
-a
-rest: b c
-3 a
-```
+`say` prints `a`, then `rest: b c`; `count` prints `3 a`.
 
 A call through another command is not checked: `with_retry` may add
 arguments of its own.
 
-```bash file=indirect.sh
+```bash
 #!/usr/bin/env bash
 copy() {
   cp -- "$1" "$2"
@@ -205,11 +156,6 @@ with_retry() {
   "$@" || "$@"
 }
 with_retry copy dist.tar.gz
-```
-
-```console
-$ bashq check --rule argument-count-mismatch indirect.sh
-✓ No issues (1 file, 2 functions)
 ```
 
 ## Resources

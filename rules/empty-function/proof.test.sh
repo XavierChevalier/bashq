@@ -43,6 +43,8 @@ test_removing_it_and_its_calls_changes_nothing() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "deployed"
   assert "$(bash "${FIXED}")" == "${STDOUT}"
+  capture bash "${FIXED}"
+  assert "${STATUS}" == 0
 }
 
 test_each_empty_body_prints_nothing_and_succeeds() {
@@ -69,6 +71,10 @@ SH
 )"
   proof::reports empty-function "${file}"
   assert "$(grep -c '\[empty-function\]' <<<"${STDOUT}")" == 4
+  assert "${STDOUT}" contains "bodies.sh:2:1 warning a does nothing"
+  assert "${STDOUT}" contains "bodies.sh:3:1 warning b does nothing"
+  assert "${STDOUT}" contains "bodies.sh:4:1 warning c does nothing"
+  assert "${STDOUT}" contains "bodies.sh:7:1 warning d does nothing"
 }
 
 test_a_colon_with_arguments_sets_a_default() {

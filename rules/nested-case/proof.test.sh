@@ -55,6 +55,7 @@ echo "${target}"
 SH
 )"
   proof::reports nested-case "${file}"
+  assert "${STDOUT}" contains "subst.sh:3:21 warning case inside a case"
 }
 
 test_each_inner_case_is_reported_once() {
@@ -76,6 +77,8 @@ SH
 )"
   proof::reports nested-case "${file}"
   assert "$(grep -c '\[nested-case\]' <<<"${STDOUT}")" == 2
+  assert "${STDOUT}" contains "deep.sh:4:5 warning case inside a case"
+  assert "${STDOUT}" contains "deep.sh:6:9 warning case inside a case"
 }
 
 test_a_case_in_a_function_declared_in_a_branch_is_not_reported() {
@@ -106,4 +109,20 @@ test_the_function_decides_as_the_inner_case_did() {
     capture bash "${FIXED}" ${args}
     assert "${STATUS}|${STDOUT}|${STDERR}" == "${bad}"
   done
+}
+
+test_the_nested_case_picks_the_target_and_rejects_another_command() {
+  capture bash "${BAD}" deploy prod
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "deploy to production"
+  capture bash "${BAD}" deploy
+  assert "${STDOUT}" == "deploy to staging"
+  capture bash "${BAD}" build
+  assert "${STATUS}" == 2
+  assert "${STDERR}" == "usage: cli.sh deploy [prod]"
+}
+
+test_the_fix_has_a_function_and_no_issue() {
+  proof::check nested-case "${FIXED}"
+  assert "${STDOUT}" contains "No issues (1 file, 1 function)"
 }

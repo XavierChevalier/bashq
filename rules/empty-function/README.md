@@ -15,7 +15,7 @@ never written, or a hook nobody overrides.
 
 ### Noncompliant code example
 
-```bash file=hooks.sh
+```bash
 #!/usr/bin/env bash
 # Deploys, with hooks around.
 pre_deploy() {
@@ -28,24 +28,12 @@ deploy() {
 deploy
 ```
 
-```console
-$ bashq check --rule empty-function hooks.sh
+The script prints `deployed` and exits with status 0; `pre_deploy` adds
+nothing to it. Each of the four bodies prints nothing and succeeds, with
+status 0. bashq reports the function:
+
+```text
 hooks.sh:3:1 warning pre_deploy does nothing: remove it, or say why in a comment [empty-function]
-
-✗ 1 issue: empty-function 1 (1 file, 2 functions)
-$ bash hooks.sh; echo "exit status: $?"
-deployed
-exit status: 0
-```
-
-Each of the four bodies prints nothing and succeeds:
-
-```console
-$ for body in ":" "true" "return" "return 0"; do bash -c "f() { $body; }; f; echo \"$body: exit status \$?\""; done
-:: exit status 0
-true: exit status 0
-return: exit status 0
-return 0: exit status 0
 ```
 
 ## How to fix it
@@ -55,7 +43,7 @@ purpose can stay: say so in a comment in its body (below).
 
 ### Compliant solution
 
-```bash file=hooks.sh
+```bash
 #!/usr/bin/env bash
 # Deploys.
 deploy() {
@@ -64,21 +52,14 @@ deploy() {
 deploy
 ```
 
-Removing it and its calls changes nothing:
-
-```console
-$ bashq check --rule empty-function hooks.sh
-✓ No issues (1 file, 1 function)
-$ bash hooks.sh; echo "exit status: $?"
-deployed
-exit status: 0
-```
+Removing it and its calls changes nothing: the script prints `deployed`
+and exits with status 0.
 
 ## What bashq reports
 
 A function whose body is only `:`, `true`, `return` or `return 0`:
 
-```bash file=bodies.sh
+```bash
 #!/usr/bin/env bash
 a() { :; }
 b() { true; }
@@ -88,21 +69,13 @@ c() {
 d() { return 0; }
 ```
 
-```console
-$ bashq check --rule empty-function bodies.sh
-bodies.sh:2:1 warning a does nothing: remove it, or say why in a comment [empty-function]
-bodies.sh:3:1 warning b does nothing: remove it, or say why in a comment [empty-function]
-bodies.sh:4:1 warning c does nothing: remove it, or say why in a comment [empty-function]
-bodies.sh:7:1 warning d does nothing: remove it, or say why in a comment [empty-function]
-
-✗ 4 issues: empty-function 4 (1 file, 4 functions)
-```
+Each of the four functions is reported, on the line of its name.
 
 ## What is not reported
 
 A `:` with arguments does something: `: "${PORT:=8080}"` sets `PORT`.
 
-```bash file=defaults.sh
+```bash
 #!/usr/bin/env bash
 set_defaults() {
   : "${PORT:=8080}"
@@ -111,16 +84,11 @@ set_defaults
 echo "port: ${PORT}"
 ```
 
-```console
-$ bashq check --rule empty-function defaults.sh
-✓ No issues (1 file, 1 function)
-$ bash defaults.sh
-port: 8080
-```
+It prints `port: 8080`.
 
 `return 1` is a behaviour: the function fails.
 
-```bash file=refuse.sh
+```bash
 #!/usr/bin/env bash
 supported() {
   return 1
@@ -128,17 +96,12 @@ supported() {
 supported || echo "not supported"
 ```
 
-```console
-$ bashq check --rule empty-function refuse.sh
-✓ No issues (1 file, 1 function)
-$ bash refuse.sh
-not supported
-```
+It prints `not supported`.
 
 A comment in the body, on the line of the `:` or above it, says the
 emptiness is deliberate:
 
-```bash file=override.sh
+```bash
 #!/usr/bin/env bash
 pre_deploy() {
   : # deploy.local.sh, when there is one, defines the real hook
@@ -147,11 +110,6 @@ post_deploy() {
   # deploy.local.sh, when there is one, defines the real hook
   :
 }
-```
-
-```console
-$ bashq check --rule empty-function override.sh
-✓ No issues (1 file, 2 functions)
 ```
 
 ## Resources

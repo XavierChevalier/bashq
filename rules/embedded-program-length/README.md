@@ -17,13 +17,7 @@ ends the string, and the shell reads the rest. The length is a convention
 
 ### Noncompliant code example
 
-<!--
-```bash run
-printf '%s\n' 3 30 7 >numbers.txt
-```
--->
-
-```bash file=stats.sh
+```bash
 #!/usr/bin/env bash
 # Prints statistics of a column of numbers.
 awk '
@@ -61,34 +55,19 @@ END {
 ' "$1"
 ```
 
-```console
-$ bashq check --rule embedded-program-length stats.sh
-stats.sh:3:1 warning awk program is 33 lines long: move it to a file of its own (max 20) [embedded-program-length]
+On a file of the numbers 3, 30 and 7, it prints a count of 3, a sum of 40,
+a mean of 13.3333, a min of 3, a max of 30 and a median of 7. bashq
+reports the program:
 
-✗ 1 issue: embedded-program-length 1 (1 file, 0 functions)
-$ bash stats.sh numbers.txt
-count  3
-sum    40
-mean   13.3333
-min    3
-max    30
-median 7
+```text
+stats.sh:3:1 warning awk program is 33 lines long: move it to a file of its own (max 20) [embedded-program-length]
 ```
 
 One apostrophe in that program, a comment that says `there's`, and the
 script breaks: the `'` ends the awk program in the middle, so awk gets
-half a program and fails, and bash reads the other half as shell code,
-up to a syntax error. The messages vary with the awk and the bash
-version; the status does not:
-
-```console
-$ sed "s/for the median/for the median, if there's one/" stats.sh >broken.sh
-$ bash broken.sh numbers.txt; echo "exit status: $?"
-…
-broken.sh: line 18: syntax error near unexpected token…
-…
-exit status: 2
-```
+half a program and fails, and bash reads the other half as shell code, up
+to a syntax error. The script prints no statistics and exits with status
+2; the messages vary with the awk and the bash version.
 
 ## How to fix it
 
@@ -99,7 +78,9 @@ highlights it, a linter reads it, and its quotes are its own.
 
 ### Compliant solution
 
-```bash file=stats.awk
+`stats.awk`:
+
+```awk
 # The count, sum, mean, min, max and median of column 1.
 {
   v = $1 + 0
@@ -133,47 +114,18 @@ END {
 }
 ```
 
-```bash file=stats.sh
+`stats.sh`, beside it:
+
+```bash
 #!/usr/bin/env bash
 # Prints statistics of a column of numbers.
 awk -f "$(dirname "${BASH_SOURCE[0]}")/stats.awk" "$1"
 ```
 
 The script prints what it printed, and finds its awk file from any
-directory:
-
-```console
-$ bashq check --rule embedded-program-length stats.sh
-✓ No issues (1 file, 0 functions)
-$ bash stats.sh numbers.txt
-count  3
-sum    40
-mean   13.3333
-min    3
-max    30
-median 7
-$ mkdir -p elsewhere && (cd elsewhere && bash ../stats.sh ../numbers.txt)
-count  3
-sum    40
-mean   13.3333
-min    3
-max    30
-median 7
-```
-
-In a file, the apostrophe is only a character:
-
-```console
-$ sed -i "s/for the median/for the median, if there's one/" stats.awk
-$ bash stats.sh numbers.txt; echo "exit status: $?"
-count  3
-sum    40
-mean   13.3333
-min    3
-max    30
-median 7
-exit status: 0
-```
+directory. In a file, the apostrophe is only a character: with the
+`there's` comment, `stats.awk` still prints the same statistics, and the
+script exits with status 0.
 
 ## What bashq reports
 
@@ -188,7 +140,7 @@ max (default 20 lines; `--max embedded-program-length=N` changes it):
 
 With a max of 3, a program of 4 lines is reported for each of them:
 
-```bash file=all.sh
+```bash
 #!/usr/bin/env bash
 gawk '# 1
 # 2
@@ -230,8 +182,7 @@ python3 - <<'PY'
 PY
 ```
 
-```console
-$ bashq check --rule embedded-program-length --max embedded-program-length=3 all.sh
+```text
 all.sh:2:1 warning awk program is 4 lines long: move it to a file of its own (max 3) [embedded-program-length]
 all.sh:6:1 warning sed program is 4 lines long: move it to a file of its own (max 3) [embedded-program-length]
 all.sh:10:1 warning jq program is 4 lines long: move it to a file of its own (max 3) [embedded-program-length]
@@ -241,8 +192,6 @@ all.sh:22:1 warning ruby program is 4 lines long: move it to a file of its own (
 all.sh:26:1 warning node program is 4 lines long: move it to a file of its own (max 3) [embedded-program-length]
 all.sh:30:1 warning php program is 4 lines long: move it to a file of its own (max 3) [embedded-program-length]
 all.sh:34:1 warning python program is 4 lines long: move it to a file of its own (max 3) [embedded-program-length]
-
-✗ 9 issues: embedded-program-length 9 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -251,7 +200,7 @@ A program read from a file (`awk -f prog.awk`, `jq -f filter.jq`,
 `python3 tool.py`), nor a module (`python3 -m json.tool`): a heredoc they
 read is their data, not their program.
 
-```bash file=files.sh
+```bash
 #!/usr/bin/env bash
 awk -f prog.awk a
 jq -f filter.jq a.json
@@ -269,10 +218,7 @@ python3 -m json.tool <<'JSON'
 JSON
 ```
 
-```console
-$ bashq check --rule embedded-program-length --max embedded-program-length=3 files.sh
-✓ No issues (1 file, 0 functions)
-```
+Even with a max of 3, none of them is reported.
 
 ## Resources
 
