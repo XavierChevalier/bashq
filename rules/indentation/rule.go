@@ -7,7 +7,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(layoutIndentation) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "indentation",
+		Summary:        "a line is not indented with the configured width",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+		Options:        map[string]string{"indent": "2"},
+	})
+	check.RegisterFileCheck(layoutIndentation)
+}
 
 // layoutIndentation reports, per function and for the code outside
 // functions, the lines whose indentation is not made of the configured

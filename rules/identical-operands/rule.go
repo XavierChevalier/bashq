@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicIdenticalOperands) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "identical-operands",
+		Summary:        "both sides of an operator are the same",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicIdenticalOperands)
+}
 
 // logicIdenticalOperands reports an operator whose two sides are the same:
 // [[ $a == $a ]] is always true, (( n - n )) always 0, a test && the same

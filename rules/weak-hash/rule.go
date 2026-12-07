@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetWeakHash) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "weak-hash",
+		Summary:        "md5 or sha1 checks the integrity of a file",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetWeakHash)
+}
 
 // securitynetWeakHash reports weak-hash: md5 and sha1, which an attacker
 // can make collide, computing or checking a digest.

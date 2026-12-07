@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityMissingUsage) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "missing-usage",
+		Summary:        "a script takes arguments and has no usage",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityMissingUsage)
+}
 
 // reliabilityMissingUsage reports a script (a file with a shebang) that
 // takes arguments, at its top level or in its main function ($1, $#,

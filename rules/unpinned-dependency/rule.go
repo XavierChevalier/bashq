@@ -11,6 +11,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "unpinned-dependency",
+		Summary:        "a package installed without a version",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(unpinnedDependencyCheck)
 }
 

@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(hardcodedTmp) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "hardcoded-tmp",
+		Summary:        "a fixed path in /tmp, which any user can create first",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(hardcodedTmp)
+}
 
 // hardcodedTmp reports fixed paths in /tmp, /var/tmp and /dev/shm. Any
 // user can create the file first: a link to a file of yours, which the

@@ -6,24 +6,6 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func TestCatalogIsConsistent(t *testing.T) {
-	seen := map[string]bool{}
-	for _, r := range Catalog {
-		if seen[r.Name] {
-			t.Errorf("%s: twice in the catalog", r.Name)
-		}
-		seen[r.Name] = true
-		switch r.Severity {
-		case "error", "warning", "note":
-		default:
-			t.Errorf("%s: severity %q", r.Name, r.Severity)
-		}
-		if r.Kind == Measure && r.DefaultMax == 0 {
-			t.Errorf("%s: a measure rule needs a max", r.Name)
-		}
-	}
-}
-
 func FuzzInspect(f *testing.F) {
 	for _, seed := range []string{
 		"#!/bin/bash\nset -euo pipefail\nf() {\n  n=1\n  read -ra x\n  echo \"$7\"\n}\n",

@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicIFSNotRestored) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "ifs-not-restored",
+		Summary:        "IFS is changed for the whole script",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicIFSNotRestored)
+}
 
 // logicIFSNotRestored reports IFS changed for the rest of a script or of
 // a function's callers: at the top level, or in a function without local

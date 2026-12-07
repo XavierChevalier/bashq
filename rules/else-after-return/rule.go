@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(deadcodeElseAfterReturn) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "else-after-return",
+		Summary:        "an else after a branch that returns or exits",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(deadcodeElseAfterReturn)
+}
 
 // deadcodeJumps reports whether a block ends with return, exit, break or
 // continue, also inside a { … } group.

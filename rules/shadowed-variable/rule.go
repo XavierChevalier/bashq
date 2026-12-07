@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicShadowedVariable) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "shadowed-variable",
+		Summary:        "a local hides a global from the functions it calls",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicShadowedVariable)
+}
 
 // logicScope is what one function does with variables.
 type logicScope struct {

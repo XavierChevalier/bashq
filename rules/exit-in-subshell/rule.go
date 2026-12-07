@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(exitInSubshell) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "exit-in-subshell",
+		Summary:        "exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(exitInSubshell)
+}
 
 // exitInSubshellKind is the kind of subshell an exit or a return ends.
 type exitInSubshellKind int

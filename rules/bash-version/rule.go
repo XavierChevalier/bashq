@@ -11,7 +11,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityBashVersion) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "bash-version",
+		Summary:        "a feature newer than the bash version targeted",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		Options:        map[string]string{"target": "3.2"},
+	})
+	check.RegisterFileCheck(reliabilityBashVersion)
+}
 
 // reliabilityBashVersion reports the bash features newer than the version
 // a project targets (option target, default 3.2: the bash of macOS).

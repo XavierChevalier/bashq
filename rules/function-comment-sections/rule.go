@@ -10,7 +10,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsFunctionCommentSections) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "function-comment-sections",
+		Summary:        "a function comment does not describe the arguments the function reads",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsFunctionCommentSections)
+}
 
 // conventionsArgumentWords are what a comment says of the arguments of a
 // function: an Arguments section (Google's template), a $1, or a <name>

@@ -12,7 +12,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(interactiveCommand) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "interactive-command",
+		Summary:        "a command waits for an answer or a terminal: apt-get without -y, docker -it",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(interactiveCommand)
+}
 
 // interactiveCommandKind is how a command waits for a person.
 type interactiveCommandKind int

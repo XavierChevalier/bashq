@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicIdenticalBranches) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "identical-branches",
+		Summary:        "two branches of an if or a case do the same thing",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicIdenticalBranches)
+}
 
 // logicIdenticalBranches reports a branch of an if chain or a case whose
 // body is the same as an earlier branch's.

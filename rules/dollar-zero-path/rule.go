@@ -9,6 +9,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "dollar-zero-path",
+		Summary:        "the script's directory taken from $0, wrong when the file is sourced",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(dollarZeroPathCheck)
 }
 

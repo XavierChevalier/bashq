@@ -12,7 +12,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(arithmeticInjection) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "arithmetic-injection",
+		Summary:        "an argument evaluated as arithmetic unchecked: a[$(cmd)] runs cmd",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(arithmeticInjection)
+}
 
 const arithmeticInjectionRule = "arithmetic-injection"
 

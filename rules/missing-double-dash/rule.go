@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicMissingDoubleDash) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "missing-double-dash",
+		Summary:        "a variable passed as a file to rm, cp, mv… without --",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicMissingDoubleDash)
+}
 
 // logicDashCommands take file operands; the value is how many operands
 // come before the files (chmod's mode, chown's owner).

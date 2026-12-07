@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(functionComments) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "function-comment",
+		Summary:        "a long function has no comment above it",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     20,
+	})
+	check.RegisterFileCheck(functionComments)
+}
 
 // functionComments emits, for every function with no comment right above
 // it, its length: function-comment reports those over the max.

@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "source-from-untrusted",
+		Summary:        "a file in /tmp or the current directory is sourced",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(sourceFromUntrustedCheck)
 }
 

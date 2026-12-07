@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "relative-path-entry",
+		Summary:        "PATH has a relative or empty entry",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(relativePathEntryCheck)
 }
 

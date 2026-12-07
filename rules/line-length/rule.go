@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(lineLength) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "line-length",
+		Summary:        "a line is too wide to read without scrolling",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     100,
+	})
+	check.RegisterFileCheck(lineLength)
+}
 
 // lineLength reports the lines wider than the max, at the first column
 // past it.

@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(strictMode) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "strict-mode",
+		Summary:        "a script does not set -euo pipefail",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(strictMode)
+}
 
 // strictMode reports a script that does not stop on errors: errexit
 // (set -e), nounset (set -u) and, in bash, ksh and zsh, pipefail. A script

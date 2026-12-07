@@ -11,6 +11,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "permissive-permissions",
+		Summary:        "a file or directory any user can write: chmod 777, umask 000",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(permissivePermissionsCheck)
 }
 

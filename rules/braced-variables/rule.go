@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(layoutBracedVariables) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "braced-variables",
+		Summary:        "an expansion without braces: $var instead of ${var}",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: false,
+	})
+	check.RegisterFileCheck(layoutBracedVariables)
+}
 
 // layoutBracedVariables reports expansions of named variables without
 // braces, $var instead of ${var}, as Google's shell style guide asks:

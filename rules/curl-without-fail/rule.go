@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicCurlWithoutFail) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "curl-without-fail",
+		Summary:        "curl without --fail: an HTTP error passes",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicCurlWithoutFail)
+}
 
 // logicCurlValueOptions are curl's short options followed by a value.
 const logicCurlValueOptions = "AbcCdDeEHKmoOQrTuUwXxyYzP"

@@ -11,6 +11,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "npm-install-scripts",
+		Summary:        "npm install runs the install scripts of every dependency",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(npmInstallScriptsCheck)
 }
 

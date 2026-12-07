@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(shortCircuitAtEnd) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "short-circuit-at-end",
+		Summary:        "a function or a script ends with test && command: it fails when the test is false",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(shortCircuitAtEnd)
+}
 
 // shortCircuitAtEnd reports a function, or a file, whose last command is a
 // test && command list: when the test is false, the list, and so the

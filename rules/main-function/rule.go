@@ -9,7 +9,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsMainFunction) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "main-function",
+		Summary:        "a long script runs its code without a main function",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     50,
+	})
+	check.RegisterFileCheck(conventionsMainFunction)
+}
 
 // conventionsMainFunction reports a long script that does its work at the
 // top level instead of in a main function called on its last line. The

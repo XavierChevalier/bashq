@@ -9,7 +9,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsVariableNaming) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "variable-naming",
+		Summary:        "a local variable name does not follow the naming convention",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultPattern: `^[a-z_][a-z0-9_]*$`,
+	})
+	check.RegisterFileCheck(conventionsVariableNaming)
+}
 
 // conventionsVariableNaming reports the variables a function declares
 // (local, declare, typeset) whose name does not match the pattern.

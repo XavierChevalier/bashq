@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetRemoteCode) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "remote-dynamic-code",
+		Summary:        "a string built at run time runs on another host or user: ssh host \"$cmd\"",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetRemoteCode)
+}
 
 // securitynetSSHValues are the short options of ssh followed by a value.
 const securitynetSSHValues = "BbcDEeFIiJLlmOopQRSWw"

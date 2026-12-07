@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(pollingWithoutTimeout) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "polling-without-timeout",
+		Summary:        "a loop waits for a condition with no count and no deadline",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(pollingWithoutTimeout)
+}
 
 // pollingWithoutTimeout reports the while and until loops that wait for
 // the world outside the script (a command, a file) and have nothing to end

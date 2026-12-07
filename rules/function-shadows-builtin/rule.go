@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "function-shadows-builtin",
+		Summary:        "a function is named like a builtin or a keyword: test, cd, echo",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(functionShadowsBuiltin)
 }
 

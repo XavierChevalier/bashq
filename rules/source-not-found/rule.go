@@ -19,7 +19,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/discover"
 )
 
-func init() { check.RegisterFileCheck(sourceNotFound) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "source-not-found",
+		Summary:        "a file sourced from the script's directory does not exist",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(sourceNotFound)
+}
 
 // sourceNotFound reports source and . of a file anchored to the script's
 // own directory ("${BASH_SOURCE%/*}/lib/log.sh", "$(dirname "$0")/x.sh",

@@ -8,7 +8,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterProjectCheck(conventionsFunctionKeyword) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "function-keyword",
+		Summary:        "function declarations mix function f, f() and function f()",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(conventionsFunctionKeyword)
+}
 
 // conventionsFuncStyles are the ways to declare a function, the preferred
 // one first (Google's shell style guide: parentheses required).

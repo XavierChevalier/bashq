@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterProjectCheck(deadcodeIdenticalFunctions) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "identical-functions",
+		Summary:        "two functions have the same body",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(deadcodeIdenticalFunctions)
+}
 
 // deadcodeMinCommands is the smallest body identical-functions compares:
 // two one-line wrappers alike are no copy worth a library.

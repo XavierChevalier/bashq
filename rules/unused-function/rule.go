@@ -10,7 +10,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterProjectCheck(deadcodeUnusedFunction) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "unused-function",
+		Summary:        "a function is never called, in any file",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(deadcodeUnusedFunction)
+}
 
 // deadcodeToken splits literal text into the words that could name a
 // function.

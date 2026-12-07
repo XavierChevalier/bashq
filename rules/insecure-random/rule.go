@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetInsecureRandom) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "insecure-random",
+		Summary:        "$RANDOM makes a password, token or file name",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetInsecureRandom)
+}
 
 // securitynetRandomName matches the variables that must be unguessable.
 var securitynetRandomName = regexp.MustCompile(`(?i)(^|_)(pass(word|wd|phrase)?|secret|token|key|salt|nonce|otp|pin|session(_?id)?|cookie)$`)

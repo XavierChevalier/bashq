@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsTodoFormat) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "todo-format",
+		Summary:        "a TODO without an owner: TODO(name)",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+		DefaultPattern: `^(TODO|FIXME|XXX|HACK)\([^)]+\):`,
+	})
+	check.RegisterFileCheck(conventionsTodoFormat)
+}
 
 // conventionsTodoFormat reports the TODO, FIXME, XXX and HACK markers that
 // do not follow the pattern, by default with an owner: TODO(alice): ….

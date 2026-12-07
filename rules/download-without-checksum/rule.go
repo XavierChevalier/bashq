@@ -13,7 +13,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(downloadWithoutChecksum) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "download-without-checksum",
+		Summary:        "a downloaded file is run or installed without a checksum or signature check",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(downloadWithoutChecksum)
+}
 
 // downloadWithoutChecksumFile is a file as the script names it.
 type downloadWithoutChecksumFile struct {

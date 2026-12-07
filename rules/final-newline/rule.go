@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(layoutFinalNewline) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "final-newline",
+		Summary:        "a file does not end with a line feed",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(layoutFinalNewline)
+}
 
 // layoutFinalNewline reports a non-empty file whose last line has no line
 // feed: tools that read line by line (wc -l, while read) miss it, and the

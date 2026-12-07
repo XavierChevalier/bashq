@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(deadcodeLoopRunsOnce) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "loop-runs-once",
+		Summary:        "a loop always stops in its first iteration",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(deadcodeLoopRunsOnce)
+}
 
 // deadcodeLoopRunsOnce reports a loop whose body ends with break, return or
 // exit: it never gets to a second iteration. A continue anywhere in the

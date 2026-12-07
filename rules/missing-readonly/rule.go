@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsMissingReadonly) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "missing-readonly",
+		Summary:        "a global assigned once and never changed is not readonly",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsMissingReadonly)
+}
 
 // conventionsMissingReadonly reports the globals of a script assigned once,
 // at the top level, to a value with no expansion, and never changed

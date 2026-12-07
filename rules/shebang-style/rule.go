@@ -8,7 +8,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterProjectCheck(conventionsShebangStyle) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "shebang-style",
+		Summary:        "the scripts of a project mix shebangs",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(conventionsShebangStyle)
+}
 
 // conventionsShebangStyle reports the scripts that invoke their shell
 // differently from most scripts of the project running the same shell:

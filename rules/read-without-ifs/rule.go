@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicReadWithoutIFS) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "read-without-ifs",
+		Summary:        "while read without IFS= trims the lines",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicReadWithoutIFS)
+}
 
 // logicReadWithoutIFS reports while read into one variable without IFS=:
 // read trims the blanks at both ends of every line (and with no -r, eats

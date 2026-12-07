@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "hardcoded-uri",
+		Summary:        "the same URL written twice in a file: make it a constant",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(hardcodedURICheck)
 }
 

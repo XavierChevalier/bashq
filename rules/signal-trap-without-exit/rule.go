@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(signalTrapWithoutExit) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "signal-trap-without-exit",
+		Summary:        "an INT or TERM trap does not exit: the script goes on after Ctrl-C",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(signalTrapWithoutExit)
+}
 
 // signalTrapWithoutExit reports the traps that set a handler on INT or TERM
 // when the handler does not end the script. Once a signal has a handler, it

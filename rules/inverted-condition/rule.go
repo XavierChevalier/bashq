@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicInvertedCondition) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "inverted-condition",
+		Summary:        "a negated comparison that has an opposite operator",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicInvertedCondition)
+}
 
 // logicOppositeTests are the [[ ]] operators that have an opposite.
 var logicOppositeTests = map[syntax.BinTestOperator]string{

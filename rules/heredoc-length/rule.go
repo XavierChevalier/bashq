@@ -8,7 +8,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityHeredocs) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "heredoc-length",
+		Summary:        "a heredoc is too long: make it a template file",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     50,
+	})
+	check.RegisterFileCheck(complexityHeredocs)
+}
 
 // complexityHeredocs measures the body of every heredoc (heredoc-length),
 // in lines, at the redirection. A heredoc an interpreter reads as its

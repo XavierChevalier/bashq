@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(fileLength) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "file-length",
+		Summary:        "a file is too long",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     1000,
+	})
+	check.RegisterFileCheck(fileLength)
+}
 
 // fileLength reports the length of a file.
 func fileLength(in *check.Inspector) {

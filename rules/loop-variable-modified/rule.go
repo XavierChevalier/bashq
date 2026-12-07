@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicLoopVariableModified) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "loop-variable-modified",
+		Summary:        "a for loop variable is assigned in the loop",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicLoopVariableModified)
+}
 
 // logicLoopVariableModified reports an assignment, in the body of a for
 // loop, to the loop's own variable: the next iteration overwrites it, and a

@@ -13,6 +13,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "undefined-function",
+		Summary:        "a function is called that no file defines",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterProjectCheck(undefinedFunctionCheck)
 }
 

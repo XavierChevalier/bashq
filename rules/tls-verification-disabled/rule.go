@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetTLS) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "tls-verification-disabled",
+		Summary:        "TLS certificates are not checked: curl -k, wget --no-check-certificate",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetTLS)
+}
 
 // securitynetTLS reports tls-verification-disabled.
 func securitynetTLS(in *check.Inspector) {

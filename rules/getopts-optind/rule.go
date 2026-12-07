@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(getoptsOptind) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "getopts-optind",
+		Summary:        "getopts in a function without local OPTIND: the next call parses nothing",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(getoptsOptind)
+}
 
 // getoptsOptind reports, once per function, the first getopts of a
 // function that does not reset OPTIND. getopts keeps its place in the

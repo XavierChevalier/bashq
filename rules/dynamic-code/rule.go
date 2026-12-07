@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(dynamicCode) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "dynamic-code",
+		Summary:        "eval or sh -c runs a string built at run time",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(dynamicCode)
+}
 
 // dynamicCode reports eval, and sh -c, bash -c…, given a string built at
 // run time: whatever the variables hold, quotes and semicolons included,

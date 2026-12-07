@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "docker-privileged",
+		Summary:        "a container with root access to the host",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(dockerPrivilegedCheck)
 }
 

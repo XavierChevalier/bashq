@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityMissingArgCheck) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "missing-arg-check",
+		Summary:        "a function reads $1 without checking it was given",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityMissingArgCheck)
+}
 
 // reliabilityMissingArgCheck reports, once per function, the first
 // positional parameter it reads without checking that the caller gave it:

@@ -8,7 +8,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityPipelines) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "pipeline-length",
+		Summary:        "a pipeline has too many stages",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     5,
+	})
+	check.RegisterFileCheck(complexityPipelines)
+}
 
 // complexityPipelines measures every pipeline: its number of stages
 // (pipeline-length), |& included.

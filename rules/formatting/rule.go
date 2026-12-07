@@ -10,7 +10,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(layoutFormatting) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "formatting",
+		Summary:        "the code is not formatted like shfmt formats it",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+		Options:        map[string]string{"indent": "2"},
+	})
+	check.RegisterFileCheck(layoutFormatting)
+}
 
 // layoutFormatting prints the syntax tree the way shfmt does, with the
 // configured indent, and reports a file whose text differs: once, on the

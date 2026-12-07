@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsFileExtension) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "file-extension",
+		Summary:        "an executable script ends in .sh or .bash",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsFileExtension)
+}
 
 // conventionsFileExtension reports an executable script whose name ends in
 // .sh or .bash. Google's shell style guide: executables have no extension

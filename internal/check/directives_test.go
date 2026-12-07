@@ -10,6 +10,7 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 	"github.com/XavierChevalier/bashq/internal/check/checktest"
 	_ "github.com/XavierChevalier/bashq/rules/function-length"
+	_ "github.com/XavierChevalier/bashq/rules/hardcoded-ip"
 	_ "github.com/XavierChevalier/bashq/rules/magic-number"
 	_ "github.com/XavierChevalier/bashq/rules/todo-comment"
 )

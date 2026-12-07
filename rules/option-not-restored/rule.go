@@ -11,7 +11,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(optionNotRestoredCheck) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "option-not-restored",
+		Summary:        "a function changes set or shopt options for its callers",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(optionNotRestoredCheck)
+}
 
 // optionNotRestoredOption is a shell option the rule watches: reported
 // when a function turns it to on, and left alone the other way.

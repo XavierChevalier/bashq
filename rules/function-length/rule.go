@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(functionLength) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "function-length",
+		Summary:        "a function is too long to fit on a screen",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     70,
+	})
+	check.RegisterFileCheck(functionLength)
+}
 
 // functionLength reports the length of every function. The code outside
 // functions has none: its length is the file's (file-length).

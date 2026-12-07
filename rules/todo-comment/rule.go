@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(todoComment) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "todo-comment",
+		Summary:        "a TODO, FIXME, XXX or HACK comment",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: false,
+	})
+	check.RegisterFileCheck(todoComment)
+}
 
 // todoComment reports the comments that mark unfinished work: TODO,
 // FIXME, XXX, HACK.

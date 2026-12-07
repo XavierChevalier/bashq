@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(deadcodeEmptyFunction) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "empty-function",
+		Summary:        "a function does nothing",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(deadcodeEmptyFunction)
+}
 
 // deadcodeBodyComment reports whether the body of a function holds a
 // comment.

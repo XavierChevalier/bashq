@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsAliasInScript) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "alias-in-script",
+		Summary:        "an alias in a script: use a function",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsAliasInScript)
+}
 
 // conventionsAliasInScript reports alias definitions: aliases are not
 // expanded in a non-interactive script unless expand_aliases is set, take

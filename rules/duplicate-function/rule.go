@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterProjectCheck(deadcodeDuplicateFunction) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "duplicate-function",
+		Summary:        "a function is defined twice: the last one wins",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(deadcodeDuplicateFunction)
+}
 
 // deadcodeDef is a function definition at the top level of a file.
 type deadcodeDef struct {

@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetClearText) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "clear-text-protocol",
+		Summary:        "a download or clone over http, ftp or telnet",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetClearText)
+}
 
 // securitynetClearURL matches a URL over a protocol with no encryption.
 var securitynetClearURL = regexp.MustCompile(`^(?i)(http|ftp)://(\[[^\]]*\]|[^/:?#]*)`)

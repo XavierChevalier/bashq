@@ -9,7 +9,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityEmbeddedPrograms) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "embedded-program-length",
+		Summary:        "an awk, sed, jq or python program inside the script is too long",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     20,
+	})
+	check.RegisterFileCheck(complexityEmbeddedPrograms)
+}
 
 // complexityEmbeddedPrograms measures the programs in another language
 // that a script holds (embedded-program-length), in lines: the program of

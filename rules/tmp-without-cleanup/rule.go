@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityTmpWithoutCleanup) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "tmp-without-cleanup",
+		Summary:        "a temporary file with no trap to remove it",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityTmpWithoutCleanup)
+}
 
 // reliabilityTmpWithoutCleanup reports the variables assigned a file or a
 // directory made by mktemp in a file that sets no trap to remove it: an

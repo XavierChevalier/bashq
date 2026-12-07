@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetArgvSecret) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "secret-on-command-line",
+		Summary:        "a secret passed as an argument, visible in ps",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetArgvSecret)
+}
 
 // securitynetArgvSecret reports secret-on-command-line: a password or a
 // token in the arguments of a command, where any user of the machine reads

@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicGlobWithoutNullglob) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "glob-without-nullglob",
+		Summary:        "a loop over a glob runs once on the pattern when nothing matches",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicGlobWithoutNullglob)
+}
 
 // logicGlobWithoutNullglob reports a for loop over a glob (for f in *.log)
 // in a file that never sets nullglob or failglob, when the body does not

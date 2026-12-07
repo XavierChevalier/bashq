@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicCollapsibleIf) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "collapsible-if",
+		Summary:        "an if holds only another if: join their conditions",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicCollapsibleIf)
+}
 
 // logicCollapsibleIf reports an if with no elif or else whose body is only
 // another if with no elif or else: if a && b says the same with one level

@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicDuplicateCondition) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "duplicate-condition",
+		Summary:        "an if and elif chain tests the same condition twice",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicDuplicateCondition)
+}
 
 // logicDuplicateCondition reports an elif whose condition is the same as an
 // earlier one of its chain: its branch never runs. Only conditions made of

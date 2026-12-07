@@ -8,7 +8,17 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func init() { check.RegisterFileCheck(cognitiveComplexity) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "cognitive-complexity",
+		Summary:        "a function is hard to understand: too many branches, nested too deep",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     15,
+	})
+	check.RegisterFileCheck(cognitiveComplexity)
+}
 
 // cognitiveComplexity reports the cognitive complexity of every function,
 // and of the code outside functions, which counts like a function's: a

@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(layoutThenDoSameLine) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "then-do-same-line",
+		Summary:        "then or do alone on its line",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(layoutThenDoSameLine)
+}
 
 // layoutThenDoSameLine reports a then or a do on a line of its own, below
 // its condition, instead of `if …; then` and `for …; do` on one line, as in

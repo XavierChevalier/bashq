@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(layoutOneStatementPerLine) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "one-statement-per-line",
+		Summary:        "several commands on one line, separated by ;",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(layoutOneStatementPerLine)
+}
 
 // layoutOneStatementPerLine reports two statements of one list on the same
 // line: `cd build; make`, a loop body `do a; b; done`. A group that fits on

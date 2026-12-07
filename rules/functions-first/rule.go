@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func init() { check.RegisterFileCheck(conventionsFunctionsFirst) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "functions-first",
+		Summary:        "a function is defined after code that runs",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsFunctionsFirst)
+}
 
 // conventionsFunctionsFirst reports the functions defined, at the top level,
 // after code that does work: a reader has to find the definitions between

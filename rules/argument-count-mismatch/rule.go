@@ -10,7 +10,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterProjectCheck(deadcodeArgumentCount) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "argument-count-mismatch",
+		Summary:        "a call passes more or fewer arguments than the function reads",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(deadcodeArgumentCount)
+}
 
 // deadcodeParams is how a function reads its positional parameters.
 type deadcodeParams struct {

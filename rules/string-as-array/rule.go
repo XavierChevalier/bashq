@@ -9,7 +9,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsStringAsArray) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "string-as-array",
+		Summary:        "a list of words in a string, split unquoted: use an array",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsStringAsArray)
+}
 
 // conventionsStringAsArray reports a list of options kept in a string
 // (opts="-a -v") and split by an unquoted expansion ($opts) as arguments of

@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(complexityFile) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "file-complexity",
+		Summary:        "the cognitive complexity of a whole file is too high",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     200,
+	})
+	check.RegisterFileCheck(complexityFile)
+}
 
 // complexityFile reports the cognitive complexity of a whole file, its
 // functions and its top level added up (file-complexity): many simple

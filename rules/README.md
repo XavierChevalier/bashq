@@ -172,7 +172,7 @@ Each rule has its folder, `rules/<rule>/`. Adding a rule is adding a folder, and
 
 | File | Holds |
 | --- | --- |
-| `rule.go` | the rule's code: a Go package that registers its check with `internal/check` when [`rules.go`](rules.go) imports it |
+| `rule.go` | the rule's code: a Go package whose `init` registers the rule (name, summary, severity, default threshold or options) and its check with `internal/check`, when [`rules.go`](rules.go) imports it |
 | `rule_test.go` | its Go tests: scripts and the findings expected on them ([`checktest`](../internal/check/checktest/checktest.go)) |
 | `README.md` | the rule's page, laid out as SonarQube's: **Why is this an issue?** with a noncompliant example, **How to fix it** with a compliant solution, **What bashq reports**, **What is not reported**, **Resources** |
 | `proof.test.sh` | the proof that the problem is real: a [bashx](https://github.com/XavierChevalier/bashx) test file that runs the code the rule reports, with bash, and checks that it goes wrong as the page says |

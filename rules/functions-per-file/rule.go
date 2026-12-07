@@ -6,7 +6,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(functionsPerFile) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "functions-per-file",
+		Summary:        "a file defines too many functions",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     30,
+	})
+	check.RegisterFileCheck(functionsPerFile)
+}
 
 // functionsPerFile reports the number of functions a file defines.
 func functionsPerFile(in *check.Inspector) {

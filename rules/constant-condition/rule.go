@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicConstantCondition) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "constant-condition",
+		Summary:        "a condition is always true or always false",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicConstantCondition)
+}
 
 // logicConstantCondition reports a test whose operands are all literals,
 // so its answer never changes: [[ yes ]], [[ -n x ]], [[ 1 -eq 1 ]],

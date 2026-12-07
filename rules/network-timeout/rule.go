@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityNetworkTimeout) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "network-timeout",
+		Summary:        "a network command has no timeout",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityNetworkTimeout)
+}
 
 // reliabilityTimeout is how a network command takes a timeout: long
 // options (--max-time 5, --max-time=5), and short option letters (-m 5,

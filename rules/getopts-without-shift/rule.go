@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(getoptsWithoutShift) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "getopts-without-shift",
+		Summary:        "the operands are read after getopts without shift $((OPTIND - 1))",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(getoptsWithoutShift)
+}
 
 // getoptsWithoutShift reports, in each function and in the code outside
 // functions, the first read of the positional parameters after a

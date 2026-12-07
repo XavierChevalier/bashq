@@ -7,7 +7,16 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func init() { check.RegisterFileCheck(unboundedLoop) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "unbounded-loop",
+		Summary:        "a loop has no upper bound: while true, while :",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(unboundedLoop)
+}
 
 // unboundedLoop reports the loops that package metrics found with no upper
 // bound: while true, while :.

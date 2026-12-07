@@ -10,7 +10,17 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func init() { check.RegisterFileCheck(conventionsConstantNaming) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "constant-naming",
+		Summary:        "a readonly or exported name does not follow the naming convention",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultPattern: `^[A-Z_][A-Z0-9_]*$`,
+	})
+	check.RegisterFileCheck(conventionsConstantNaming)
+}
 
 // conventionsConstantNaming reports the constants and environment
 // variables whose name does not match the pattern: names declared with

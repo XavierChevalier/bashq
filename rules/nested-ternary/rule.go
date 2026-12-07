@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityNestedTernaries) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "nested-ternary",
+		Summary:        "a ?: inside a ?:",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(complexityNestedTernaries)
+}
 
 // complexityNestedTernaries reports a ?: inside another one, in its
 // condition or in either of its values (nested-ternary), once.

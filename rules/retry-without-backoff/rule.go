@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityRetryWithoutBackoff) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "retry-without-backoff",
+		Summary:        "a retry loop waits the same time between tries",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityRetryWithoutBackoff)
+}
 
 // reliabilityRetryWithoutBackoff reports the sleeps of constant duration in
 // retry loops: loops that run until a command succeeds (until cmd, or a

@@ -8,7 +8,17 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func init() { check.RegisterFileCheck(nestingDepth) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "nesting-depth",
+		Summary:        "control structures are nested too deep",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     4,
+	})
+	check.RegisterFileCheck(nestingDepth)
+}
 
 // nestingDepth reports, for the code outside functions and every function,
 // how deep its control structures nest, on the line where they are the

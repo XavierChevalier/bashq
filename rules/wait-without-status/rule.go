@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityWaitWithoutStatus) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "wait-without-status",
+		Summary:        "the status of a background command is never checked",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityWaitWithoutStatus)
+}
 
 // reliabilityWaitWithoutStatus reports the waits whose status nobody reads:
 // not in a condition, not followed by a read of $?, in a file without

@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicSelfAssignment) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "self-assignment",
+		Summary:        "a variable is assigned its own value",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicSelfAssignment)
+}
 
 // logicSelfAssignment reports x=$x, x="${x}": the assignment changes
 // nothing. local x=$x and export X=$X are not reported: they copy the value

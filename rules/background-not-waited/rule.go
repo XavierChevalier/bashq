@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityBackgroundNotWaited) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "background-not-waited",
+		Summary:        "a command runs in the background and is never waited for",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityBackgroundNotWaited)
+}
 
 // reliabilityBackgroundNotWaited reports the commands run in the background
 // (cmd &) when nothing after them in the file waits for them: their

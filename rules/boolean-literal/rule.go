@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicBooleanLiteral) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "boolean-literal",
+		Summary:        "a condition tests the words true or false",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicBooleanLiteral)
+}
 
 // logicBooleanLiteral reports the two traps of true and false in bash:
 //

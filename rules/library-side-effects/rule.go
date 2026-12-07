@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityLibrarySideEffects) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "library-side-effects",
+		Summary:        "a library runs code, sets options or changes directory when sourced",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityLibrarySideEffects)
+}
 
 // reliabilityLibrarySideEffects reports the statements a library runs at
 // its top level, when a script sources it.

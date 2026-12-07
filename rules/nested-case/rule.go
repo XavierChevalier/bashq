@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityNestedCases) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "nested-case",
+		Summary:        "a case inside a case",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(complexityNestedCases)
+}
 
 // complexityNestedCases reports a case in a branch of another case
 // (nested-case), once, unless a function declared in between makes it the

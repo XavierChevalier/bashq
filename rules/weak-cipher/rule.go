@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetWeakCipher) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "weak-cipher",
+		Summary:        "openssl encrypts with a broken cipher",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetWeakCipher)
+}
 
 // securitynetBrokenCipher matches the names of broken ciphers, and of the
 // ECB mode, which encrypts equal blocks the same way.

@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(remoteCode) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "remote-code",
+		Summary:        "code downloaded and run at once: curl | bash",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(remoteCode)
+}
 
 // remoteCodeInterpreters read a program on their standard input when given
 // no file.

@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(deadcodeRedundantJump) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "redundant-jump",
+		Summary:        "a return or continue that changes nothing",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(deadcodeRedundantJump)
+}
 
 // deadcodeRedundantJump reports a return with no status as the last command
 // of a function, and a continue as the last command of a loop body: both

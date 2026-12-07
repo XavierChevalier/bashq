@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(commentedCode) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "commented-code",
+		Summary:        "a comment holds code: delete it, version control keeps it",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(commentedCode)
+}
 
 // commentedCode reports blocks of consecutive comment lines that hold
 // code, once per block, on the first line that looks like code.

@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(trapOverwritten) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "trap-overwritten",
+		Summary:        "a trap replaces an earlier trap on the same signal: the first never runs",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(trapOverwritten)
+}
 
 // trapOverwrittenSignals are the signals the rule follows, as trap takes
 // them: in any case, with the SIG prefix for real signals, or by number.

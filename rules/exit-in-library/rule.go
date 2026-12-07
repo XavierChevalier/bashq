@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityExitInLibrary) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "exit-in-library",
+		Summary:        "a library function exits the script that sourced it",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityExitInLibrary)
+}
 
 // reliabilityExitInLibrary reports exit in the functions of a library:
 // called from a script that sourced it, exit ends that script, which

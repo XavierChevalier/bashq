@@ -8,7 +8,17 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-func init() { check.RegisterFileCheck(cyclomaticComplexity) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "cyclomatic-complexity",
+		Summary:        "a function has too many paths to test",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: false,
+		DefaultMax:     20,
+	})
+	check.RegisterFileCheck(cyclomaticComplexity)
+}
 
 // cyclomaticComplexity reports the cyclomatic complexity of every
 // function, and of the code outside functions, which counts like a

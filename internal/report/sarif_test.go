@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/XavierChevalier/bashq/internal/check"
+	_ "github.com/XavierChevalier/bashq/rules" // every rule, for the catalog
 )
 
 func TestSonarImpact(t *testing.T) {

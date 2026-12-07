@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(reliabilityPushdWithoutPopd) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "pushd-without-popd",
+		Summary:        "a pushd without popd in the same function",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(reliabilityPushdWithoutPopd)
+}
 
 // reliabilityPushdWithoutPopd reports, in each function and in the code
 // outside functions, the pushd calls that no popd undoes: the caller is

@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterProjectCheck(errTrapWithoutErrtrace) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "err-trap-without-errtrace",
+		Summary:        "trap … ERR without set -E: it does not fire in functions",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterProjectCheck(errTrapWithoutErrtrace)
+}
 
 // errTrapWithoutErrtraceMessage is the message of a finding.
 const errTrapWithoutErrtraceMessage = "trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace)"

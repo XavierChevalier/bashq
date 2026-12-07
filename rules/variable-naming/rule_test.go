@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/XavierChevalier/bashq/internal/check/checktest"
+	_ "github.com/XavierChevalier/bashq/rules/constant-naming" // its pattern tells the globals apart
 )
 
 func TestVariableNaming(t *testing.T) {

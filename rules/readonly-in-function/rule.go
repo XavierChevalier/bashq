@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "readonly-in-function",
+		Summary:        "readonly in a function makes a global constant: the second call fails",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(readonlyInFunction)
 }
 

@@ -9,6 +9,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "unauthenticated-packages",
+		Summary:        "packages installed without checking their signature",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(unauthenticatedPackagesCheck)
 }
 

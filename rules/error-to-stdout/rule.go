@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicErrorToStdout) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "error-to-stdout",
+		Summary:        "an error message is written to standard output",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicErrorToStdout)
+}
 
 // logicErrorWords start or mark an error message.
 var logicErrorWords = regexp.MustCompile(`(?i)^\s*(error|fatal|failed|failure|cannot|can't|could not|couldn't|unable to)\b|(?i)\berror:`)

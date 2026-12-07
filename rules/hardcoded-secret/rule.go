@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(hardcodedSecrets) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "hardcoded-secret",
+		Summary:        "a password, token or key written in the code",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(hardcodedSecrets)
+}
 
 // hardcodedSecrets reports secrets written in the code: assigned to a
 // variable named like one (PASSWORD=hunter2), given to an option

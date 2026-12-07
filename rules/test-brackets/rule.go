@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(layoutTestBrackets) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "test-brackets",
+		Summary:        "[ … ] or test in a bash script instead of [[ … ]]",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(layoutTestBrackets)
+}
 
 // layoutTestBrackets reports [ … ] and test in a script whose shell has
 // [[ … ]], which neither splits words nor expands globs, and knows &&, ||,

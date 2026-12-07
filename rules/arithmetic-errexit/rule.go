@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicArithmeticErrexit) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "arithmetic-errexit",
+		Summary:        "(( … )) stops a set -e script when its value is 0",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicArithmeticErrexit)
+}
 
 // logicErrexit reports whether a script turns errexit on: in its shebang
 // (#!/bin/bash -e) or with a set at its top level.

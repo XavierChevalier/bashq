@@ -11,6 +11,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "archive-extraction",
+		Summary:        "an archive is extracted with absolute paths or unchecked",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(archiveExtractionCheck)
 }
 

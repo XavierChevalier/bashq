@@ -8,7 +8,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexitySubstitutions) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "substitution-depth",
+		Summary:        "command substitutions nested too deep",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     2,
+	})
+	check.RegisterFileCheck(complexitySubstitutions)
+}
 
 // complexitySubstitutions measures how deep command and process
 // substitutions nest (substitution-depth): once per outermost one, at its

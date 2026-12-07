@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicCaseWithoutDefault) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "case-without-default",
+		Summary:        "a case on an argument has no *) branch",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicCaseWithoutDefault)
+}
 
 // logicCaseWithoutDefault reports a case on an argument ($1, ${2}, "$@"…)
 // with no catch-all item: an unexpected argument falls through silently.

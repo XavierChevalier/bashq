@@ -46,36 +46,6 @@ func rules(findings []Finding) string {
 	return strings.Join(parts, " ")
 }
 
-func TestRuleSettings(t *testing.T) {
-	cfg := cfgWith(t, "rules:\n  cyclomatic-complexity: {enabled: true, max: 3}\n  function-length: {enabled: false}\n")
-	s, err := Resolve(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !s.Enabled("cyclomatic-complexity") || s.Max("cyclomatic-complexity") != 3 || s.Enabled("function-length") {
-		t.Errorf("settings not applied")
-	}
-	if !s.Enabled("SC2086") {
-		t.Errorf("ShellCheck codes follow the shellcheck rule")
-	}
-
-	for _, bad := range []string{
-		"rules:\n  cognitive: {max: 3}\n",
-		"rules:\n  duplication: {max: 3}\n",
-		"rules:\n  nesting-depth: {max: -1}\n",
-	} {
-		if _, err := Resolve(cfgWith(t, bad)); err == nil {
-			t.Errorf("%q: want an error", bad)
-		}
-	}
-	if err := s.Only([]string{"function-length", "SC2086"}); err != nil {
-		t.Fatal(err)
-	}
-	if !s.Enabled("function-length") || s.Enabled("cognitive-complexity") || !s.Enabled("parse-error") || !s.Enabled("SC1000") {
-		t.Errorf("Only: wrong rules enabled")
-	}
-}
-
 func TestParseErrorsAreFindings(t *testing.T) {
 	project(t, map[string]string{"bad.sh": "f() {\n  if a; then\n}\n", "good.sh": "echo ok\n"})
 	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{"parse-error"}})

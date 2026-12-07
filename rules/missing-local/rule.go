@@ -11,7 +11,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(missingLocals) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "missing-local",
+		Summary:        "a function assigns a variable without local: it leaks out",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(missingLocals)
+}
 
 // missingLocals checks every function of the script.
 func missingLocals(in *check.Inspector) {

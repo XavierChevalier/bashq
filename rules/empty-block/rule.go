@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(deadcodeEmptyBlock) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "empty-block",
+		Summary:        "a then, else, loop body or case branch does nothing",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(deadcodeEmptyBlock)
+}
 
 // deadcodeEmpty reports whether a block does nothing: only `:` or `true`,
 // and no comment (a comment says the emptiness is deliberate).

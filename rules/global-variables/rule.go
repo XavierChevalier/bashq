@@ -9,7 +9,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityGlobals) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "global-variables",
+		Summary:        "a file has too many global variables",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     20,
+	})
+	check.RegisterFileCheck(complexityGlobals)
+}
 
 // complexityGlobals counts the global variables of a file
 // (global-variables): the names assigned outside functions (plain

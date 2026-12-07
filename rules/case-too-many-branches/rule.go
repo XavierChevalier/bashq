@@ -8,7 +8,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityCases) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "case-too-many-branches",
+		Summary:        "a case has too many branches",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     30,
+	})
+	check.RegisterFileCheck(complexityCases)
+}
 
 // complexityCases measures every case: its number of branches
 // (case-too-many-branches). A branch is one pattern list, a|b) included.

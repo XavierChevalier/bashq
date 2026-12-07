@@ -8,7 +8,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(conditions) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "condition-complexity",
+		Summary:        "a condition chains too many && and ||",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     3,
+	})
+	check.RegisterFileCheck(conditions)
+}
 
 // conditions counts the logical operators of every condition: the
 // condition of an if, elif, while or until, with the && and || between its

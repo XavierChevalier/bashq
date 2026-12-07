@@ -9,7 +9,17 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsDuplicatedString) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "duplicated-string",
+		Summary:        "the same string written several times: make it a constant",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+		DefaultMax:     2,
+	})
+	check.RegisterFileCheck(conventionsDuplicatedString)
+}
 
 // conventionsMinString is the shortest string duplicated-string counts:
 // short words (a flag, a branch name) are repeated for good.

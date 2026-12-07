@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(layoutTrailingWhitespace) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "trailing-whitespace",
+		Summary:        "a line ends with blanks",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(layoutTrailingWhitespace)
+}
 
 // layoutTrailingWhitespace reports lines that end with blanks, outside
 // data.

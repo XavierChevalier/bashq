@@ -6,7 +6,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(logicInfiniteRecursion) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "infinite-recursion",
+		Summary:        "a function calls itself with no condition",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(logicInfiniteRecursion)
+}
 
 // logicInfiniteRecursion reports a function that calls itself as a
 // statement of its body, not inside an if, a case, a loop or a list, with

@@ -10,7 +10,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetXtrace) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "xtrace-with-secrets",
+		Summary:        "set -x prints the secrets the script handles",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetXtrace)
+}
 
 // securitynetXtrace reports xtrace-with-secrets: a set -x still on, in
 // source order, where a secret variable is read or assigned. Bash then

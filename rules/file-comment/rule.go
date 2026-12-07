@@ -6,7 +6,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsFileComment) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "file-comment",
+		Summary:        "a file has no comment at the top saying what it is",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsFileComment)
+}
 
 // conventionsFileComment reports a file that does not start with a comment
 // saying what it is: after the shebang, blank lines and directives

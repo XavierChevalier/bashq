@@ -12,6 +12,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "hardcoded-ip",
+		Summary:        "an IP address written in the code",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(hardcodedIPCheck)
 }
 

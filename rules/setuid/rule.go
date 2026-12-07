@@ -8,7 +8,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsSetuid) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "setuid",
+		Summary:        "a script with the setuid or setgid bit",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsSetuid)
+}
 
 // conventionsSetuid reports a script with the setuid or setgid bit. The
 // kernel ignores the bit on scripts on most systems (Linux among them), and

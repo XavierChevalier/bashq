@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(exitStatusLostCheck) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "exit-status-lost",
+		Summary:        "an exit or return after a failure reports success: exit with no status, exit 0",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(exitStatusLostCheck)
+}
 
 // exitStatusLostFd1 says where a command's standard output goes.
 type exitStatusLostFd1 int

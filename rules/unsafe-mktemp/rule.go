@@ -9,6 +9,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "unsafe-mktemp",
+		Summary:        "mktemp -u gives a name, not a file",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(unsafeMktempCheck)
 }
 

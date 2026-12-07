@@ -10,7 +10,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(conventionsMagicNumber) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "magic-number",
+		Summary:        "a number with no name",
+		Kind:           check.Count,
+		Severity:       "note",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(conventionsMagicNumber)
+}
 
 // conventionsMagicNumber reports the numbers of a computation or a
 // comparison that have no name: (( tries > 5 )), [[ $n -ge 30 ]]. 0, 1 and

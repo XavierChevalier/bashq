@@ -10,7 +10,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(parameters) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "function-parameters",
+		Summary:        "a function takes too many positional parameters",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     5,
+	})
+	check.RegisterFileCheck(parameters)
+}
 
 // parameters reports, for every function, the highest positional parameter
 // it reads ($1 … $9, ${10} …): the number of arguments a caller has to get

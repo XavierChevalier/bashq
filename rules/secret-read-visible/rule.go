@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetReadVisible) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "secret-read-visible",
+		Summary:        "a password is read without read -s",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetReadVisible)
+}
 
 // securitynetReadValues are the options of read followed by a value.
 const securitynetReadValues = "adinNptu"

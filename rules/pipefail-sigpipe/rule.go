@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(pipefailSigpipeCheck) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "pipefail-sigpipe",
+		Summary:        "under pipefail, grep -q or head stops reading and fails the pipeline",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(pipefailSigpipeCheck)
+}
 
 // pipefailSigpipeCheck reports, in a script with pipefail, a stage of a
 // pipeline that stops reading before the end of its input (grep -q,

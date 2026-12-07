@@ -10,6 +10,13 @@ import (
 )
 
 func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "exit-trap-status",
+		Summary:        "an EXIT trap exits with a status of its own: the script's failure is lost",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
 	check.RegisterFileCheck(exitTrapStatus)
 }
 

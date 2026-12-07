@@ -9,7 +9,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityReturns) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "too-many-returns",
+		Summary:        "a function has too many return and exit",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     5,
+	})
+	check.RegisterFileCheck(complexityReturns)
+}
 
 // complexityReturns counts the return and exit of every function
 // (too-many-returns): each is a way out a reader has to keep in mind.

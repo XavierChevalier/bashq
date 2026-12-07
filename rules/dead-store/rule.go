@@ -8,7 +8,16 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 )
 
-func init() { check.RegisterFileCheck(deadcodeDeadStore) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "dead-store",
+		Summary:        "a value is assigned, then overwritten before it is read",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(deadcodeDeadStore)
+}
 
 // deadcodeStore is a plain assignment statement of one variable: x=v, or
 // local x=v. It returns the name and the value.

@@ -8,7 +8,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetHostKey) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "host-key-verification-disabled",
+		Summary:        "SSH host keys are not checked: StrictHostKeyChecking=no",
+		Kind:           check.Count,
+		Severity:       "error",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetHostKey)
+}
 
 // securitynetSSHClients take ssh options, themselves or for the ssh they
 // run (rsync -e "ssh -o …").

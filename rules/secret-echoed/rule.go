@@ -9,7 +9,16 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(securitynetEchoed) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "secret-echoed",
+		Summary:        "a secret is printed or logged",
+		Kind:           check.Count,
+		Severity:       "warning",
+		DefaultEnabled: true,
+	})
+	check.RegisterFileCheck(securitynetEchoed)
+}
 
 // securitynetSecretRef returns the name of the first secret variable a
 // word expands ($TOKEN, ${DB_PASSWORD}), or "".

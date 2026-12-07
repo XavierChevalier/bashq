@@ -8,7 +8,17 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { check.RegisterFileCheck(complexityCaseBranches) }
+func init() {
+	check.RegisterRule(check.Rule{
+		Name:           "case-branch-length",
+		Summary:        "a branch of a case is too long",
+		Kind:           check.Measure,
+		Severity:       "warning",
+		DefaultEnabled: true,
+		DefaultMax:     10,
+	})
+	check.RegisterFileCheck(complexityCaseBranches)
+}
 
 // complexityCaseBranches measures the length of every case branch
 // (case-branch-length), in lines, from its pattern to its ;; (or to its last
