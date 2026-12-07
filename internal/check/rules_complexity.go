@@ -37,12 +37,30 @@ func complexityGlobals(in *inspector) {
 		case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
 			return false
 		case *syntax.FuncDecl:
+			// readonly in a function makes the global constant, unless the
+			// function declared the name local.
+			locals := map[string]bool{}
+			var readonly []*syntax.DeclClause
 			syntax.Walk(c.Body, func(n syntax.Node) bool {
-				if d, ok := n.(*syntax.DeclClause); ok && complexityDeclHas(d, 'g') {
+				d, ok := n.(*syntax.DeclClause)
+				switch {
+				case !ok:
+				case complexityDeclHas(d, 'g'):
 					complexityDeclNames(d, globals, constants)
+				case d.Variant.Value == "readonly":
+					readonly = append(readonly, d)
+				default: // local, and declare or typeset without -g
+					complexityDeclNames(d, locals, map[string]bool{})
 				}
 				return true
 			})
+			for _, d := range readonly {
+				for _, a := range d.Args {
+					if a.Name != nil && !locals[a.Name.Value] {
+						constants[a.Name.Value] = true
+					}
+				}
+			}
 			return false
 		case *syntax.DeclClause:
 			if c.Variant.Value != "local" {

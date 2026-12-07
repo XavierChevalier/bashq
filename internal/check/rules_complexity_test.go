@@ -200,6 +200,8 @@ func TestGlobalVariables(t *testing.T) {
 		{"declare, export, typeset, for", "declare a=1\nexport b=2\ntypeset c\nfor d in x; do :; done\n", 4},
 		{"readonly is a constant", "readonly A=1 B=2\ndeclare -r C=3\nd=4\ne=5\n", 2},
 		{"made readonly later", "a=1\nreadonly a\nb=2\nc=3\n", 2},
+		{"made readonly in a function", "a=1\nb=2\nc=3\nd=4\ninit() { readonly a b; }\n", 2},
+		{"a local made readonly is not the global", "a=1\nb=2\nc=3\nf() {\n  local a=0\n  readonly a\n}\n", 3},
 		{"declare -g in a function", "f() {\n  declare -g seen=1 count=0\n  local x=1\n  y=2\n}\nz=1\n", 3},
 		{"subshells do not count", "( a=1; b=2 )\nx=$(c=3; echo)\nd=1\ne=2\n", 3},
 		{"prefix assignments do not count", "LC_ALL=C sort f\nIFS=, read -r a\nb=1\nc=2\n", 2},
