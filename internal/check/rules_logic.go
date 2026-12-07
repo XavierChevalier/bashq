@@ -935,7 +935,27 @@ func logicLoopVariableModified(in *inspector) {
 				case *syntax.FuncDecl, *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
 					return false
 				case *syntax.DeclClause:
-					return false // local f=…: a new variable
+					// local f=…: the loop assigns that same local on the
+					// next iteration, and a bare local f empties f the
+					// first time. export and readonly keep the value.
+					switch c.Variant.Value {
+					case "local", "declare", "typeset":
+					default:
+						return false
+					}
+					for _, a := range c.Args {
+						if a.Name == nil {
+							if v, _ := static(a.Value); strings.HasPrefix(v, "-") && strings.ContainsAny(v, "pfF") {
+								return false // declare -p f, -f: no assignment
+							}
+						}
+					}
+					for _, a := range c.Args {
+						if a.Name != nil && a.Name.Value == name {
+							report(a.Pos())
+						}
+					}
+					return false
 				case *syntax.CallExpr:
 					if len(c.Args) == 0 {
 						for _, a := range c.Assigns {
@@ -1100,7 +1120,8 @@ var logicGrepValueOptions = map[string]bool{"-e": true, "-f": true, "-m": true, 
 // literal ("./$f", "/srv/$f") is safe, and so are grep -e and grep -f.
 // So is a word that starts with a variable that, in the whole file, is only
 // ever assigned a path starting with /, ./ or ~, or the output of mktemp,
-// pwd, realpath, readlink -f or dirname, or loops over such paths.
+// pwd, realpath, readlink -f or dirname of such a path or of the script's
+// own, or loops over such paths.
 func logicMissingDoubleDash(in *inspector) {
 	if !in.on("missing-double-dash") {
 		return
@@ -1639,13 +1660,77 @@ func logicCurlOptions(args []*syntax.Word) (fail, output, statusChecked bool) {
 	return fail, output, statusChecked
 }
 
-// logicSafeCommands print a path that never starts with -.
-var logicSafeCommands = map[string]bool{"mktemp": true, "pwd": true, "realpath": true, "readlink": true, "dirname": true}
+// logicSafeCommands print a path that never starts with -. Not readlink
+// and dirname on their own: readlink prints a link's target as it is
+// stored (-rf), and dirname -- -rf/x prints -rf. See logicSafeCommand.
+var logicSafeCommands = map[string]bool{"mktemp": true, "pwd": true, "realpath": true}
+
+// logicSafeCommand reports whether a command prints a path that never
+// starts with -: mktemp, pwd, realpath; readlink -f, -e or -m, which print
+// an absolute path; dirname of words that cannot start with -, or of the
+// script's own path ($0, $BASH_SOURCE).
+func logicSafeCommand(name string, args []*syntax.Word) bool {
+	switch name {
+	case "readlink":
+		for _, w := range args {
+			v, _ := static(w)
+			if strings.HasPrefix(v, "--canonicalize") || (strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.ContainsAny(v, "fem")) {
+				return true
+			}
+		}
+		return false
+	case "dirname":
+		operands := 0
+		for _, w := range args {
+			if v, ok := static(w); ok && strings.HasPrefix(v, "-") {
+				continue
+			}
+			operands++
+			if logicIsScriptPath(w) {
+				continue
+			}
+			if !logicSafePathWord(w) {
+				return false
+			}
+		}
+		return operands > 0
+	}
+	return logicSafeCommands[name]
+}
+
+// logicIsScriptPath reports whether a word is the script's own path: "$0",
+// "${BASH_SOURCE[0]}", "$BASH_SOURCE".
+func logicIsScriptPath(w *syntax.Word) bool {
+	parts := w.Parts
+	if len(parts) == 1 {
+		if dq, ok := parts[0].(*syntax.DblQuoted); ok {
+			parts = dq.Parts
+		}
+	}
+	if len(parts) != 1 {
+		return false
+	}
+	p, ok := parts[0].(*syntax.ParamExp)
+	if !ok || p.Param == nil || p.Excl || p.Length || p.Slice != nil || p.Repl != nil || p.Exp != nil {
+		return false
+	}
+	switch p.Param.Value {
+	case "0":
+		return p.Index == nil
+	case "BASH_SOURCE":
+		if p.Index == nil {
+			return true
+		}
+		v, ok := p.Index.(*syntax.Word)
+		return ok && v.Lit() == "0"
+	}
+	return false
+}
 
 // logicSafePathVariables returns the variables of a file that only ever
 // hold a value that cannot start with -: every assignment, and every word
 // a for loop iterates over, starts with /, ./, ../ or ~, or is the output
-// of mktemp, pwd, realpath, readlink or dirname.
+// of a command that prints such a path (logicSafeCommand).
 func logicSafePathVariables(tree *syntax.File) map[string]bool {
 	safe := map[string]bool{}
 	unsafe := map[string]bool{}
@@ -1716,8 +1801,7 @@ func logicSafePathWord(w *syntax.Word) bool {
 	if !ok {
 		return false
 	}
-	name, _ := command(call)
-	return logicSafeCommands[name]
+	return logicSafeCommand(command(call))
 }
 
 // logicLeadingVariable returns the variable a word starts with: $f, "$f",

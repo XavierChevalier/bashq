@@ -178,6 +178,8 @@ func TestLoopVariableModified(t *testing.T) {
 		{"in a subshell nothing changes", "for f in *; do\n  ( f=x )\n  y=$(f=z; echo)\ndone\n", ""},
 		{"a c-style loop counter is the loop's", "for ((i = 0; i < 3; i++)); do :; done\n", ""},
 		{"after the loop", "for f in a; do :; done\nf=x\n", ""},
+		{"a local of the loop variable is the same variable", "g() {\n  for f in a.txt b.txt; do\n    local f=${f%.txt}\n    local f\n  done\n}\n", "3:g 4:g"},
+		{"a local before the loop, declare -p in it", "g() {\n  local f\n  for f in a; do\n    declare -p f\n    local g=$f\n  done\n}\n", ""},
 	})
 }
 
@@ -206,6 +208,8 @@ func TestMissingDoubleDash(t *testing.T) {
 		{"another command", "echo \"$f\"\n", ""},
 		{"a variable that only holds absolute paths", "dir=/var/cache\n[ -n \"$X\" ] && dir=\"/srv/$X\"\nrm -f \"$dir\"/icon.cache\n", ""},
 		{"a variable from mktemp or pwd", "tmp=$(mktemp)\nhere=\"$(pwd)\"\ncat \"${tmp}\"\nrm -rf \"$here/x\"\n", ""},
+		{"readlink -f, dirname of the script or of a path", "a=$(readlink -f \"$1\")\nb=$(dirname \"$0\")\nc=\"$(dirname \"${BASH_SOURCE[0]}\")\"\nd=$(dirname \"/srv/$1\")\nrm \"$a\" \"$b\" \"$c\" \"$d\"\n", ""},
+		{"readlink prints the target as stored, dirname a relative path", "a=$(readlink \"$1\")\nrm \"$a\"\nb=$(dirname -- \"$1\")\nrm \"$b\"\n", "2:(top level) 4:(top level)"},
 		{"a loop over absolute paths", "for f in /etc/*.conf; do cat \"$f\"; done\n", ""},
 		{"a variable assigned something else too", "f=/etc/x\nf=$1\nrm \"$f\"\n", "3:(top level)"},
 		{"a loop over relative names", "for f in *.txt; do rm \"$f\"; done\n", "1:(top level)"},

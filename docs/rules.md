@@ -65,7 +65,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`inverted-condition`](#inverted-condition) | on, note | a negated comparison that has an opposite operator |
 | [`constant-condition`](#constant-condition) | on | a condition is always true or always false |
 | [`infinite-recursion`](#infinite-recursion) | on, error | a function calls itself with no condition |
-| [`shadowed-variable`](#shadowed-variable) | on | a local hides a global or a caller's variable |
+| [`shadowed-variable`](#shadowed-variable) | on | a local hides a global from the functions it calls |
 | [`loop-variable-modified`](#loop-variable-modified) | on | a for loop variable is assigned in the loop |
 | [`arithmetic-errexit`](#arithmetic-errexit) | on, error | (( … )) stops a set -e script when its value is 0 |
 | [`missing-double-dash`](#missing-double-dash) | on | a variable passed as a file to rm, cp, mv… without -- |
@@ -1160,10 +1160,12 @@ commands `true` and `false` themselves (`if true`, see
 
 A negated comparison that has an opposite operator: `! [[ a != b ]]` is
 `[[ a == b ]]`, `[[ ! $n -lt 3 ]]` is `[[ $n -ge 3 ]]`, `! (( a < b ))` is
-`(( a >= b ))`.
+`(( a >= b ))`. They give the same answer on numbers and strings; on a
+value that is not a number (`1.5`), bash prints an error and fails, and the
+`!` turns that failure into a success, while the opposite operator fails.
 
 ```text
-backup.sh:18 note negated comparison: use -gt instead of the ! [inverted-condition]
+backup.sh:18:4 note negated comparison: use -gt instead of the ! [inverted-condition]
 ```
 
 Not reported: negated file tests (`! [[ -f $f ]]`, no opposite operator),
@@ -1242,9 +1244,11 @@ backup.sh:22:3 warning f is the loop variable and is assigned in the loop: use a
 ```
 
 Every assignment counts: plain, arithmetic (`(( x++ ))`), `read x`, a
-nested `for x`. Not reported: a `local` of the same name (a new variable),
-an assignment in a subshell, and the counter of a C-style loop
-(`for ((i = 0; …; i++))`), which is the loop's own.
+nested `for x`, and a `local x` in the loop: it is not a new variable, the
+loop assigns that same local on the next iteration, and a bare `local x`
+empties `x` the first time. Not reported: an assignment in a subshell, and
+the counter of a C-style loop (`for ((i = 0; …; i++))`), which is the
+loop's own.
 
 **Fix it.** `name=${f%.txt}` instead of `f=${f%.txt}`.
 
@@ -1285,8 +1289,11 @@ For `grep`, the pattern counts too, unless it is given with `-e` or `-f`.
 - a word that starts with a literal (`./"$f"`, `"/srv/$f"`);
 - a word that starts with a variable that, in the whole file, only ever
   holds a value starting with `/`, `./`, `../` or `~`, or the output of
-  `mktemp`, `pwd`, `realpath`, `readlink` or `dirname` (assignments and the
-  words of `for` loops);
+  `mktemp`, `pwd`, `realpath` or `readlink -f` (`-e`, `-m`), or of
+  `dirname` of such a path or of the script's own (`$0`,
+  `${BASH_SOURCE[0]}`) (assignments and the words of `for` loops). A plain
+  `readlink` prints a link's target as it is stored, and `dirname -- -rf/x`
+  prints `-rf`: both are reported;
 - `"$@"` and `$*`: a wrapper passes its own arguments, options included, on
   purpose.
 
@@ -1351,7 +1358,9 @@ piped; `usage:` on its own, which a `--help` rightly prints to standard
 output.
 
 **Fix it.** `echo "error: no config" >&2`, or a `die` function that
-redirects once.
+redirects once. Prefer `>&2` to `>/dev/stderr`: the latter opens the file
+again, so when the caller sends standard error to a file (`2>err.log`),
+each message truncates it and erases the ones before.
 
 ## ifs-not-restored
 

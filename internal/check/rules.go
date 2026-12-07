@@ -105,7 +105,7 @@ var Catalog = []Rule{
 	{Name: "inverted-condition", Summary: "a negated comparison that has an opposite operator", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "constant-condition", Summary: "a condition is always true or always false", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "infinite-recursion", Summary: "a function calls itself with no condition", Kind: Count, Severity: "error", DefaultEnabled: true},
-	{Name: "shadowed-variable", Summary: "a local hides a global or a caller's variable", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "shadowed-variable", Summary: "a local hides a global from the functions it calls", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "loop-variable-modified", Summary: "a for loop variable is assigned in the loop", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "arithmetic-errexit", Summary: "(( … )) stops a set -e script when its value is 0", Kind: Count, Severity: "error", DefaultEnabled: true},
 	{Name: "missing-double-dash", Summary: "a variable passed as a file to rm, cp, mv… without --", Kind: Count, Severity: "warning", DefaultEnabled: true},

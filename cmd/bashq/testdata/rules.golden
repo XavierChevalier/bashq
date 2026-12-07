@@ -50,7 +50,7 @@ boolean-literal                 on     -     a condition tests the words true or
 inverted-condition              on     -     a negated comparison that has an opposite operator
 constant-condition              on     -     a condition is always true or always false
 infinite-recursion              on     -     a function calls itself with no condition
-shadowed-variable               on     -     a local hides a global or a caller's variable
+shadowed-variable               on     -     a local hides a global from the functions it calls
 loop-variable-modified          on     -     a for loop variable is assigned in the loop
 arithmetic-errexit              on     -     (( … )) stops a set -e script when its value is 0
 missing-double-dash             on     -     a variable passed as a file to rm, cp, mv… without --
