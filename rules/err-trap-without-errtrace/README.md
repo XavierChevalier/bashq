@@ -30,7 +30,7 @@ of every function.
 
 ### Noncompliant code example
 
-```bash file=deploy.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
@@ -41,16 +41,8 @@ deploy() {
 deploy
 ```
 
-```console
-$ bashq check --rule err-trap-without-errtrace deploy.sh
-deploy.sh:3:1 warning trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace) [err-trap-without-errtrace]
-
-✗ 1 issue: err-trap-without-errtrace 1 (1 file, 1 function)
-$ bash deploy.sh; echo "exit status: $?"
-exit status: 1
-```
-
-The script stops at the `false`, without a word from the handler.
+The script stops at the `false`, with status 1, without a word from the
+handler.
 
 ## How to fix it
 
@@ -60,7 +52,7 @@ line and its command.
 
 ### Compliant solution
 
-```bash file=deploy.sh
+```bash
 #!/usr/bin/env bash
 set -Eeuo pipefail
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
@@ -71,13 +63,8 @@ deploy() {
 deploy
 ```
 
-```console
-$ bashq check --rule err-trap-without-errtrace deploy.sh
-✓ No issues (1 file, 1 function)
-$ bash deploy.sh; echo "exit status: $?"
-error on line 5: false
-exit status: 1
-```
+The handler now prints `error on line 5: false` before the script stops
+with status 1.
 
 ### The other cases, with and without errtrace
 
@@ -87,9 +74,11 @@ added.
 
 Under `set -e`, a failure in a subshell, or in a loop at the end of a
 pipe, runs the handler after the subshell, with its line and command; with
-errtrace, at the `false` too:
+errtrace, at the `false` too. Run with `bash -e`, `subshell.sh` prints
+`error on line 6: ( false; echo "after" )` and exits with status 1; with
+`bash -eE`, it prints `error on line 4: false` first.
 
-```bash file=subshell.sh
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 (
@@ -98,7 +87,11 @@ trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 )
 ```
 
-```bash file=pipe.sh
+`pipe.sh`, with `bash -e`, prints `error on line 3: echo x`, the line of
+the pipeline, and exits with status 1; with `bash -eE`, it prints
+`error on line 4: false` first.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 echo x | while read -r line; do
@@ -106,25 +99,12 @@ echo x | while read -r line; do
 done
 ```
 
-```console
-$ bash -e subshell.sh; echo "exit status: $?"
-error on line 6: ( false; echo "after" )
-exit status: 1
-$ bash -eE subshell.sh
-error on line 4: false
-error on line 6: ( false; echo "after" )
-$ bash -e pipe.sh; echo "exit status: $?"
-error on line 3: echo x
-exit status: 1
-$ bash -eE pipe.sh
-error on line 4: false
-error on line 3: echo x
-```
-
 Without `set -e`, a failure in the middle of a function is lost; the last
-command of a function runs the handler once, at the call:
+command of a function runs the handler once, at the call. `middle.sh`
+prints `after` and succeeds; with `bash -E`, it prints
+`error on line 4: false` before `after`.
 
-```bash file=middle.sh
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 f() {
@@ -134,7 +114,10 @@ f() {
 f
 ```
 
-```bash file=last.sh
+`last.sh` prints `before`, then `error on line 7: false`, the line of the
+call:
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 f() {
@@ -144,37 +127,17 @@ f() {
 f
 ```
 
-```console
-$ bash middle.sh; echo "exit status: $?"
-after
-exit status: 0
-$ bash -E middle.sh
-error on line 4: false
-after
-$ bash last.sh
-before
-error on line 7: false
-```
-
 A failure in a `$( … )` whose status nobody reads never runs it; with
-errtrace, it runs in the substitution, and prints into it:
+errtrace, it runs in the substitution, and prints into it. `subst.sh`
+prints `[]` twice and succeeds; with `bash -E`, it prints
+`[error on line 3: false]` and `[error on line 4: false]`.
 
-```bash file=subst.sh
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 echo "[$(false)]"
 f() { local v=$(false); echo "[${v}]"; }
 f
-```
-
-```console
-$ bash subst.sh; echo "exit status: $?"
-[]
-[]
-exit status: 0
-$ bash -E subst.sh
-[error on line 3: false]
-[error on line 4: false]
 ```
 
 ## What bashq reports
@@ -199,14 +162,14 @@ It is reported only where errtrace changes something:
   compound command in a pipeline (`… | while read -r line; do …; done`),
   or a `$( … )`.
 
-```console
-$ bashq check --rule err-trap-without-errtrace subshell.sh pipe.sh middle.sh subst.sh
+The trap of each script above, `subshell.sh`, `pipe.sh`, `middle.sh` and
+`subst.sh`, is reported:
+
+```text
 middle.sh:2:1 warning trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace) [err-trap-without-errtrace]
 pipe.sh:2:1 warning trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace) [err-trap-without-errtrace]
 subshell.sh:2:1 warning trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace) [err-trap-without-errtrace]
 subst.sh:2:1 warning trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace) [err-trap-without-errtrace]
-
-✗ 4 issues: err-trap-without-errtrace 4 (4 files, 2 functions)
 ```
 
 ## What is not reported
@@ -222,7 +185,10 @@ These do not count, errtrace changes nothing for them:
   `pwd`, `echo`, `printf`, `date`, `uname`, `whoami`, `hostname`, `id`,
   `nproc`.
 
-```bash file=cond.sh
+With `bash -E`, `cond.sh` prints only `end`: none of its conditions runs
+the handler.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 if false; then :; fi
@@ -231,7 +197,11 @@ while false; do :; done
 echo "end"
 ```
 
-```bash file=one.sh
+`one.sh` is not reported: the handler sees each failure on its own line,
+`error on line 3: x=$(false)` and
+`error on line 4: ( cd /nonexistent 2> /dev/null && make )`.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}"' ERR
 x=$(false)
@@ -239,36 +209,19 @@ x=$(false)
 base=$(basename "$0")
 ```
 
-```console
-$ bashq check --rule err-trap-without-errtrace one.sh
-✓ No issues (1 file, 0 functions)
-$ bash -E cond.sh
-end
-$ bash one.sh
-error on line 3: x=$(false)
-error on line 4: ( cd /nonexistent 2> /dev/null && make )
-```
-
 Not reported either: `trap - ERR` and `trap '' ERR`, a trap whose action is
 a variable (`trap "$handler" ERR`), a trap set in a subshell, which only
 lasts as long as the subshell, and a script whose shebang runs another
 shell than bash (sh, ksh, zsh): errtrace is an option of bash. dash, the
-`sh` of Debian and Ubuntu, has neither the ERR trap nor errtrace:
+`sh` of Debian and Ubuntu, has neither the ERR trap nor errtrace: it
+refuses `trap 'echo failed' ERR`, and `set -o errtrace`. This script is
+not reported:
 
-```bash file=sh.sh
+```bash
 #!/bin/sh
 trap 'echo failed' ERR
 f() { false; }
 f
-```
-
-```console requires=dash
-$ bashq check --rule err-trap-without-errtrace sh.sh
-✓ No issues (1 file, 1 function)
-$ dash -c "trap 'echo failed' ERR" 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ dash -c 'set -o errtrace' 2>/dev/null; echo "exit status: $?"
-exit status: 2
 ```
 
 ## Resources

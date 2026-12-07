@@ -18,18 +18,10 @@ with status 0.
 
 ### Noncompliant code example
 
-<!--
-mktemp makes its directory here.
+The build gets the signal while it runs: here `kill` sends it, as Ctrl-C
+or the CI job that cancels it would.
 
-```bash run
-export TMPDIR="$PWD"
-```
--->
-
-The build gets the signal while it runs: `kill` stands in for Ctrl-C, or
-for the CI job that cancels it.
-
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 # Builds in a work directory; SIGNAL is the signal the build gets.
 work="$(mktemp -d)"
@@ -43,73 +35,34 @@ kill -"${SIGNAL:-INT}" $$
 echo "build done"
 ```
 
-```console
-$ bashq check --rule signal-trap-without-exit build.sh
-build.sh:7:1 warning the handler of INT does not exit: after Ctrl-C the script goes on; trap the cleanup on EXIT only, or end the handler with exit 130 [signal-trap-without-exit]
-
-✗ 1 issue: signal-trap-without-exit 1 (1 file, 1 function)
-$ bash build.sh; echo "exit status: $?"
-cleaned up
-step 2 without the work directory
-build done
-cleaned up
-exit status: 0
-$ SIGNAL=TERM bash build.sh; echo "exit status: $?"
-cleaned up
-step 2 without the work directory
-build done
-cleaned up
-exit status: 0
-```
+After `INT`, or `TERM`, the handler removes the work directory and prints
+`cleaned up`; then the script goes on to step 2 without its work
+directory, prints `build done`, runs the cleanup a second time when it
+ends, and exits with status 0.
 
 `set -e` does not save it: it stops the script only when the command the
 signal interrupted fails, and a `kill` sent to the script alone interrupts
-nothing.
-
-```console
-$ bash -e build.sh; echo "exit status: $?"
-cleaned up
-step 2 without the work directory
-build done
-cleaned up
-exit status: 0
-```
+nothing. `bash -e build.sh` goes on the same way, and exits with status 0.
 
 When the signal does interrupt a command, as `TERM` sent to the script and
 to the `sleep` it runs (a CI runner signals the whole process group), the
 handler runs, and the script goes on after the `sleep`; under `set -e`, the
 `sleep` killed by `TERM` fails with 143, which stops it. (Ctrl-C sends
 `INT` to the process group too, but a command run in the background of a
-script, as here, ignores `INT`: the example sends `TERM`.)
+script ignores `INT`, so `TERM` is the signal to send to both here.)
 
-```bash file=running.sh
+Sent `TERM` during its `sleep`, this script runs the handler, then prints
+`build done`, runs the cleanup again at the end, and exits with status 0.
+Under `set -e`, it runs the cleanup twice, never prints `build done`, and
+exits with 143.
+
+```bash
 #!/usr/bin/env bash
 cleanup() { echo "cleaned up"; }
 trap cleanup EXIT INT TERM
 echo started >started
 sleep 1
 echo "build done"
-```
-
-```console requires=pgrep
-$ term_while_running() {
->   rm -f started
->   bash "$@" 2>/dev/null &
->   local pid=$! i
->   for i in $(seq 20); do [[ -f started ]] && break; sleep 0.05; done
->   sleep 0.1
->   kill -TERM "$pid" $(pgrep -P "$pid")
->   wait "$pid"
-> }
-$ term_while_running running.sh; echo "exit status: $?"
-cleaned up
-build done
-cleaned up
-exit status: 0
-$ term_while_running -e running.sh; echo "exit status: $?"
-cleaned up
-cleaned up
-exit status: 143
 ```
 
 ## How to fix it
@@ -122,7 +75,7 @@ the status of a script the signal kills, 128 + its number: `exit 130` for
 
 ### Compliant solution
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 # Builds in a work directory; SIGNAL is the signal the build gets.
 work="$(mktemp -d)"
@@ -136,34 +89,12 @@ kill -"${SIGNAL:-INT}" $$
 echo "build done"
 ```
 
-```console
-$ bashq check --rule signal-trap-without-exit build.sh
-✓ No issues (1 file, 1 function)
-$ bash build.sh; echo "exit status: $?"
-cleaned up
-exit status: 130
-$ { SIGNAL=TERM bash build.sh; } 2>/dev/null; echo "exit status: $?"
-cleaned up
-exit status: 143
-$ { SIGNAL=HUP bash build.sh; } 2>/dev/null; echo "exit status: $?"
-cleaned up
-exit status: 129
-```
-
-The cleanup runs once, and the script dies of the signal. (The
-`2>/dev/null` hides the notice the shell prints when a command dies of
-`TERM` or `HUP`, whose wording varies.) A handler of
-its own that ends with `exit 130` does the same; a bare `exit` keeps the
-status of the last command before the signal, which can be 0:
-
-```console
-$ bash -c 'trap "echo cleaned up; exit 130" INT; true; kill -INT $$; echo "build done"'; echo "exit status: $?"
-cleaned up
-exit status: 130
-$ bash -c 'trap "echo cleaned up; exit" INT; true; kill -INT $$; echo "build done"'; echo "exit status: $?"
-cleaned up
-exit status: 0
-```
+The cleanup runs once, and the script dies of the signal: status 130 for
+`INT`, 143 for `TERM`, 129 for `HUP`. A handler of its own that ends with
+`exit 130` does the same. A bare `exit` keeps the status of the last
+command before the signal, which can be 0: with
+`trap "echo cleaned up; exit" INT`, run after `true`, the script stops
+after the cleanup, with status 0.
 
 ## What bashq reports
 
@@ -172,7 +103,11 @@ accepts (`INT`, `SIGINT`, `int`, `2`; `TERM`, `15`), and bashq can read its
 whole handler: a string, parsed as bash, or a function of the file,
 followed into the functions of the file it calls. The handler runs at
 least one command that changes something (`rm`, `umount`, `docker`…), and
-nothing that ends the script. The finding is on the `trap`.
+nothing that ends the script. The finding is on the `trap`:
+
+```text
+build.sh:7:1 warning the handler of INT does not exit: after Ctrl-C the script goes on; trap the cleanup on EXIT only, or end the handler with exit 130 [signal-trap-without-exit]
+```
 
 ## What is not reported
 
@@ -202,16 +137,20 @@ nothing that ends the script. The finding is on the `trap`.
   [`trap-overwritten`](../trap-overwritten/README.md).
 
 A handler that re-raises the signal, or passes `TERM` on to the child the
-script waits for:
+script waits for. `reraise.sh` dies of `INT`, with status 130, before
+`build done`:
 
-```bash file=reraise.sh
+```bash
 #!/usr/bin/env bash
 trap 'rm -f lock; trap - INT; kill -INT $$' INT
 kill -INT $$
 echo "build done"
 ```
 
-```bash file=entrypoint.sh
+In `entrypoint.sh`, the child dies of the `TERM` passed on, and the
+script prints `child ended with 143`:
+
+```bash
 #!/usr/bin/env bash
 sleep 5 &
 child=$!
@@ -222,9 +161,10 @@ echo "child ended with $?"
 ```
 
 A handler that sets a variable, one that only prints, a `HUP` handler
-alone, and a handler set again right after:
+alone, and a handler set again right after. `flag.sh` runs step 1, then
+stops before step 2 with status 130:
 
-```bash file=flag.sh
+```bash
 #!/usr/bin/env bash
 stop=0
 trap 'rm -f lock; stop=1' INT
@@ -235,21 +175,29 @@ for step in 1 2 3; do
 done
 ```
 
-```bash file=prints.sh
+`prints.sh` prints `not now`, then `step done`, and succeeds: Ctrl-C is
+ignored there.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "not now" >&2' INT
 kill -INT $$
 echo "step done"
 ```
 
-```bash file=reload.sh
+`reload.sh` prints `reloaded`, then `serving`:
+
+```bash
 #!/usr/bin/env bash
 trap 'rm -f cache; echo "reloaded"' HUP
 kill -HUP $$
 echo "serving"
 ```
 
-```bash file=again.sh
+In `again.sh`, the `INT` handler is `exit 130`: the script runs the
+cleanup once, on `EXIT`, and ends with status 130.
+
+```bash
 #!/usr/bin/env bash
 cleanup() { rm -f lock; echo "cleaned up"; }
 trap cleanup EXIT INT
@@ -258,55 +206,14 @@ kill -INT $$
 echo "build done"
 ```
 
-```console
-$ bashq check --rule signal-trap-without-exit reraise.sh entrypoint.sh flag.sh prints.sh reload.sh again.sh
-✓ No issues (6 files, 1 function)
-$ bash reraise.sh; echo "exit status: $?"
-exit status: 130
-$ bash entrypoint.sh
-child ended with 143
-$ bash flag.sh; echo "exit status: $?"
-step 1
-stopped before step 2
-exit status: 130
-$ bash prints.sh; echo "exit status: $?"
-not now
-step done
-exit status: 0
-$ bash reload.sh
-reloaded
-serving
-$ bash again.sh; echo "exit status: $?"
-cleaned up
-exit status: 130
-```
+`trap ''` ignores the signal: after `trap '' INT`, a script goes on after
+`INT`, and succeeds. The resets, `trap - INT`, `trap INT` and
+`trap 2 15`, give it back its default, which kills the script, with
+status 130.
 
-`trap ''` ignores the signal; the resets give it back its default, which
-kills the script:
-
-```console
-$ bash -c "trap '' INT; kill -INT \$\$; echo 'went on'"; echo "exit status: $?"
-went on
-exit status: 0
-$ for reset in 'trap - INT' 'trap INT' 'trap 2 15'; do
->   bash -c "trap 'rm -f lock' INT TERM; $reset; kill -INT \$\$; echo 'went on'"; echo "$reset: exit status $?"
-> done
-trap - INT: exit status 130
-trap INT: exit status 130
-trap 2 15: exit status 130
-```
-
-A script goes on after `QUIT`, with or without a handler:
-
-```console
-$ bash -c 'kill -QUIT $$; echo "went on"'; echo "exit status: $?"
-went on
-exit status: 0
-$ bash -c 'trap "rm -f lock; echo handled" QUIT; kill -QUIT $$; echo "went on"'; echo "exit status: $?"
-handled
-went on
-exit status: 0
-```
+A script goes on after `QUIT`, with or without a handler: with none, bash
+ignores it; with `trap "rm -f lock; echo handled" QUIT`, the handler runs,
+then the script goes on, and succeeds.
 
 ## Resources
 

@@ -14,26 +14,15 @@ without a word: `rm -rf "$1/"` becomes `rm -rf /`.
 
 ### Noncompliant code example
 
-```bash file=lib/fs.sh
+```bash
 # Removes a directory and what it holds.
 fs::clean() {
   rm -rf "$1/"
 }
 ```
 
-The caller forgets the argument. No `rm` is run here: a function stands in
-for it and prints the command it would have run.
-
-```console
-$ bashq check --rule missing-arg-check lib/fs.sh
-lib/fs.sh:3:11 warning fs::clean reads $1 without checking that it was given: an empty value goes on silently; use ${1:?…}, a default ${1:-…}, or test $# [missing-arg-check]
-
-✗ 1 issue: missing-arg-check 1 (1 file, 1 function)
-$ bash -c 'rm() { echo "rm $*"; }; source lib/fs.sh; fs::clean; echo "went on"'; echo "exit status: $?"
-rm -rf /
-went on
-exit status: 0
-```
+When the caller forgets the argument, `fs::clean` runs `rm -rf /`, and the
+script goes on as if nothing happened, with status 0.
 
 ## How to fix it
 
@@ -43,7 +32,7 @@ script: bash then stops on a missing argument, with an error that names it.
 
 ### Compliant solution
 
-```bash file=lib/fs.sh
+```bash
 # Removes a directory and what it holds.
 fs::clean() {
   local dir="${1:?usage: fs::clean <dir>}"
@@ -51,34 +40,25 @@ fs::clean() {
 }
 ```
 
-```console
-$ bashq check --rule missing-arg-check lib/fs.sh
-✓ No issues (1 file, 1 function)
-$ bash -c 'rm() { echo "rm $*"; }; source lib/fs.sh; fs::clean; echo "went on"' || echo "failed"
-lib/fs.sh: line 3: 1: usage: fs::clean <dir>
-failed
-```
-
-bash stops before `rm`, with a failure, and says which argument is
-missing.
+Called with no argument, it stops before `rm`, with a failure, and bash
+says which argument is missing: `1: usage: fs::clean <dir>`.
 
 ## What bashq reports
 
 A function that reads `$1`, `$2`… without checking it. One finding per
-function, on the first parameter read unchecked:
+function, on the first parameter read unchecked. In `lib/copy.sh`:
 
-```bash file=lib/copy.sh
+```bash
 # Copies a file.
 fs::copy() {
   cp "$1" "$2"
 }
 ```
 
-```console
-$ bashq check --rule missing-arg-check lib/copy.sh
-lib/copy.sh:3:7 warning fs::copy reads $1 without checking that it was given: an empty value goes on silently; use ${1:?…}, a default ${1:-…}, or test $# [missing-arg-check]
+bashq reports `$1`, not `$2`:
 
-✗ 1 issue: missing-arg-check 1 (1 file, 1 function)
+```text
+lib/copy.sh:3:7 warning fs::copy reads $1 without checking that it was given: an empty value goes on silently; use ${1:?…}, a default ${1:-…}, or test $# [missing-arg-check]
 ```
 
 ## What is not reported
@@ -92,9 +72,11 @@ A parameter that is checked, by:
 
 Any use of `$#`, or a `shift`, counts as checking them all: the function
 looks at how many arguments it has. Each of these checks does see the
-missing argument (`${1:+…}` by expanding to nothing):
+missing argument: `required` stops with the error `1: missing`,
+`alternative` prints `[]` (`${1:+…}` expands to nothing), and each of the
+others prints `[missing]`.
 
-```bash file=checks.sh
+```bash
 # Each function says what it sees when its argument is missing.
 required() { echo "[${1:?missing}]"; }
 default() { echo "[${1:-missing}]"; }
@@ -110,35 +92,12 @@ test_equal_empty() { [[ $1 == "" ]] && echo "[missing]"; }
 count() { (($#)) && echo "[$1]" || echo "[missing]"; }
 ```
 
-```console
-$ bashq check --rule missing-arg-check checks.sh
-✓ No issues (1 file, 12 functions)
-$ bash -c 'source checks.sh
-> for f in default default_if_unset alternative test_z test_n test_bare \
->   test_single_n test_single_equal test_x_prefix test_equal_empty count; do
->   echo "$f: $("$f")"
-> done'
-default: [missing]
-default_if_unset: [missing]
-alternative: []
-test_z: [missing]
-test_n: [missing]
-test_bare: [missing]
-test_single_n: [missing]
-test_single_equal: [missing]
-test_x_prefix: [missing]
-test_equal_empty: [missing]
-count: [missing]
-$ bash -c 'source checks.sh; required; echo "went on"' || echo "failed"
-checks.sh: line 2: 1: missing
-failed
-```
-
 A file with `nounset` (`set -u`, or `-u` in the shebang) is not checked:
 the shell already stops on a missing argument, with an error that names
-it.
+it. Run, this script stops at `fs::clean` with `$1: unbound variable` and
+status 1, and never prints `went on`:
 
-```bash file=nounset.sh
+```bash
 #!/usr/bin/env bash
 set -u
 fs::clean() {
@@ -147,14 +106,6 @@ fs::clean() {
 rm() { echo "rm $*"; }
 fs::clean
 echo "went on"
-```
-
-```console
-$ bashq check --rule missing-arg-check nounset.sh
-✓ No issues (1 file, 2 functions)
-$ bash nounset.sh; echo "exit status: $?"
-nounset.sh: line 4: $1: unbound variable
-exit status: 1
 ```
 
 ## Resources

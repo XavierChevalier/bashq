@@ -51,6 +51,13 @@ test_the_fix_prints_its_usage_on_help_and_no_argument() {
   done
 }
 
+test_the_fix_runs_with_a_host_and_a_directory() {
+  capture bash "${FIXED}" db1 /var/lib
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "backing up /var/lib to db1"
+  assert "${STDERR}" empty
+}
+
 test_a_wrapper_that_execs_leaves_the_usage_to_the_program_it_runs() {
   SCRIPT="$(proof::write wrapper.sh <<'SH'
 #!/usr/bin/env bash

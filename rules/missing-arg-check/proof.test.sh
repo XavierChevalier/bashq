@@ -66,6 +66,38 @@ SH
   proof::silent missing-arg-check "${LIB}"
 }
 
+test_one_finding_per_function_on_the_first_parameter_read() {
+  LIB="$(proof::write lib/copy.sh <<'SH'
+# Copies a file.
+fs::copy() {
+  cp "$1" "$2"
+}
+SH
+)"
+  proof::check missing-arg-check "${LIB}"
+  assert "${STDOUT}" contains "copy.sh:3:7 warning fs::copy reads \$1 without checking"
+  assert "${STDOUT}" !contains "reads \$2"
+}
+
+test_a_script_with_set_u_stops_on_the_missing_argument() {
+  SCRIPT="$(proof::write nounset.sh <<'SH'
+#!/usr/bin/env bash
+set -u
+fs::clean() {
+  rm -rf "$1/"
+}
+rm() { echo "rm $*"; }
+fs::clean
+echo "went on"
+SH
+)"
+  proof::silent missing-arg-check "${SCRIPT}"
+  capture bash "${SCRIPT}"
+  assert "${STATUS}" == 1
+  assert "${STDERR}" contains "\$1: unbound variable"
+  assert "${STDOUT}" empty
+}
+
 # Each check of the "Not reported" list, in a function called with no
 # argument, then with one: bashq takes it as a check, and it does tell the
 # missing argument.

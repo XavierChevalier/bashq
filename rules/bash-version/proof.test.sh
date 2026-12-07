@@ -55,7 +55,7 @@ SH
   proof::silent bash-version "${SCRIPT}"
 }
 
-test_a_target_of_4_0_allows_it_and_latest_turns_the_rule_off() {
+test_a_target_of_4_0_allows_the_associative_array_not_epochseconds() {
   printf 'rules:\n  bash-version:\n    options: {target: "4.0"}\n' >.bashq.yaml
   proof::silent bash-version "${BAD}"
   SCRIPT="$(proof::write newer.sh <<'SH'
@@ -64,10 +64,17 @@ echo "${EPOCHSECONDS}"
 SH
 )"
   cp "${SCRIPT}" .
-  proof::check bash-version newer.sh
-  assert "${STDOUT}" contains "\$EPOCHSECONDS needs bash 5.0, newer than the 4.0 targeted"
+  proof::check bash-version "${BAD}" newer.sh
+  assert "${STDOUT}" contains "newer.sh:2:7 warning \$EPOCHSECONDS needs bash 5.0, newer than the 4.0 targeted"
+  assert "${STDOUT}" !contains "sync.sh"
+}
+
+test_a_target_bashq_cannot_read_stops_it_before_checking() {
   printf 'rules:\n  bash-version:\n    options: {target: latest}\n' >.bashq.yaml
-  proof::silent bash-version "${BAD}" newer.sh
+  proof::check bash-version "${BAD}"
+  assert "${STATUS}" == 2
+  assert "${STDOUT}" !contains "[bash-version]"
+  assert "${STDERR}" contains 'option target is "latest": want a bash version'
 }
 
 test_the_associative_array_and_the_case_fix_count_the_same() {

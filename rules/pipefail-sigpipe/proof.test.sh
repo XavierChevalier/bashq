@@ -5,76 +5,68 @@
 # readers of the "Reads to the end instead" column, and the writers that
 # write little, pass.
 #
-# The git log of the example is a fake git that prints a fix, then 200000
-# commits: no repository is needed. grep >/dev/null reading to the end is
-# GNU grep's behaviour; head -n -5 is GNU head's.
+# grep >/dev/null reading to the end is GNU grep's behaviour; head -n -5 is
+# GNU head's.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
 before_each() {
+  # The history holds the fix on its first line, then many more lines.
   BAD="$(proof::write release.sh <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
-release() { echo "released"; }
-# Releases when a fix landed.
-if git log --oneline | grep -q fix; then release; else echo "no fix"; fi
-first=$(find . -name '*.log' | head -n 1)
-echo "first log: ${first}"
+history() { echo "fix: the crash on start"; seq 1 100000; }
+if history | grep -q fix; then
+  echo "releasing the fix"
+else
+  echo "no fix to release"
+fi
+first=$(history | head -n 1)
+echo "first: $first"
 SH
 )"
   FIXED="$(proof::write fixed/release.sh <<'SH'
 #!/usr/bin/env bash
 set -euo pipefail
-release() { echo "released"; }
-# Releases when a fix landed.
-if git log --oneline | grep fix >/dev/null; then release; else echo "no fix"; fi
-first=$(find . -name '*.log' | sed -n 1p)
-echo "first log: ${first}"
+history() { echo "fix: the crash on start"; seq 1 100000; }
+if history | grep fix >/dev/null; then
+  echo "releasing the fix"
+else
+  echo "no fix to release"
+fi
+first=$(history | sed -n 1p)
+echo "first: $first"
 SH
 )"
-  local bin
-  bin="$(test::tmp_dir)"
-  # One writer, sed: a short output is written at once, when sed ends.
-  printf '#!/bin/sh\nseq -f "def456 commit %%g" "${COMMITS:-200000}" | sed "1i abc123 fix the parser"\n' >"${bin}/git"
-  chmod +x "${bin}/git"
-  PATH="${bin}:${PATH}"
   cd "$(test::tmp_dir)"
-}
-
-# _logs: makes 3000 logs; find prints about 130 KiB of their names.
-_logs() {
-  # shellcheck disable=SC2046 # one word per name
-  touch $(seq -f 'build-output-of-the-nightly-job-%06g.log' 3000)
 }
 
 test_bashq_reports_the_readers_that_stop_early() {
   proof::check pipefail-sigpipe "${BAD}"
-  assert "${STDOUT}" contains "release.sh:5:24 warning grep -q stops reading at the first match: git gets SIGPIPE when its output is long, and pipefail fails the pipeline"
-  assert "${STDOUT}" contains "release.sh:6:32 warning head"
+  assert "${STDOUT}" contains "release.sh:4:14 warning grep -q stops reading at the first match: history gets SIGPIPE when its output is long, and pipefail fails the pipeline"
+  assert "${STDOUT}" contains "release.sh:9:19 warning head stops reading after its first lines: history gets SIGPIPE"
   proof::silent pipefail-sigpipe "${FIXED}"
 }
 
 test_grep_q_takes_the_else_branch_and_head_stops_the_set_e_script() {
-  _logs
   capture bash "${BAD}"
-  assert "${STDOUT}" == "no fix"
+  assert "${STDOUT}" == "no fix to release"
   assert "${STATUS}" == 141
 }
 
 test_the_readers_that_read_to_the_end_pass() {
-  _logs
   capture bash "${FIXED}"
   assert "${STATUS}" == 0
-  assert "${STDOUT}" matches '^released
-first log: \./build-output-of-the-nightly-job-[0-9]{6}\.log$'
+  assert "${STDOUT}" == "releasing the fix
+first: fix: the crash on start"
 }
 
 test_a_short_output_fits_in_the_pipe_and_passes() {
-  touch one.log
-  COMMITS=10 capture bash "${BAD}"
+  capture bash -o pipefail -c 'echo "fix: the crash" | grep -q fix'
   assert "${STATUS}" == 0
-  assert "${STDOUT}" == "released
-first log: ./one.log"
+  capture bash -o pipefail -c 'seq 1 10 | head -n 1'
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "1"
 }
 
 test_a_short_output_written_in_pieces_fails_at_times() {
@@ -82,8 +74,8 @@ test_a_short_output_written_in_pieces_fails_at_times() {
   assert "${STATUS}" == 141
 }
 
-test_seq_1000000_head_n_1_prints_141() {
-  capture bash -c 'set -o pipefail; seq 1000000 | head -n 1; echo $?'
+test_seq_100000_head_n_1_prints_141() {
+  capture bash -c 'set -o pipefail; seq 1 100000 | head -n 1; echo $?'
   assert "${STDOUT}" == "1
 141"
 }

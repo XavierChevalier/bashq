@@ -64,7 +64,10 @@ cleaned up"
 test_after_term_the_script_goes_on_too() {
   capture env SIGNAL=TERM bash "${BAD}"
   assert "${STATUS}" == 0
-  assert "${STDOUT}" contains "build done"
+  assert "${STDOUT}" == "cleaned up
+step 2 without the work directory
+build done
+cleaned up"
 }
 
 test_set_e_does_not_stop_it_when_the_signal_interrupts_nothing() {

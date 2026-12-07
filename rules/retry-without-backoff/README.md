@@ -15,21 +15,7 @@ failed together retry together: the wait should grow with each try.
 
 ### Noncompliant code example
 
-<!--
-A service that is down: a curl that always fails, and a sleep that only
-writes the time it was asked to wait to waits.log, so that the loops take
-no time and need no network.
-
-```bash run
-mkdir -p stubs
-printf '#!/bin/sh\nexit 7\n' >stubs/curl
-printf '#!/bin/sh\necho "$1" >>"%s/waits.log"\n' "$PWD" >stubs/sleep
-chmod +x stubs/curl stubs/sleep
-PATH="$PWD/stubs:$PATH"
-```
--->
-
-```bash file=deploy-check.sh
+```bash
 #!/usr/bin/env bash
 # Waits for the new version to answer.
 url="${1:?usage: deploy-check.sh <url>}"
@@ -40,21 +26,8 @@ for attempt in 1 2 3 4 5; do
 done
 ```
 
-The service is down, as it would be while it struggles: here a `curl`
-that always fails stands in for it, and a `sleep` that writes how long it
-was asked to wait instead of waiting.
-
-```console
-$ bashq check --rule retry-without-backoff deploy-check.sh
-deploy-check.sh:7:3 note retry waits a constant 2 between tries: it hammers a service that struggles; back off, sleep $((2 ** attempt)) [retry-without-backoff]
-
-✗ 1 issue: retry-without-backoff 1 (1 file, 0 functions)
-$ bash deploy-check.sh http://127.0.0.1:1/health | tail -n 1; paste -sd ' ' waits.log
-try 5
-2 2 2 2 2
-```
-
-Five tries, two seconds apart, whatever happens to the service.
+While the service is down, as it would be while it struggles, the script
+makes five tries, two seconds apart, whatever happens to the service.
 
 ## How to fix it
 
@@ -64,7 +37,7 @@ Bound the whole wait with the number of tries, and add some randomness
 
 ### Compliant solution
 
-```bash file=deploy-check.sh
+```bash
 #!/usr/bin/env bash
 # Waits for the new version to answer.
 url="${1:?usage: deploy-check.sh <url>}"
@@ -75,24 +48,24 @@ for attempt in 1 2 3 4 5; do
 done
 ```
 
-```console
-$ rm -f waits.log
-$ bashq check --rule retry-without-backoff deploy-check.sh
-✓ No issues (1 file, 0 functions)
-$ bash deploy-check.sh http://127.0.0.1:1/health | tail -n 1; paste -sd ' ' waits.log
-try 5
-2 4 8 16 32
-```
-
-The wait doubles after each try.
+Against the same service that is down, the waits are 2, 4, 8, 16 and 32
+seconds: the wait doubles after each try.
 
 ## What bashq reports
 
 A retry loop runs until a command succeeds: `until cmd; do …`, or any loop
 with a `break` inside. Its `sleep` with a literal duration (`2`, `0.5`,
-`5s`) is reported.
+`5s`) is reported:
 
-```bash file=until.sh
+```text
+deploy-check.sh:7:3 note retry waits a constant 2 between tries: it hammers a service that struggles; back off, sleep $((2 ** attempt)) [retry-without-backoff]
+```
+
+This `until` loop is a retry too: bashq reports its `sleep 0.5`, and
+against a service that is down, it waits 0.5 seconds before each new try,
+then gives up with status 1.
+
+```bash
 #!/usr/bin/env bash
 tries=0
 until curl -fsS "${1:?usage: until.sh <url>}"; do
@@ -100,17 +73,6 @@ until curl -fsS "${1:?usage: until.sh <url>}"; do
   (( tries < 3 )) || exit 1
   sleep 0.5
 done
-```
-
-```console
-$ rm -f waits.log
-$ bashq check --rule retry-without-backoff until.sh
-until.sh:6:3 note retry waits a constant 0.5 between tries: it hammers a service that struggles; back off, sleep $((2 ** attempt)) [retry-without-backoff]
-
-✗ 1 issue: retry-without-backoff 1 (1 file, 0 functions)
-$ bash until.sh http://127.0.0.1:1/health; echo "exit status: $?"; paste -sd ' ' waits.log
-exit status: 1
-0.5 0.5
 ```
 
 ## What is not reported
@@ -122,7 +84,7 @@ exit status: 1
   does not retry, and runs its rounds whatever the command in it does;
 - a `sleep` in an inner loop: it belongs to that loop.
 
-```bash file=pace.sh
+```bash
 #!/usr/bin/env bash
 i=0
 while [[ ${i} -lt 3 ]]; do
@@ -136,17 +98,8 @@ until [[ -f ready ]]; do
 done
 ```
 
-```console
-$ rm -f waits.log
-$ bashq check --rule retry-without-backoff pace.sh
-✓ No issues (1 file, 0 functions)
-$ bash pace.sh http://127.0.0.1:1/health; echo "exit status: $?"; paste -sd ' ' waits.log
-exit status: 0
-1 1 1 1
-```
-
 The first loop runs its three rounds whatever `curl` does: it does not
-stop on success, it paces.
+stop on success, it paces. The second waits until `ready` exists.
 
 ## Resources
 

@@ -16,15 +16,7 @@ a success, and the CI job that runs the script stays green.
 
 ### Noncompliant code example
 
-<!--
-mktemp makes its files here.
-
-```bash run
-export TMPDIR="$PWD"
-```
--->
-
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 set -e
 tmp="$(mktemp -d)"
@@ -34,17 +26,8 @@ false
 echo "built"
 ```
 
-```console
-$ bashq check --rule exit-trap-status build.sh
-build.sh:4:24 warning exit 0 in the EXIT trap replaces the script's status: a failed run exits 0; save the status first, rc=$?, and exit "$rc" [exit-trap-status]
-
-✗ 1 issue: exit-trap-status 1 (1 file, 0 functions)
-$ bash build.sh && echo "deploying"
-building
-deploying
-```
-
-The build failed, yet the script exits with 0, so `&&` deploys.
+The build fails at `false`, yet the script exits with 0, so
+`bash build.sh && echo "deploying"` deploys.
 
 ## How to fix it
 
@@ -55,7 +38,7 @@ so with a [disable comment](../../docs/disable.md) and its reason.
 
 ### Compliant solution
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 set -e
 tmp="$(mktemp -d)"
@@ -70,122 +53,35 @@ false
 echo "built"
 ```
 
-```console
-$ bashq check --rule exit-trap-status build.sh
-✓ No issues (1 file, 1 function)
-$ bash build.sh && echo "deploying"; echo "exit status: $?"
-building
-exit status: 1
-```
+The script now exits with the status of the failure, 1, and
+`bash build.sh && echo "deploying"` does not deploy.
 
 ## What bashq reports
 
-What a script exits with, by what its EXIT trap does. Each line of
-`traps.txt` is a trap set in a `set -e` script that then fails with 3:
+What a script exits with, by what its EXIT trap does, when the trap is
+set in a `set -e` script that then fails with 3:
 
-```bash file=traps.txt
-trap 'rm -f "$lock"' EXIT
-trap 'rm -f "$lock"; true' EXIT
-trap 'v=$(exit 0)' EXIT
-trap 'rm -f "$lock"; false' EXIT
-set +e; trap 'rm -f "$lock"; false' EXIT
-trap 'rm -f "$lock"; exit' EXIT
-cleanup() { rm -f "$lock"; exit; }; trap cleanup EXIT
-trap 'rm -f "$lock"; exit 0' EXIT
-trap 'rm -f "$lock"; exit "0"' EXIT
-trap 'rm -f "$lock"; exit 256' EXIT
-cleanup() { rm -f "$lock"; exit 0; }; trap cleanup EXIT
-trap 'rm -f "$lock"; exit 1' EXIT
-trap 'exit $?' EXIT
-trap 'rm -f "$lock"; exit $?' EXIT
-trap "rm -f $lock; exit $?" EXIT
-trap "rm -f \$lock; exit \$?" EXIT
-trap "exit \$?" EXIT
-trap 'rc=$?; rm -f "$lock"; exit "$rc"' EXIT
-cleanup() { local rc=$?; rm -f "$lock"; exit "$rc"; }; trap cleanup EXIT
-cleanup() { rm -f "$lock"; return 0; }; trap cleanup EXIT
-cleanup() { rm -f "$lock"; return 1; }; trap cleanup EXIT
-set +e; cleanup() { rm -f "$lock"; return 1; }; trap cleanup EXIT
-trap 'rm -f "$lock"; (exit 0)' EXIT
-trap 'rm -f "$lock"; v=$(exit 0)' EXIT
-trap 'rm -f "$lock"; exit 0 | cat' EXIT
-trap 'rm -f "$lock"; exit 0 & wait' EXIT
-cleanup() { rm -f "$lock"; (( $1 == 0 )) && exit 0; }; trap 'cleanup $?' EXIT
-trap 'rm -f "$lock" || exit $?' EXIT
-(exit 5) & pid=$!; trap 'wait "$pid"; exit $?' EXIT
-```
-
-`run` writes the script around a trap, with `fail` or the command given
-as its last command, runs it, and prints the status it exits with and what
-bashq says of it:
-
-```console
-$ run() {
->   printf '%s\n' '#!/usr/bin/env bash' 'set -e' 'lock="$(mktemp)"' \
->     'fail() { return 3; }' "$1" "${2:-fail} || exit" 'echo "not reached"' >trap.sh
->   bash trap.sh >/dev/null 2>&1
->   local status=$? verdict=silent
->   bashq check --rule exit-trap-status trap.sh >/dev/null || verdict=reported
->   printf '%-3s %-9s %s\n' "$status" "$verdict" "$1"
-> }
-$ while IFS= read -r trap; do run "$trap"; done <traps.txt
-3   silent    trap 'rm -f "$lock"' EXIT
-3   silent    trap 'rm -f "$lock"; true' EXIT
-3   silent    trap 'v=$(exit 0)' EXIT
-1   silent    trap 'rm -f "$lock"; false' EXIT
-3   silent    set +e; trap 'rm -f "$lock"; false' EXIT
-3   silent    trap 'rm -f "$lock"; exit' EXIT
-3   silent    cleanup() { rm -f "$lock"; exit; }; trap cleanup EXIT
-0   reported  trap 'rm -f "$lock"; exit 0' EXIT
-0   reported  trap 'rm -f "$lock"; exit "0"' EXIT
-0   reported  trap 'rm -f "$lock"; exit 256' EXIT
-0   reported  cleanup() { rm -f "$lock"; exit 0; }; trap cleanup EXIT
-1   silent    trap 'rm -f "$lock"; exit 1' EXIT
-3   silent    trap 'exit $?' EXIT
-0   reported  trap 'rm -f "$lock"; exit $?' EXIT
-0   reported  trap "rm -f $lock; exit $?" EXIT
-0   reported  trap "rm -f \$lock; exit \$?" EXIT
-3   silent    trap "exit \$?" EXIT
-3   silent    trap 'rc=$?; rm -f "$lock"; exit "$rc"' EXIT
-3   silent    cleanup() { local rc=$?; rm -f "$lock"; exit "$rc"; }; trap cleanup EXIT
-3   silent    cleanup() { rm -f "$lock"; return 0; }; trap cleanup EXIT
-1   silent    cleanup() { rm -f "$lock"; return 1; }; trap cleanup EXIT
-3   silent    set +e; cleanup() { rm -f "$lock"; return 1; }; trap cleanup EXIT
-3   silent    trap 'rm -f "$lock"; (exit 0)' EXIT
-3   silent    trap 'rm -f "$lock"; v=$(exit 0)' EXIT
-3   silent    trap 'rm -f "$lock"; exit 0 | cat' EXIT
-3   silent    trap 'rm -f "$lock"; exit 0 & wait' EXIT
-1   silent    cleanup() { rm -f "$lock"; (( $1 == 0 )) && exit 0; }; trap 'cleanup $?' EXIT
-3   silent    trap 'rm -f "$lock" || exit $?' EXIT
-5   silent    (exit 5) & pid=$!; trap 'wait "$pid"; exit $?' EXIT
-```
-
-| In the EXIT trap | The script exits with |
-| --- | --- |
-| no `exit` | 3: bash restores the status after the trap, whatever its last command returned (under `set -e`, a command that fails in the trap ends it with its own status) |
-| `exit` alone, in the trap or in a function it calls | 3: in an EXIT trap, bash takes the status from before the trap, as POSIX requires |
-| `exit 0` | 0 |
-| `exit 1` | 1, and 1 for a run that succeeded too |
-| `exit $?` as the first command | 3 |
-| `exit $?` after another command: `rm -f "$lock"; exit $?` | the status of that command: 0 |
-| `exit $?` in double quotes: `trap "rm -f $lock; exit $?" EXIT` | the `$?` of when `trap` ran, expanded then: 0 |
-| `rc=$?` or `local rc=$?` first, then `exit "$rc"` | 3 |
-| `return 0` in the handler function | 3: `return` leaves the function, not the script |
-| `return 1` in the handler function | 3; under `set -e`, 1: the call of the handler fails, as any command that fails in the trap |
-| `exit 0` in `( … )`, `$( … )`, a pipeline or `&` | 3: the exit leaves the subshell |
+| In the EXIT trap | The script exits with | Reported |
+| --- | --- | --- |
+| no `exit`: `rm -f "$lock"`, `rm -f "$lock"; true` | 3: bash restores the status after the trap, whatever its last command returned | no |
+| a command that fails, `rm -f "$lock"; false` | 1 under `set -e`, which ends the trap with its status; 3 without | no |
+| `exit` alone, in the trap or in a function it calls | 3: in an EXIT trap, bash takes the status from before the trap, as POSIX requires | no |
+| `exit 0`, `exit "0"`, `exit 256`, in the trap or in a function it calls | 0 | yes |
+| `exit 1` | 1, and 1 for a run that succeeded too | no |
+| `exit $?` as the first command, `trap 'exit $?' EXIT` or `trap "exit \$?" EXIT` | 3 | no |
+| `exit $?` after another command: `rm -f "$lock"; exit $?` | the status of that command: 0 | yes |
+| `exit $?` in double quotes: `trap "rm -f $lock; exit $?" EXIT`, or `\$?` after another command | the `$?` of when `trap` ran, expanded then, or of the command before: 0 | yes |
+| `rc=$?` or `local rc=$?` first, then `exit "$rc"` | 3 | no |
+| `return 0` in the handler function | 3: `return` leaves the function, not the script | no |
+| `return 1` in the handler function | 3; under `set -e`, 1: the call of the handler fails, as any command that fails in the trap | no |
+| `exit 0` in `( … )`, `$( … )`, a pipeline or `&` | 3: the exit leaves the subshell | no |
+| `exit 0` under a condition on the status: `trap 'cleanup $?' EXIT`, then `(( $1 == 0 )) && exit 0` | 1 under `set -e`: the test fails, and so does the call | no |
+| `rm -f "$lock" \|\| exit $?` | 3: it only exits when the cleanup fails | no |
+| `wait "$pid"; exit $?`, for a job that exits 5 | 5: `wait` hands on the job's status | no |
 
 The runs that succeed, with `true` as the last command: `exit 1` fails
-them, the saved status keeps their success, and an `exit 0` under a
-condition that reads the status exits 0 only then:
-
-```console
-$ run "trap 'rm -f \"\$lock\"; exit 1' EXIT" true
-1   silent    trap 'rm -f "$lock"; exit 1' EXIT
-$ run 'cleanup() { local rc=$?; rm -f "$lock"; exit "$rc"; }; trap cleanup EXIT' true
-0   silent    cleanup() { local rc=$?; rm -f "$lock"; exit "$rc"; }; trap cleanup EXIT
-$ run 'cleanup() { rm -f "$lock"; (( $1 == 0 )) && exit 0; }; trap '\''cleanup $?'\'' EXIT' true
-0   silent    cleanup() { rm -f "$lock"; (( $1 == 0 )) && exit 0; }; trap 'cleanup $?' EXIT
-```
+them, with 1; the saved status keeps their success, 0; and an `exit 0`
+under a condition that reads the status exits 0 only then.
 
 Reported, in the trap's action and in the functions of the file it calls,
 directly or not: the forms that turn a failure into a success.
@@ -201,19 +97,16 @@ directly or not: the forms that turn a failure into a success.
 
 A trap counts when it is on `EXIT` or `0`, alone or with other signals
 (`trap '…' INT TERM EXIT`), wherever it is set, in a function or a
-subshell. Bash refuses `SIGEXIT`: that trap is never set.
-
-```console
-$ run "trap 'echo trap ran; exit 0' SIGEXIT || echo refused"
-3   silent    trap 'echo trap ran; exit 0' SIGEXIT || echo refused
-$ bash trap.sh; echo "exit status: $?"
-…trap: SIGEXIT: invalid signal specification
-refused
-exit status: 3
-```
+subshell. Bash refuses `SIGEXIT`: the `trap` fails with
+`trap: SIGEXIT: invalid signal specification`, the trap is never set, and
+the script keeps its status.
 
 The finding points at the `exit`, in the trap string or in the function;
-an exit that several traps run is reported once.
+an exit that several traps run is reported once:
+
+```text
+build.sh:4:24 warning exit 0 in the EXIT trap replaces the script's status: a failed run exits 0; save the status first, rc=$?, and exit "$rc" [exit-trap-status]
+```
 
 ## What is not reported
 
@@ -234,20 +127,13 @@ an exit that several traps run is reported once.
 - a trap whose action bashq cannot read: a variable (`trap "$on_exit" EXIT`),
   a function of another file, a `$'…'` string.
 
-The rows of the table above prove the first ones. An `INT` trap that exits
-130:
+The rows of the table above show the first ones. An `INT` trap that exits
+130, as this one does, is right:
 
-```bash file=int.sh
+```bash
 #!/usr/bin/env bash
 trap 'rm -f lock; exit 130' INT
 kill -INT $$
-```
-
-```console
-$ bashq check --rule exit-trap-status int.sh
-✓ No issues (1 file, 0 functions)
-$ bash int.sh; echo "exit status: $?"
-exit status: 130
 ```
 
 ## Resources

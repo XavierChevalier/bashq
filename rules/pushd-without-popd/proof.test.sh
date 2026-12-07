@@ -56,6 +56,7 @@ test_the_caller_is_left_in_another_directory() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "${PWD}/src"
   # The caller's relative path now points into src.
+  assert src/out.txt exists
   assert src/build.log exists
   assert build.log !exists
 }

@@ -16,7 +16,7 @@ in the wrong place.
 
 ### Noncompliant code example
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 top="$PWD"
 build() {
@@ -29,19 +29,8 @@ echo "done" >build.log
 echo "ends in: .${PWD#"$top"}"
 ```
 
-```console
-$ bashq check --rule pushd-without-popd build.sh
-build.sh:4:3 warning pushd with no popd: the caller is left in another directory; popd before returning, or cd in a subshell [pushd-without-popd]
-
-✗ 1 issue: pushd-without-popd 1 (1 file, 1 function)
-$ bash build.sh
-ends in: ./src
-$ ls src
-build.log
-out.txt
-```
-
-The script ends in `src`, and its `build.log` went there with it.
+The script ends in `src`, where `build` left it: `out.txt` and the
+script's own `build.log` are both written in `src`.
 
 ## How to fix it
 
@@ -51,7 +40,10 @@ directory in a subshell, which cannot leak: `( cd "$dir" && make )`.
 
 ### Compliant solution
 
-```bash file=build.sh
+With `popd`, the script ends where it started: `out.txt` is in `src`,
+`build.log` beside the script.
+
+```bash
 #!/usr/bin/env bash
 top="$PWD"
 build() {
@@ -65,20 +57,9 @@ echo "done" >build.log
 echo "ends in: .${PWD#"$top"}"
 ```
 
-```console
-$ rm -rf src build.log
-$ bashq check --rule pushd-without-popd build.sh
-✓ No issues (1 file, 1 function)
-$ bash build.sh
-ends in: .
-$ ls src; ls build.log
-out.txt
-build.log
-```
+The same with `cd` in a subshell, which leaves the script where it was:
 
-The same with `cd` in a subshell:
-
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 top="$PWD"
 build() {
@@ -90,24 +71,13 @@ echo "done" >build.log
 echo "ends in: .${PWD#"$top"}"
 ```
 
-```console
-$ rm -rf src build.log
-$ bashq check --rule pushd-without-popd build.sh
-✓ No issues (1 file, 1 function)
-$ bash build.sh
-ends in: .
-$ ls src; ls build.log
-out.txt
-build.log
-```
-
 ## What bashq reports
 
 Each function, and the code outside functions, is counted on its own. The
 `pushd` calls left over are reported: with two `pushd` and one `popd`, the
-second, the one the `popd` does not undo.
+second, the one the `popd` does not undo. In `nested.sh`:
 
-```bash file=nested.sh
+```bash
 #!/usr/bin/env bash
 top="$PWD"
 mkdir -p a/b
@@ -117,13 +87,10 @@ popd >/dev/null
 echo "ends in: .${PWD#"$top"}"
 ```
 
-```console
-$ bashq check --rule pushd-without-popd nested.sh
-nested.sh:5:1 warning pushd with no popd: the caller is left in another directory; popd before returning, or cd in a subshell [pushd-without-popd]
+bashq reports the `pushd b` of line 5:
 
-✗ 1 issue: pushd-without-popd 1 (1 file, 0 functions)
-$ bash nested.sh
-ends in: ./a
+```text
+nested.sh:5:1 warning pushd with no popd: the caller is left in another directory; popd before returning, or cd in a subshell [pushd-without-popd]
 ```
 
 The script ends one directory down, in `a`, where the first `pushd` left

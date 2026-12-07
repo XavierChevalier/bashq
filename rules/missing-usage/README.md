@@ -15,25 +15,15 @@ succeeds.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 host="$1"
 dir="$2"
 echo "backing up ${dir} to ${host}"
 ```
 
-```console
-$ bashq check --rule missing-usage backup.sh
-backup.sh:1 warning script takes arguments and says nowhere how to call it: print a usage on -h, --help and bad arguments [missing-usage]
-
-✗ 1 issue: missing-usage 1 (1 file, 0 functions)
-$ bash backup.sh --help; echo "exit status: $?"
-backing up  to --help
-exit status: 0
-$ bash backup.sh; echo "exit status: $?"
-backing up  to
-exit status: 0
-```
+`backup.sh --help` prints `backing up  to --help`, and `backup.sh` with no
+argument `backing up  to`: both succeed, with status 0.
 
 ## How to fix it
 
@@ -42,7 +32,7 @@ standard error, and exit 2 on bad arguments.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 usage() { echo "usage: backup.sh [-n] <host> <dir>" >&2; }
 [[ $# -eq 2 ]] || { usage; exit 2; }
@@ -51,22 +41,10 @@ dir="$2"
 echo "backing up ${dir} to ${host}"
 ```
 
-```console
-$ bashq check --rule missing-usage backup.sh
-✓ No issues (1 file, 1 function)
-$ bash backup.sh --help; echo "exit status: $?"
-usage: backup.sh [-n] <host> <dir>
-exit status: 2
-$ bash backup.sh; echo "exit status: $?"
-usage: backup.sh [-n] <host> <dir>
-exit status: 2
-$ bash backup.sh db1; echo "exit status: $?"
-usage: backup.sh [-n] <host> <dir>
-exit status: 2
-$ bash backup.sh db1 /var/lib; echo "exit status: $?"
-backing up /var/lib to db1
-exit status: 0
-```
+With `--help`, no argument or one argument, it prints
+`usage: backup.sh [-n] <host> <dir>` on standard error and exits 2. With a
+host and a directory, `backup.sh db1 /var/lib`, it prints
+`backing up /var/lib to db1` and succeeds.
 
 ## What bashq reports
 
@@ -74,36 +52,25 @@ A script, a file with a shebang, that takes arguments and says nowhere how
 to call it. It takes arguments when its top level, or its `main` function,
 reads `$1`… or `$#`, calls `shift`, or `getopts`. It says how to call it
 when its text holds `usage` (in any case), `--help` or a `-h` option, or
-`getopts` handles `h`. The finding is on line 1.
+`getopts` handles `h`. The finding is on line 1:
+
+```text
+backup.sh:1 warning script takes arguments and says nowhere how to call it: print a usage on -h, --help and bad arguments [missing-usage]
+```
 
 ## What is not reported
 
 A wrapper that hands `"$@"` to `exec` leaves the usage to the program it
-runs:
+runs. Here, `wrapper.sh --help` prints the usage of `cat`:
 
-```bash file=wrapper.sh
+```bash
 #!/usr/bin/env bash
 export LC_ALL=C
 echo "cat of $# files" >&2
 exec cat "$@"
 ```
 
-```console
-$ bashq check --rule missing-usage wrapper.sh
-✓ No issues (1 file, 0 functions)
-$ bash wrapper.sh --help 2>&1 | grep -q 'sage: cat' && echo "cat printed its usage"
-cat printed its usage
-```
-
-Without `exec`, the same script is reported:
-
-```console
-$ sed 's/^exec //' wrapper.sh >no-exec.sh
-$ bashq check --rule missing-usage no-exec.sh
-no-exec.sh:1 warning script takes arguments and says nowhere how to call it: print a usage on -h, --help and bad arguments [missing-usage]
-
-✗ 1 issue: missing-usage 1 (1 file, 0 functions)
-```
+Without `exec`, the same script is reported.
 
 ## Resources
 

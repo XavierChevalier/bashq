@@ -15,18 +15,7 @@ directory stays behind, run after run.
 
 ### Noncompliant code example
 
-<!--
-mktemp makes its directory here; ./server runs until it is stopped (5 s
-at most), quietly.
-
-```bash run
-export TMPDIR="$PWD"
-printf '#!/bin/sh\nexec >/dev/null 2>&1\nsleep 5\n' >server
-chmod +x server
-```
--->
-
-```bash file=serve.sh
+```bash
 #!/usr/bin/env bash
 # Serves a temporary directory.
 tmp="$(mktemp -d)"
@@ -44,19 +33,9 @@ sleep 0.2 # serves for a while
 echo "serving"
 ```
 
-```console
-$ bashq check --rule trap-overwritten serve.sh
-serve.sh:10:3 warning this trap on EXIT replaces the one at line 5: its handler never runs; set one trap that calls both cleanups [trap-overwritten]
-
-✗ 1 issue: trap-overwritten 1 (1 file, 1 function)
-$ bash serve.sh; echo "exit status: $?"
-serving
-exit status: 0
-$ [[ -d $(<tmp.path) ]] && echo "the temporary directory is still there"
-the temporary directory is still there
-```
-
-The second trap stopped the server, but nothing removed the directory.
+The script prints `serving` and succeeds. When it exits, the second trap
+stops the server, but nothing removes the temporary directory: it is still
+there, as `tmp.path` says.
 
 ## How to fix it
 
@@ -67,7 +46,7 @@ for one step of the script, say so with a reset first: `trap - ERR`, then
 
 ### Compliant solution
 
-```bash file=serve.sh
+```bash
 #!/usr/bin/env bash
 # Serves a temporary directory.
 tmp="$(mktemp -d)"
@@ -88,22 +67,7 @@ sleep 0.2 # serves for a while
 echo "serving"
 ```
 
-```console
-$ bashq check --rule trap-overwritten serve.sh
-✓ No issues (1 file, 2 functions)
-$ bash serve.sh; echo "exit status: $?"
-serving
-exit status: 0
-$ [[ -d $(<tmp.path) ]] || echo "the temporary directory is removed"
-the temporary directory is removed
-```
-
-Both servers were stopped by a trap:
-
-```console requires=pgrep
-$ sleep 0.1; pgrep -f -- "--dir $PWD/" >/dev/null || echo "no server left"
-no server left
-```
+The one trap stops the server and removes the directory.
 
 ## What bashq reports
 
@@ -114,7 +78,11 @@ on the same signal before it, in the same run. bashq follows the run as
 bash does: from the top level of the file into the functions of the file
 it calls, in the order they run, not in the order they are written. A
 function the file never calls, a library's, is followed on its own. One
-finding per trap, on the first signal it replaces.
+finding per trap, on the first signal it replaces:
+
+```text
+serve.sh:10:3 warning this trap on EXIT replaces the one at line 5: its handler never runs; set one trap that calls both cleanups [trap-overwritten]
+```
 
 A `RETURN` trap is compared only while the function that set the first
 one still runs: in the same function, or in a function it calls. Two
@@ -122,7 +90,11 @@ functions that each set a `RETURN` trap for their own cleanup do not
 replace each other: each handler runs when its function returns. `DEBUG`
 is not followed.
 
-```bash file=return.sh
+In this script, each call of a function prints its work, then its own cleanup:
+`first works`, `first cleans`, `second works`, `second cleans`,
+`first works`, `first cleans`.
+
+```bash
 #!/usr/bin/env bash
 first() {
   trap 'echo "first cleans"' RETURN
@@ -135,18 +107,6 @@ second() {
 first
 second
 first
-```
-
-```console
-$ bashq check --rule trap-overwritten return.sh
-✓ No issues (1 file, 2 functions)
-$ bash return.sh
-first works
-first cleans
-second works
-second cleans
-first works
-first cleans
 ```
 
 ## What is not reported
@@ -174,9 +134,13 @@ first cleans
   the function the other one runs in; two calls of one function are not
   compared with each other.
 
-Each of these keeps, restores or never loses the handler that matters:
+Each of these keeps, restores or never loses the handler that matters.
 
-```bash file=reset.sh
+`reset.sh` drops its `EXIT` handler, then ignores `INT`: the `kill -INT`
+does not stop it, and it ends with `INT ignored` and status 0, with no
+handler run.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "exit handler"' EXIT
 trap - EXIT
@@ -186,7 +150,10 @@ kill -INT $$
 echo "INT ignored"
 ```
 
-```bash file=chain.sh
+`chain.sh` runs both handlers at the exit: `stop server`, then
+`cleanup`.
+
+```bash
 #!/usr/bin/env bash
 cleanup() { echo "cleanup"; }
 stop_server() { echo "stop server"; }
@@ -194,7 +161,10 @@ trap cleanup EXIT
 trap 'stop_server; cleanup' EXIT
 ```
 
-```bash file=back.sh
+`back.sh` changes the handler for one step, then puts `cleanup` back: it
+prints `step`, then `cleanup` at the exit.
+
+```bash
 #!/usr/bin/env bash
 cleanup() { echo "cleanup"; }
 trap cleanup EXIT
@@ -203,7 +173,11 @@ echo "step"
 trap cleanup EXIT
 ```
 
-```bash file=chain-p.sh
+`chain-p.sh` reads the handler in force with `trap -p EXIT`, which prints
+`trap -- 'echo "first cleanup"' EXIT`, and chains it: at the exit, it
+prints `second cleanup`, then `first cleanup`.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "first cleanup"' EXIT
 trap -p EXIT
@@ -213,7 +187,12 @@ old="${old%"' EXIT"}"
 trap "echo 'second cleanup'; ${old}" EXIT
 ```
 
-```bash file=subshell.sh
+In `subshell.sh`, each subshell runs its own handler when it ends:
+`subshell cleanup`, `substitution cleanup`, `pipeline cleanup` and
+`background cleanup` come as each one ends, and `main cleanup` comes last,
+after `main goes on`, when the script exits.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "main cleanup"' EXIT
 ( trap 'echo "subshell cleanup"' EXIT; echo "in subshell" )
@@ -225,7 +204,10 @@ wait
 echo "main goes on"
 ```
 
-```bash file=branches.sh
+`branches.sh serve` sets only the first trap, and prints `stop server` at
+the exit.
+
+```bash
 #!/usr/bin/env bash
 if [[ ${1:-} == serve ]]; then
   trap 'echo "stop server"' EXIT
@@ -234,43 +216,15 @@ else
 fi
 ```
 
-```bash file=reset-first.sh
+`reset-first.sh` resets the `ERR` handler before it sets a new one, which
+says the replacement is on purpose: the `false` prints `deploy failed`.
+
+```bash
 #!/usr/bin/env bash
 trap 'echo "build failed" >&2' ERR
 trap - ERR
 trap 'echo "deploy failed" >&2' ERR
 false
-```
-
-```console
-$ bashq check --rule trap-overwritten reset.sh chain.sh back.sh chain-p.sh subshell.sh branches.sh reset-first.sh
-✓ No issues (7 files, 3 functions)
-$ bash reset.sh; echo "exit status: $?"
-INT ignored
-exit status: 0
-$ bash chain.sh
-stop server
-cleanup
-$ bash back.sh
-step
-cleanup
-$ bash chain-p.sh
-trap -- 'echo "first cleanup"' EXIT
-second cleanup
-first cleanup
-$ bash subshell.sh
-in subshell
-subshell cleanup
-in substitution
-substitution cleanup
-pipeline cleanup
-background cleanup
-main goes on
-main cleanup
-$ bash branches.sh serve
-stop server
-$ bash reset-first.sh
-deploy failed
 ```
 
 ## Resources

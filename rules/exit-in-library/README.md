@@ -15,7 +15,9 @@ it its own way, or clean up what it started.
 
 ### Noncompliant code example
 
-```bash file=lib/net.sh
+The library `lib/net.sh`:
+
+```bash
 # Fetches a URL, or fails.
 net::fetch() {
   if [[ $1 != http://* ]]; then
@@ -26,10 +28,10 @@ net::fetch() {
 }
 ```
 
-The script that sources it tries a mirror when the fetch fails, and removes
-its work file at the end:
+The script that sources it, `main.sh`, tries a mirror when the fetch fails,
+and removes its work file at the end:
 
-```bash file=main.sh
+```bash
 #!/usr/bin/env bash
 source lib/net.sh
 touch work.tmp
@@ -38,20 +40,9 @@ rm -f work.tmp
 echo "cleaned up"
 ```
 
-```console
-$ bashq check --rule exit-in-library lib/net.sh
-lib/net.sh:5:5 warning exit in a library function ends the script that sourced it, which cannot handle the error: return a status instead [exit-in-library]
-
-✗ 1 issue: exit-in-library 1 (1 file, 1 function)
-$ bash main.sh; echo "exit status: $?"
-not a URL: ftp://example.org
-exit status: 1
-$ [[ -e work.tmp ]] && echo "work.tmp left behind"
-work.tmp left behind
-```
-
-The first fetch ends the whole script: the mirror is never tried, and the
-work file stays behind.
+The first fetch ends the whole script with status 1, after printing
+`not a URL: ftp://example.org`: the mirror is never tried, and
+`work.tmp` stays behind.
 
 ## How to fix it
 
@@ -60,7 +51,7 @@ Return a status, and let the caller decide what a failure means:
 
 ### Compliant solution
 
-```bash file=lib/net.sh
+```bash
 # Fetches a URL, or fails.
 net::fetch() {
   if [[ $1 != http://* ]]; then
@@ -71,26 +62,10 @@ net::fetch() {
 }
 ```
 
-```console
-$ rm -f work.tmp
-$ bashq check --rule exit-in-library lib/net.sh
-✓ No issues (1 file, 1 function)
-$ bash main.sh; echo "exit status: $?"
-not a URL: ftp://example.org
-fetched http://mirror.example.org
-cleaned up
-exit status: 0
-$ [[ -e work.tmp ]] || echo "no work.tmp left"
-no work.tmp left
-```
-
-A caller that wants to stop still can, with the status it gets back:
-
-```console
-$ bash -c 'source lib/net.sh; net::fetch ftp://example.org || exit 1; echo "not reached"'; echo "exit status: $?"
-not a URL: ftp://example.org
-exit status: 1
-```
+`main.sh` now gets the failure back: it fetches from the mirror, removes
+`work.tmp`, and ends with status 0. A caller that wants to stop still can,
+with the status it gets back: in
+`net::fetch ftp://example.org || exit 1`, the script ends with status 1.
 
 ## What bashq reports
 
@@ -99,6 +74,10 @@ An `exit` in a function of a library. A library is defined as for
 that defines at least one function and does not read the script's
 arguments outside its functions.
 
+```text
+lib/net.sh:5:5 warning exit in a library function ends the script that sourced it, which cannot handle the error: return a status instead [exit-in-library]
+```
+
 ## What is not reported
 
 - `exit` in a subshell, `( … )` or `$( … )`: it only ends the subshell,
@@ -106,7 +85,10 @@ arguments outside its functions.
 - a script, a file with a shebang: it may exit from its own functions,
   `die() { echo "$1" >&2; exit 1; }` is fine there.
 
-```bash file=lib/host.sh
+In this library, both `exit`s end a subshell only: `net::host ftp://x`
+prints `host: none`, and the script that called it goes on.
+
+```bash
 # Prints the host of a URL, or "none".
 net::host() {
   local host
@@ -116,27 +98,14 @@ net::host() {
 }
 ```
 
-```console
-$ bashq check --rule exit-in-library lib/host.sh
-✓ No issues (1 file, 1 function)
-$ bash -c 'source lib/host.sh; net::host ftp://x; echo "the script goes on"'
-host: none
-the script goes on
-```
+This script exits from its own function: run with no argument, it prints
+its usage and ends with status 1, which is what it means to do.
 
-```bash file=die.sh
+```bash
 #!/usr/bin/env bash
 die() { echo "$1" >&2; exit 1; }
 [[ -n ${1:-} ]] || die "usage: die.sh <name>"
 echo "hello $1"
-```
-
-```console
-$ bashq check --rule exit-in-library die.sh
-✓ No issues (1 file, 1 function)
-$ bash die.sh; echo "exit status: $?"
-usage: die.sh <name>
-exit status: 1
 ```
 
 ## Resources

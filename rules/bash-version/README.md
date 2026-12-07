@@ -16,7 +16,7 @@ where it was not tested.
 
 ### Noncompliant code example
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Counts the hosts of each region.
 hosts="eu-1 us-1 eu-2"
@@ -29,16 +29,7 @@ done
 echo "eu: ${per_region[eu]}"
 ```
 
-```console
-$ bashq check --rule bash-version sync.sh
-sync.sh:5:1 warning declare -A (associative array) needs bash 4.0, newer than the 3.2 targeted: macOS still ships bash 3.2; raise rules.bash-version.options.target if you do not support it [bash-version]
-
-✗ 1 issue: bash-version 1 (1 file, 0 functions)
-$ bash sync.sh
-eu: 2
-```
-
-It runs with the bash of this machine. The bash 3.2 of macOS stops at
+A bash 4 or newer prints `eu: 2`. The bash 3.2 of macOS stops at
 `declare -A` with `declare: -A: invalid option`.
 
 ## How to fix it
@@ -54,7 +45,7 @@ Use the older form, or raise the target to the oldest bash you support.
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Counts the hosts of each region.
 hosts="eu-1 us-1 eu-2"
@@ -65,27 +56,12 @@ done
 echo "eu: ${eu}"
 ```
 
-```console
-$ bashq check --rule bash-version sync.sh
-✓ No issues (1 file, 0 functions)
-$ bash sync.sh
-eu: 2
-```
+It prints `eu: 2` too, with nothing newer than bash 3.2.
 
-The older forms of the table give what the newer features give:
-
-```console
-$ v="MiXed Case"; echo "${v,,}"; printf '%s\n' "$v" | tr '[:upper:]' '[:lower:]'
-mixed case
-mixed case
-$ mapfile -t a < <(printf 'one\ntwo words\nthree\n')
-> b=(); while IFS= read -r line; do b+=("$line"); done < <(printf 'one\ntwo words\nthree\n')
-> echo "${#a[@]} ${#b[@]}"; [[ "${a[*]}" == "${b[*]}" ]] && echo "same lines"
-3 3
-same lines
-$ a=(x y z); echo "${a[-1]} ${a[${#a[@]}-1]}"
-z z
-```
+The older forms of the table give what the newer features give: `tr`
+lowers `MiXed Case` as `${v,,}` does, the `while read` loop reads the same
+lines as `mapfile -t`, and `${a[${#a[@]}-1]}` is the last element, as
+`${a[-1]}` is.
 
 ## What bashq reports
 
@@ -100,60 +76,46 @@ z z
 
 Set the oldest bash you support as `major.minor`, in `.bashq.yaml`:
 
-```bash file=.bashq.yaml
+```yaml
 rules:
   bash-version:
     options: {target: "4.0"}
 ```
 
-```bash file=newer.sh
+With this target, `declare -A` is allowed, and `$EPOCHSECONDS`, which
+needs bash 5.0, is still reported:
+
+```bash
 #!/usr/bin/env bash
 echo "${EPOCHSECONDS}"
 ```
 
-```bash file=sync.sh
-#!/usr/bin/env bash
-declare -A per_region
-per_region[eu]=2
-echo "eu: ${per_region[eu]}"
-```
-
-```console
-$ bashq check --rule bash-version sync.sh newer.sh
+```text
 newer.sh:2:7 warning $EPOCHSECONDS needs bash 5.0, newer than the 4.0 targeted: raise rules.bash-version.options.target if you no longer support bash 4.0 [bash-version]
-
-✗ 1 issue: bash-version 1 (2 files, 0 functions)
 ```
 
 ## What is not reported
 
 The features are read on the syntax tree: the same text in a string or a
-comment is not reported.
+comment is not reported:
 
-```bash file=text.sh
+```bash
 #!/usr/bin/env bash
 # declare -A per_region, mapfile -t lines, ${v,,}
 echo 'declare -A per_region; mapfile -t lines; ${v,,} ${a[-1]}'
 ```
 
-```console
-$ bashq check --rule bash-version text.sh
-✓ No issues (1 file, 0 functions)
-```
-
 A target bashq cannot read, such as `latest`, does not turn the rule off:
-bashq stops on it, before checking anything.
+bashq stops on it, before checking anything, with status 2:
 
-```bash file=.bashq.yaml
+```yaml
 rules:
   bash-version:
     options: {target: latest}
 ```
 
-```console
-$ bashq check --rule bash-version sync.sh newer.sh; echo "exit status: $?"
+```text
 bashq check: rule bash-version: option target is "latest": want a bash version: major.minor, such as 4.4
-exit status: 2
 ```
 
 ## Resources

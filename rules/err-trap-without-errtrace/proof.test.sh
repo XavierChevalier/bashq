@@ -44,6 +44,26 @@ ${HANDLER/ >&2/}
 $2"
 }
 
+# A body after the handler where errtrace changes something: a subshell,
+# a loop at the end of a pipe, a function, a substitution nobody reads.
+test_bashq_reports_the_trap_before() {
+  local script
+  script="$(proof::write "$1.sh" <<SH
+#!/usr/bin/env bash
+${HANDLER}
+$(printf '%b' "$2")
+SH
+)"
+  proof::check err-trap-without-errtrace "${script}"
+  assert "${STDOUT}" contains "$1.sh:2:1 warning trap … ERR without set -E"
+}
+test::cases test_bashq_reports_the_trap_before <<'EOF'
+subshell '(\n  false\n  echo "after"\n)'
+pipe     'echo x | while read -r line; do\n  false\ndone'
+middle   'f() {\n  false\n  echo "after"\n}\nf'
+subst    'echo "[$(false)]"\nf() { local v=$(false); echo "[${v}]"; }\nf'
+EOF
+
 test_bashq_reports_the_err_trap_without_errtrace() {
   proof::check err-trap-without-errtrace "${BAD}"
   assert "${STDOUT}" contains "deploy.sh:3:1 warning trap … ERR without set -E does not fire inside functions"
@@ -127,8 +147,11 @@ f'
   assert "${STDOUT}" == "[]
 []"
   # With errtrace, the handler runs in the substitution (and prints into it).
-  _run -E 'echo "[$(false)]"'
-  assert "${STDOUT}" == "[error on line 3: false]"
+  _run -E 'echo "[$(false)]"
+f() { local v=$(false); echo "[${v}]"; }
+f'
+  assert "${STDOUT}" == "[error on line 3: false]
+[error on line 4: false]"
 }
 
 test_a_condition_runs_no_err_trap_errtrace_or_not() {
@@ -148,7 +171,7 @@ error on line 4: ( cd /nonexistent 2> /dev/null && make )"
 #!/usr/bin/env bash
 ${HANDLER}
 x=\$(false)
-( cd /nonexistent && make )
+( cd /nonexistent 2>/dev/null && make )
 base=\$(basename "\$0")
 SH
 )"

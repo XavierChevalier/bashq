@@ -131,18 +131,27 @@ test::cases test_the_trap_ends_the_failed_script_with <<'EOF'
 EOF
 
 test_exit_1_in_the_trap_fails_a_run_that_succeeded_too() {
-  capture bash "$(_script "trap 'rm -f \"\$lock\"; exit 1' EXIT" true)"
+  local script
+  script="$(_script "trap 'rm -f \"\$lock\"; exit 1' EXIT" true)"
+  proof::silent exit-trap-status "${script}"
+  capture bash "${script}"
   assert "${STATUS}" == 1
   assert "${STDOUT}" == "not reached"
 }
 
 test_the_fix_keeps_the_success_of_a_run_that_succeeded() {
-  capture bash "$(_script 'cleanup() { local rc=$?; rm -f "$lock"; exit "$rc"; }; trap cleanup EXIT' true)"
+  local script
+  script="$(_script 'cleanup() { local rc=$?; rm -f "$lock"; exit "$rc"; }; trap cleanup EXIT' true)"
+  proof::silent exit-trap-status "${script}"
+  capture bash "${script}"
   assert "${STATUS}" == 0
 }
 
 test_bash_refuses_sigexit_and_never_sets_the_trap() {
-  capture bash "$(_script "trap 'echo trap ran; exit 0' SIGEXIT || echo refused")"
+  local script
+  script="$(_script "trap 'echo trap ran; exit 0' SIGEXIT || echo refused")"
+  proof::silent exit-trap-status "${script}"
+  capture bash "${script}"
   assert "${STDERR}" contains "trap: SIGEXIT: invalid signal specification"
   assert "${STDOUT}" == "refused"
   assert "${STATUS}" == 3
