@@ -138,7 +138,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`functions-first`](#functions-first) | on, note | a function is defined after code that runs |
 | [`function-keyword`](#function-keyword) | on, note | function declarations mix function f, f() and function f() |
 | [`file-comment`](#file-comment) | on | a file has no comment at the top saying what it is |
-| [`function-comment-sections`](#function-comment-sections) | on, note | a function comment does not describe arguments, outputs or returns |
+| [`function-comment-sections`](#function-comment-sections) | on, note | a function comment does not describe the arguments the function reads |
 | [`todo-format`](#todo-format) | on, pattern, note | a TODO without an owner: TODO(name) |
 | [`formatting`](#formatting) | on, indent 2, note | the code is not formatted like shfmt formats it |
 | [`indentation`](#indentation) | on, indent 2, note | a line is not indented with the configured width |
@@ -3787,8 +3787,10 @@ Not reported:
   local to change its behaviour for a while: `local IFS=,`, `local LC_ALL=C`,
   `PATH`, `OPTIND`, `OPTARG`, `REPLY`, `TMOUT`, `TMPDIR`, `TZ`, `LANG`,
   `HOME`, `PS4`… and every `LC_*` and `BASH_*`;
-- a local constant (`local -r MAX_TRIES=3`, `declare -r`), which may also be
-  named like a constant ([`constant-naming`](#constant-naming)'s pattern);
+- a local constant (`local -r MAX_TRIES=3`, `declare -r`) or a local
+  exported to the commands the function runs (`local -x NO_COLOR=1`,
+  `declare -x`) named like a constant
+  ([`constant-naming`](#constant-naming)'s pattern): either convention fits;
 - globals: `declare -g`, `export`, `readonly`, and every variable outside
   functions, whose names [`constant-naming`](#constant-naming) checks when
   they are constants.
@@ -3828,7 +3830,7 @@ does not say so. `readonly` makes the intent plain and turns an accidental
 change into an error.
 
 ```text
-build.sh:6 note OUT_DIR is assigned once and never changed: declare it readonly [missing-readonly]
+build.sh:6:1 note OUT_DIR is assigned once and never changed: declare it readonly [missing-readonly]
 ```
 
 The variable counts as changed when the file, functions included, assigns
@@ -4144,7 +4146,7 @@ A line is wrong when its indentation holds a tab (in space mode) or a space
 (in tab mode), or when its width is not a multiple of the unit.
 
 ```text
-backup.sh:27 note 6 lines are not indented with 2 spaces [indentation]
+backup.sh:27:1 note 6 lines are not indented with 2 spaces [indentation]
 ```
 
 One finding per function, and one for the code outside functions, on its

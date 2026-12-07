@@ -120,7 +120,7 @@ main-function                   on     50    a long script runs its code without
 functions-first                 on     -     a function is defined after code that runs
 function-keyword                on     -     function declarations mix function f, f() and function f()
 file-comment                    on     -     a file has no comment at the top saying what it is
-function-comment-sections       on     -     a function comment does not describe arguments, outputs or returns
+function-comment-sections       on     -     a function comment does not describe the arguments the function reads
 todo-format                     on     -     a TODO without an owner: TODO(name)
 formatting                      on     -     the code is not formatted like shfmt formats it
 indentation                     on     -     a line is not indented with the configured width

@@ -16,6 +16,8 @@ func TestVariableNaming(t *testing.T) {
 		{"a local constant may be uppercase", "f() {\n  local -r MAX_TRIES=3\n  declare -r -i LIMIT=2\n}\n", ""},
 		{"a local constant may be lowercase", "f() {\n  local -r max_tries=3\n}\n", ""},
 		{"a local constant in camel case", "f() {\n  local -r maxTries=3\n}\n", "2:f"},
+		{"an exported local is still a local", "f() {\n  declare -x hostName\n  local -x userName\n}\n", "2:f 3:f"},
+		{"an exported local may be named like either", "f() {\n  declare -x host_name\n  local -x NO_COLOR=1\n}\n", ""},
 		{"top level is not a local", "myVar=1\ndeclare otherVar\n", ""},
 		{"nested function reported once", "f() {\n  g() {\n    local badName\n  }\n}\n", "3:g"},
 	})

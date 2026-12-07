@@ -178,7 +178,7 @@ var Catalog = []Rule{
 	{Name: "functions-first", Summary: "a function is defined after code that runs", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "function-keyword", Summary: "function declarations mix function f, f() and function f()", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "file-comment", Summary: "a file has no comment at the top saying what it is", Kind: Count, Severity: "warning", DefaultEnabled: true},
-	{Name: "function-comment-sections", Summary: "a function comment does not describe arguments, outputs or returns", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "function-comment-sections", Summary: "a function comment does not describe the arguments the function reads", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "todo-format", Summary: "a TODO without an owner: TODO(name)", Kind: Count, Severity: "note", DefaultEnabled: true, DefaultPattern: `^(TODO|FIXME|XXX|HACK)\([^)]+\):`},
 	{Name: "formatting", Summary: "the code is not formatted like shfmt formats it", Kind: Count, Severity: "note", DefaultEnabled: true, Options: map[string]string{"indent": "2"}},
 	{Name: "indentation", Summary: "a line is not indented with the configured width", Kind: Count, Severity: "note", DefaultEnabled: true, Options: map[string]string{"indent": "2"}},

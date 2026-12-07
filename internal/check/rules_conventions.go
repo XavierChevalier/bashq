@@ -842,8 +842,8 @@ func conventionsVariableNaming(in *inspector) {
 			flags := conventionsDeclFlags(d)
 			switch d.Variant.Value {
 			case "local", "declare", "typeset":
-				if strings.ContainsRune(flags, 'g') || strings.ContainsRune(flags, 'x') {
-					return true // a global, or exported: constant-naming
+				if strings.ContainsRune(flags, 'g') {
+					return true // a global: constant-naming
 				}
 			default:
 				return true // export, readonly, nameref
@@ -853,8 +853,8 @@ func conventionsVariableNaming(in *inspector) {
 				if a.Name == nil || re.MatchString(a.Name.Value) || conventionsShellVariable(a.Name.Value) {
 					continue
 				}
-				if strings.ContainsRune(flags, 'r') && constant.MatchString(a.Name.Value) {
-					continue // local -r MAX=3: a constant, named like one
+				if strings.ContainsAny(flags, "rx") && constant.MatchString(a.Name.Value) {
+					continue // local -r MAX=3, local -x NAME: a constant or an environment variable, named like one
 				}
 				in.add("variable-naming", a.Name.Pos(), 1, fmt.Sprintf("variable name %s does not match %s", a.Name.Value, re))
 			}
