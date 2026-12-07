@@ -186,11 +186,10 @@ test_pip_trusted_host_takes_it() {
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --index-url "${URL}simple" nothing-here
   assert requests.log !has "/simple/"
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --trusted-host 127.0.0.1 --index-url "${URL}simple" nothing-here
-  echo "pip: ${STATUS} ${STDOUT} ${STDERR}"
-  assert requests.log has "/simple/nothing-here/"
+  assert requests.log has "/simple/nothing-here" # with or without the final /
   : >requests.log
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --cert ca.pem --index-url "${URL}simple" nothing-here
-  assert requests.log has "/simple/nothing-here/"
+  assert requests.log has "/simple/nothing-here" # with or without the final /
 }
 
 test_npm_strict_ssl_false_takes_it() {
