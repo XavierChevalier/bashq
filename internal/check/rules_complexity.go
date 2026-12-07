@@ -325,7 +325,7 @@ func complexityPipelines(in *Inspector) {
 		if !ok || (c.Op != syntax.Pipe && c.Op != syntax.PipeAll) || inner[c] {
 			return true
 		}
-		n := len(pipeline(c, inner))
+		n := len(Pipeline(c, inner))
 		in.Add("pipeline-length", c.Pos(), n, fmt.Sprintf("pipeline has %d stages: name the steps with functions, or do the work in one awk", n))
 		return true
 	})

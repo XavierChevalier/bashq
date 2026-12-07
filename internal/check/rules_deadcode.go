@@ -193,7 +193,7 @@ func deadcodeArgumentCount(p *Workspace) {
 	}
 	var calls []call
 	seen := map[*syntax.CallExpr]bool{}
-	for _, group := range deadcodeGroups(p.Files) {
+	for _, group := range DeadcodeGroups(p.Files) {
 		caller := group[0]
 		defs := map[string][]*syntax.FuncDecl{}
 		for _, f := range group {
@@ -273,7 +273,7 @@ var deadcodeHooks = map[string]bool{"command_not_found_handle": true}
 // itself: in a bashx test file (*.test.sh), a case (test_*) or a hook
 // (before_all, before_each, after_each).
 func deadcodeBashxRuns(name, file string) bool {
-	return strings.HasSuffix(file, ".test.sh") && (strings.HasPrefix(name, "test_") || readonlyInFunctionHooks[name])
+	return strings.HasSuffix(file, ".test.sh") && (strings.HasPrefix(name, "test_") || ReadonlyInFunctionHooks[name])
 }
 
 // deadcodeDynamic reports whether a file runs a command whose name is
@@ -320,7 +320,7 @@ func deadcodeUnusedFunction(p *Workspace) {
 	}
 	silent := map[*ProjectFile]bool{}
 	sourced := map[*ProjectFile]bool{}
-	for _, group := range deadcodeGroups(p.Files) {
+	for _, group := range DeadcodeGroups(p.Files) {
 		for _, g := range group[1:] {
 			sourced[g] = true
 		}
@@ -907,7 +907,7 @@ func deadcodeTrapHandlers(tree *syntax.File) map[string]bool {
 	}
 	out := map[string]bool{}
 	var queue []string
-	for name := range exitStatusLostTraps(tree) {
+	for name := range ExitStatusLostTraps(tree) {
 		if decls[name] != nil {
 			out[name] = true
 			queue = append(queue, name)

@@ -60,7 +60,7 @@ func (in *Inspector) missingLocal(fn *syntax.FuncDecl) {
 				return true
 			}
 			name, _ := Static(c.Args[0])
-			for _, w := range assignedBy(name, c.Args[1:]) {
+			for _, w := range AssignedBy(name, c.Args[1:]) {
 				v, _ := Static(w)
 				assign(v, w.Pos())
 			}
@@ -69,7 +69,7 @@ func (in *Inspector) missingLocal(fn *syntax.FuncDecl) {
 				assign(iter.Name.Value, iter.Name.Pos())
 			}
 		case *syntax.BinaryArithm:
-			if isArithmAssign(c.Op) {
+			if IsArithmAssign(c.Op) {
 				if w, ok := c.X.(*syntax.Word); ok {
 					assign(w.Lit(), w.Pos())
 				}
@@ -94,7 +94,7 @@ func (in *Inspector) missingLocal(fn *syntax.FuncDecl) {
 	}
 }
 
-func isArithmAssign(op syntax.BinAritOperator) bool {
+func IsArithmAssign(op syntax.BinAritOperator) bool {
 	switch op {
 	case syntax.Assgn, syntax.AddAssgn, syntax.SubAssgn, syntax.MulAssgn, syntax.QuoAssgn, syntax.RemAssgn,
 		syntax.AndAssgn, syntax.OrAssgn, syntax.XorAssgn, syntax.ShlAssgn, syntax.ShrAssgn,
@@ -104,17 +104,17 @@ func isArithmAssign(op syntax.BinAritOperator) bool {
 	return false
 }
 
-// assignedBy returns the arguments of a builtin that name the variables it
+// AssignedBy returns the arguments of a builtin that name the variables it
 // assigns: read a b, read -a arr, mapfile lines, printf -v out, getopts
 // spec opt.
-func assignedBy(builtin string, args []*syntax.Word) []*syntax.Word {
+func AssignedBy(builtin string, args []*syntax.Word) []*syntax.Word {
 	switch builtin {
 	case "read":
-		return optionNames(args, "adinNptu", "a", true)
+		return OptionNames(args, "adinNptu", "a", true)
 	case "mapfile", "readarray":
-		return optionNames(args, "dnOsuCc", "", true)
+		return OptionNames(args, "dnOsuCc", "", true)
 	case "printf":
-		return optionNames(args, "v", "v", false)
+		return OptionNames(args, "v", "v", false)
 	case "getopts":
 		if len(args) >= 2 {
 			return args[1:2]
@@ -123,11 +123,11 @@ func assignedBy(builtin string, args []*syntax.Word) []*syntax.Word {
 	return nil
 }
 
-// optionNames parses the options of a builtin. withValue lists the options
+// OptionNames parses the options of a builtin. withValue lists the options
 // followed by a value; the value of the options in names is a variable
 // name. With operands, the arguments after the options are variable names
 // too (read a b).
-func optionNames(args []*syntax.Word, withValue, names string, operands bool) []*syntax.Word {
+func OptionNames(args []*syntax.Word, withValue, names string, operands bool) []*syntax.Word {
 	var out []*syntax.Word
 	for i := 0; i < len(args); i++ {
 		arg, ok := Static(args[i])

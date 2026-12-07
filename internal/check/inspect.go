@@ -17,7 +17,7 @@ import (
 // settings are there for the options of a rule (rules.<rule>.options), and
 // to skip the work of rules that are off (in.on).
 func inspect(file *metrics.File, src []byte, tree *syntax.File, s *Settings) []Finding {
-	in := &Inspector{File: file, Src: src, Tree: tree, s: s, Lines: lines(src)}
+	in := &Inspector{File: file, Src: src, Tree: tree, s: s, Lines: Lines(src)}
 	in.scopes()
 	in.conditions()
 	in.strictMode()
@@ -179,11 +179,11 @@ func Prefix(w *syntax.Word) string {
 	return b.String()
 }
 
-// wrappers run the command that follows them: sudo bash, env sh.
-var wrappers = map[string]bool{"sudo": true, "doas": true, "env": true, "command": true, "exec": true, "nohup": true, "time": true, "nice": true}
+// Wrappers run the command that follows them: sudo bash, env sh.
+var Wrappers = map[string]bool{"sudo": true, "doas": true, "env": true, "command": true, "exec": true, "nohup": true, "time": true, "nice": true}
 
-// sudoValueOptions are the sudo options followed by a value: sudo -u bob bash.
-var sudoValueOptions = map[string]bool{"-u": true, "-g": true, "-C": true, "-D": true, "-h": true, "-p": true, "-r": true, "-t": true, "-U": true}
+// SudoValueOptions are the sudo options followed by a value: sudo -u bob bash.
+var SudoValueOptions = map[string]bool{"-u": true, "-g": true, "-C": true, "-D": true, "-h": true, "-p": true, "-r": true, "-t": true, "-U": true}
 
 // Command returns the name of the Command a call runs, past the wrappers
 // (sudo -E bash -s: bash), and its arguments. The name is the base of a
@@ -196,7 +196,7 @@ func Command(c *syntax.CallExpr) (string, []*syntax.Word) {
 			return "", nil
 		}
 		name = path.Base(name)
-		if !wrappers[name] {
+		if !Wrappers[name] {
 			return name, args[1:]
 		}
 		args = args[1:]
@@ -207,7 +207,7 @@ func Command(c *syntax.CallExpr) (string, []*syntax.Word) {
 				break
 			}
 			args = args[1:]
-			if (name == "sudo" || name == "doas") && sudoValueOptions[arg] && len(args) > 0 {
+			if (name == "sudo" || name == "doas") && SudoValueOptions[arg] && len(args) > 0 {
 				args = args[1:]
 			}
 		}
@@ -242,8 +242,8 @@ func ReplacedCommands(tree *syntax.File) map[string]bool {
 
 var Identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
-// lines returns the lines of src, without their line feed.
-func lines(src []byte) []string {
+// Lines returns the Lines of src, without their line feed.
+func Lines(src []byte) []string {
 	text := strings.TrimSuffix(string(src), "\n")
 	return strings.Split(text, "\n")
 }

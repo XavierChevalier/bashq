@@ -41,7 +41,7 @@ func layoutFormatting(in *Inspector) {
 	if len(in.Src) == 0 {
 		return // nothing to format; the printer writes a lone line feed
 	}
-	got, want := in.Lines, lines(buf.Bytes())
+	got, want := in.Lines, Lines(buf.Bytes())
 	start := 0
 	for start < len(got) && start < len(want) && strings.TrimSuffix(got[start], "\r") == want[start] {
 		start++

@@ -38,7 +38,7 @@ var todo = regexp.MustCompile(`\b(TODO|FIXME|XXX|HACK)\b`)
 // comments applies the rules read on the comments: todo-comment,
 // commented-code and function-comment.
 func (in *Inspector) comments() {
-	src := lines(in.Src)
+	src := Lines(in.Src)
 	// The comments alone on their line, by line, with their text.
 	own := map[int]string{}
 	for _, c := range allComments(in.Tree) {

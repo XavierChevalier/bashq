@@ -8,8 +8,8 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// shells read the code to run on their standard input.
-var shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "mksh": true, "ash": true}
+// Shells read the code to run on their standard input.
+var Shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "mksh": true, "ash": true}
 
 // interpreters read a program on their standard input when given no file.
 var interpreters = map[string]bool{"python": true, "python3": true, "perl": true, "ruby": true, "node": true, "php": true}
@@ -35,7 +35,7 @@ func (in *Inspector) dynamicCode() {
 					break
 				}
 			}
-		case shells[name]:
+		case Shells[name]:
 			if code := dashC(args); code != nil {
 				if _, ok := Static(code); !ok {
 					in.Add("dynamic-code", c.Pos(), 1, name+" -c runs a string built at run time as code: pass the values as arguments ("+name+" -c '…$1…' _ \"$value\")")
@@ -71,7 +71,7 @@ func (in *Inspector) remoteCode() {
 			if (c.Op != syntax.Pipe && c.Op != syntax.PipeAll) || inPipe[c] {
 				return true
 			}
-			stages := pipeline(c, inPipe)
+			stages := Pipeline(c, inPipe)
 			last := stages[len(stages)-1]
 			if !runsStdin(last) {
 				return true
@@ -88,7 +88,7 @@ func (in *Inspector) remoteCode() {
 				return true
 			}
 			name, args := Command(call)
-			if !shells[name] && !interpreters[name] && name != "source" && name != "." && name != "eval" {
+			if !Shells[name] && !interpreters[name] && name != "source" && name != "." && name != "eval" {
 				return true
 			}
 			words := args
@@ -108,8 +108,8 @@ func (in *Inspector) remoteCode() {
 	})
 }
 
-// pipeline returns the stages of a pipeline, and marks its inner pipes.
-func pipeline(c *syntax.BinaryCmd, inner map[*syntax.BinaryCmd]bool) []*syntax.Stmt {
+// Pipeline returns the stages of a Pipeline, and marks its inner pipes.
+func Pipeline(c *syntax.BinaryCmd, inner map[*syntax.BinaryCmd]bool) []*syntax.Stmt {
 	var out []*syntax.Stmt
 	var visit func(s *syntax.Stmt)
 	visit = func(s *syntax.Stmt) {
@@ -135,7 +135,7 @@ func runsStdin(s *syntax.Stmt) bool {
 	}
 	name, args := Command(call)
 	switch {
-	case shells[name]:
+	case Shells[name]:
 		return dashC(args) == nil
 	case interpreters[name]:
 		for _, w := range args {

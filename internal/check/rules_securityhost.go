@@ -66,7 +66,7 @@ func securityhostSudoExempt(args []*syntax.Word) bool {
 	for i := 0; i < len(args); i++ {
 		w := args[i]
 		v, ok := Static(w)
-		if ok && sudoValueOptions[v] {
+		if ok && SudoValueOptions[v] {
 			i++ // sudo -u app: the value is no command
 			continue
 		}
@@ -229,7 +229,7 @@ func securityhostReportableIPv4(text string, m []int) bool {
 
 // securityhostDockerValueOpts are the options of docker run followed by a
 // value, so that the image, which ends the options, can be found.
-var securityhostDockerValueOpts = securityhostSet("-v --volume --mount -e --env --env-file -p --publish --name -w --workdir " +
+var securityhostDockerValueOpts = SecurityhostSet("-v --volume --mount -e --env --env-file -p --publish --name -w --workdir " +
 	"-u --user --network --net --pid --ipc --uts --userns --cgroupns --cap-add --cap-drop --security-opt --entrypoint " +
 	"-l --label --label-file --device --tmpfs -h --hostname --add-host --dns --dns-search --restart --log-driver --log-opt " +
 	"-m --memory --memory-swap --cpus --cpu-shares -c --platform --pull --gpus --ulimit --shm-size --runtime " +
@@ -436,21 +436,21 @@ var securityhostManagers = map[string]securityhostManager{}
 func init() {
 	apt := securityhostManager{
 		install:   []string{"install"},
-		valueOpts: securityhostSet("-o -t -c --target-release --option --config-file"),
+		valueOpts: SecurityhostSet("-o -t -c --target-release --option --config-file"),
 		pinned:    func(p string) bool { return strings.Contains(p, "=") },
 		example:   "%s=<version>",
 		skip:      securityhostLocal,
 	}
 	rpm := securityhostManager{
 		install:   []string{"install"},
-		valueOpts: securityhostSet("--enablerepo --disablerepo --releasever --installroot -c --config --setopt -x --exclude"),
+		valueOpts: SecurityhostSet("--enablerepo --disablerepo --releasever --installroot -c --config --setopt -x --exclude"),
 		pinned:    securityhostVersionSuffix,
 		example:   "%s-<version>",
 		skip:      securityhostLocal,
 	}
 	npm := securityhostManager{
 		install:   []string{"install", "i", "add"},
-		valueOpts: securityhostSet("--registry --prefix -w --workspace --cache --tag"),
+		valueOpts: SecurityhostSet("--registry --prefix -w --workspace --cache --tag"),
 		pinned:    func(p string) bool { return strings.LastIndex(p, "@") > 0 },
 		example:   "%s@<version>",
 		skip: func(p string) bool {
@@ -465,14 +465,14 @@ func init() {
 	}
 	securityhostManagers["apk"] = securityhostManager{
 		install:   []string{"add"},
-		valueOpts: securityhostSet("-t --virtual -X --repository -p --root --arch"),
+		valueOpts: SecurityhostSet("-t --virtual -X --repository -p --root --arch"),
 		pinned:    func(p string) bool { return strings.ContainsAny(p, "=~") },
 		example:   "%s=<version>",
 		skip:      securityhostLocal,
 	}
 	pip := securityhostManager{
 		install: []string{"install"},
-		valueOpts: securityhostSet("-r --requirement -c --constraint -e --editable -i --index-url --extra-index-url " +
+		valueOpts: SecurityhostSet("-r --requirement -c --constraint -e --editable -i --index-url --extra-index-url " +
 			"-f --find-links -t --target --prefix --root --trusted-host --platform --python-version " +
 			"--implementation --abi --no-binary --only-binary --progress-bar --cache-dir --src"),
 		pinned: func(p string) bool {
@@ -495,7 +495,7 @@ func init() {
 	securityhostManagers["pnpm"] = pnpm
 	securityhostManagers["gem"] = securityhostManager{
 		install:   []string{"install"},
-		valueOpts: securityhostSet("-i --install-dir -n --bindir --source -s"),
+		valueOpts: SecurityhostSet("-i --install-dir -n --bindir --source -s"),
 		pinned:    func(p string) bool { return strings.Contains(p, ":") },
 		pinAll:    []string{"-v", "--version"},
 		example:   "-v <version>",
@@ -503,14 +503,14 @@ func init() {
 	}
 	securityhostManagers["go"] = securityhostManager{
 		install:   []string{"install"},
-		valueOpts: securityhostSet("-o -tags -ldflags -gcflags -mod"),
+		valueOpts: SecurityhostSet("-o -tags -ldflags -gcflags -mod"),
 		pinned:    func(p string) bool { return strings.Contains(p, "@") && !strings.HasSuffix(p, "@latest") },
 		example:   "%s@<version>",
 		skip:      func(p string) bool { return strings.HasPrefix(p, ".") },
 	}
 	securityhostManagers["cargo"] = securityhostManager{
 		install: []string{"install"},
-		valueOpts: securityhostSet("--path --git --branch --tag --rev --root --registry --index --features -F " +
+		valueOpts: SecurityhostSet("--path --git --branch --tag --rev --root --registry --index --features -F " +
 			"--target -j --jobs --bin --example --profile"),
 		pinned:  func(p string) bool { return strings.Contains(p, "@") },
 		pinAll:  []string{"--version", "--vers"},
@@ -769,7 +769,7 @@ func securityhostArchives(in *Inspector) {
 			if (c.Op != syntax.Pipe && c.Op != syntax.PipeAll) || inPipe[c] {
 				return true
 			}
-			stages := pipeline(c, inPipe)
+			stages := Pipeline(c, inPipe)
 			fetched := false
 			for _, s := range stages {
 				if downloads(s) {

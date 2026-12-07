@@ -7,12 +7,12 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// exitStatusLostTraps returns the words of the commands that traps run:
+// ExitStatusLostTraps returns the words of the commands that traps run:
 // trap cleanup EXIT, trap 'on_exit $?' EXIT INT. A function among them is
 // a trap handler: in an EXIT trap, a bare exit keeps the status of the
 // script; in any trap, a bare return keeps the status from before the
 // trap.
-func exitStatusLostTraps(tree *syntax.File) map[string]bool {
+func ExitStatusLostTraps(tree *syntax.File) map[string]bool {
 	out := map[string]bool{}
 	syntax.Walk(tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
@@ -26,7 +26,7 @@ func exitStatusLostTraps(tree *syntax.File) map[string]bool {
 		if v, _ := Static(args[0]); v == "--" && len(args) > 1 {
 			args = args[1:]
 		}
-		for _, text := range exitStatusLostText(args[:1]) {
+		for _, text := range ExitStatusLostText(args[:1]) {
 			for _, field := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(" \t\n;&|(){}'\"", r) }) {
 				out[field] = true
 			}
@@ -36,14 +36,14 @@ func exitStatusLostTraps(tree *syntax.File) map[string]bool {
 	return out
 }
 
-// readonlyInFunctionHooks are the hooks of a bashx test file: bashx runs
+// ReadonlyInFunctionHooks are the hooks of a bashx test file: bashx runs
 // before_each and after_each in the subshell of each case, and before_all
 // once.
-var readonlyInFunctionHooks = map[string]bool{"before_all": true, "before_each": true, "after_each": true}
+var ReadonlyInFunctionHooks = map[string]bool{"before_all": true, "before_each": true, "after_each": true}
 
-// deadcodeGroups returns the sets of files loaded together: each file with
+// DeadcodeGroups returns the sets of files loaded together: each file with
 // the files it sources, transitively.
-func deadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
+func DeadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
 	sourced := deadcodeSourced(files)
 	var groups [][]*ProjectFile
 	for _, f := range files {
@@ -62,15 +62,15 @@ func deadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
 	return groups
 }
 
-// logicFileTests are the unary operators of [[ ]], [ and test that check
+// LogicFileTests are the unary operators of [[ ]], [ and test that check
 // a path.
-var logicFileTests = map[string]bool{
+var LogicFileTests = map[string]bool{
 	"-e": true, "-f": true, "-d": true, "-r": true, "-w": true, "-x": true, "-s": true, "-L": true,
 	"-h": true, "-a": true, "-b": true, "-c": true, "-p": true, "-S": true,
 }
 
-// reliabilityStmtLists returns the lists of statements a node holds.
-func reliabilityStmtLists(n syntax.Node) [][]*syntax.Stmt {
+// ReliabilityStmtLists returns the lists of statements a node holds.
+func ReliabilityStmtLists(n syntax.Node) [][]*syntax.Stmt {
 	switch c := n.(type) {
 	case *syntax.File:
 		return [][]*syntax.Stmt{c.Stmts}
@@ -92,12 +92,12 @@ func reliabilityStmtLists(n syntax.Node) [][]*syntax.Stmt {
 	return nil
 }
 
-// reliabilityShellOptions returns the options a file turns on, in its
+// ReliabilityShellOptions returns the options a file turns on, in its
 // shebang or with a set at its top level: errexit, nounset, pipefail….
-func reliabilityShellOptions(in *Inspector) map[string]bool {
+func ReliabilityShellOptions(in *Inspector) map[string]bool {
 	on := map[string]bool{}
 	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
-		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
+		SetOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
 	}
 	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
@@ -112,21 +112,21 @@ func reliabilityShellOptions(in *Inspector) map[string]bool {
 			v, _ := Static(w)
 			args = append(args, v)
 		}
-		setOptions(args, on)
+		SetOptions(args, on)
 	}
 	return on
 }
 
-// reliabilityErrexit reports whether a file turns errexit on, in its
+// ReliabilityErrexit reports whether a file turns errexit on, in its
 // shebang or with a set at its top level.
-func reliabilityErrexit(in *Inspector) bool { return reliabilityShellOptions(in)["errexit"] }
+func ReliabilityErrexit(in *Inspector) bool { return ReliabilityShellOptions(in)["errexit"] }
 
-// reliabilityLibrary reports whether a file is a library, which scripts
+// ReliabilityLibrary reports whether a file is a library, which scripts
 // source rather than run: no shebang, at least one function, and no read
 // of the script's arguments outside functions. A file without a shebang
 // that has no function, or that runs main "$@", is a script run with
 // bash x.sh.
-func reliabilityLibrary(in *Inspector) bool {
+func ReliabilityLibrary(in *Inspector) bool {
 	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
 		return false
 	}
@@ -150,9 +150,9 @@ func reliabilityLibrary(in *Inspector) bool {
 	return !args
 }
 
-// reliabilityExpand replaces the arguments that only expand a variable
+// ReliabilityExpand replaces the arguments that only expand a variable
 // ("${opts[@]}", $opts) with the words the file assigns to it.
-func reliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []*syntax.Word {
+func ReliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []*syntax.Word {
 	var out []*syntax.Word
 	for _, w := range args {
 		parts := w.Parts
@@ -172,9 +172,9 @@ func reliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []
 	return out
 }
 
-// reliabilityDeclFlags returns the option arguments of a declaration:
+// ReliabilityDeclFlags returns the option arguments of a declaration:
 // declare -A, local -rn.
-func reliabilityDeclFlags(c *syntax.DeclClause) []string {
+func ReliabilityDeclFlags(c *syntax.DeclClause) []string {
 	var out []string
 	for _, a := range c.Args {
 		if a.Naked && a.Name == nil {
@@ -186,11 +186,11 @@ func reliabilityDeclFlags(c *syntax.DeclClause) []string {
 	return out
 }
 
-// reliabilityOptionValues returns the static words assigned to each
+// ReliabilityOptionValues returns the static words assigned to each
 // variable of a file: SSH_OPTS=(-o ConnectTimeout=10) gives SSH_OPTS its
 // two words, CURL_OPTS='--max-time 5' its two fields. Options kept in a
 // constant are as good as written on the command.
-func reliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
+func ReliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
 	values := map[string][]*syntax.Word{}
 	syntax.Walk(tree, func(n syntax.Node) bool {
 		a, ok := n.(*syntax.Assign)
@@ -215,15 +215,15 @@ func reliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
 	return values
 }
 
-// reliabilityFirst returns the first word of a call, or nil.
-func reliabilityFirst(c *syntax.CallExpr) *syntax.Word {
+// ReliabilityFirst returns the first word of a call, or nil.
+func ReliabilityFirst(c *syntax.CallExpr) *syntax.Word {
 	if len(c.Args) == 0 {
 		return nil
 	}
 	return c.Args[0]
 }
 
-func securityhostSet(words string) map[string]bool {
+func SecurityhostSet(words string) map[string]bool {
 	set := map[string]bool{}
 	for _, w := range strings.Fields(words) {
 		set[w] = true
@@ -267,9 +267,9 @@ func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
 	return out
 }
 
-// exitStatusLostText returns the literal text of words, an expansion
+// ExitStatusLostText returns the literal text of words, an expansion
 // counting as a blank.
-func exitStatusLostText(words []*syntax.Word) []string {
+func ExitStatusLostText(words []*syntax.Word) []string {
 	var out []string
 	for _, w := range words {
 		var b strings.Builder

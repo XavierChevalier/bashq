@@ -370,7 +370,7 @@ func logicLiteralArithm(x syntax.ArithmExpr) bool {
 		v, ok := Static(a)
 		return ok && v != "" && strings.Trim(v, "0123456789") == ""
 	case *syntax.BinaryArithm:
-		if isArithmAssign(a.Op) {
+		if IsArithmAssign(a.Op) {
 			return false
 		}
 		return logicLiteralArithm(a.X) && logicLiteralArithm(a.Y)
@@ -750,7 +750,7 @@ func logicStable(node syntax.Node) bool {
 				stable = false
 			}
 		case *syntax.BinaryArithm:
-			if isArithmAssign(x.Op) {
+			if IsArithmAssign(x.Op) {
 				stable = false
 			}
 		case *syntax.ParamExp:
@@ -970,7 +970,7 @@ func logicLoopVariableModified(in *Inspector) {
 						return true
 					}
 					builtin, _ := Static(c.Args[0])
-					for _, w := range assignedBy(builtin, c.Args[1:]) {
+					for _, w := range AssignedBy(builtin, c.Args[1:]) {
 						if v, _ := Static(w); v == name {
 							report(w.Pos())
 						}
@@ -980,7 +980,7 @@ func logicLoopVariableModified(in *Inspector) {
 						report(it.Name.Pos())
 					}
 				case *syntax.BinaryArithm:
-					if w, ok := c.X.(*syntax.Word); ok && isArithmAssign(c.Op) && w.Lit() == name {
+					if w, ok := c.X.(*syntax.Word); ok && IsArithmAssign(c.Op) && w.Lit() == name {
 						report(w.Pos())
 					}
 				case *syntax.UnaryArithm:
@@ -1002,7 +1002,7 @@ func init() { RegisterFileCheck(logicArithmeticErrexit) }
 func logicErrexit(in *Inspector) bool {
 	on := map[string]bool{}
 	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
-		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
+		SetOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
 	}
 	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
@@ -1017,7 +1017,7 @@ func logicErrexit(in *Inspector) bool {
 			v, _ := Static(w)
 			args = append(args, v)
 		}
-		setOptions(args, on)
+		SetOptions(args, on)
 	}
 	return on["errexit"]
 }
@@ -1273,14 +1273,14 @@ func logicChecksExists(s *syntax.Stmt, name string) bool {
 	syntax.Walk(s, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.UnaryTest:
-			if logicFileTests[c.Op.String()] && mentions(c.X) {
+			if LogicFileTests[c.Op.String()] && mentions(c.X) {
 				found = true
 			}
 		case *syntax.CallExpr:
 			if len(c.Args) >= 3 {
 				if name, _ := Static(c.Args[0]); name == "[" || name == "test" {
 					for i, w := range c.Args[1 : len(c.Args)-1] {
-						if v, _ := Static(w); logicFileTests[v] && mentions(c.Args[i+2]) {
+						if v, _ := Static(w); LogicFileTests[v] && mentions(c.Args[i+2]) {
 							found = true
 						}
 					}
@@ -1326,7 +1326,7 @@ func logicReadWithoutIFS(in *Inspector) {
 						return true // read -a: an array, split on purpose
 					}
 				}
-				if names := assignedBy("read", c.Args[1:]); len(names) == 1 {
+				if names := AssignedBy("read", c.Args[1:]); len(names) == 1 {
 					v, _ := Static(names[0])
 					in.Add("read-without-ifs", c.Pos(), 1, "read trims the blanks around each line: write while IFS= read -r "+v)
 				}
@@ -1764,7 +1764,7 @@ func logicSafePathVariables(tree *syntax.File) map[string]bool {
 		case *syntax.CallExpr:
 			if len(c.Args) > 0 {
 				name, _ := Static(c.Args[0])
-				for _, w := range assignedBy(name, c.Args[1:]) {
+				for _, w := range AssignedBy(name, c.Args[1:]) {
 					v, _ := Static(w)
 					unsafe[v] = true
 				}

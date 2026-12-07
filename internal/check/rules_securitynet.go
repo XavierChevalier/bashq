@@ -87,7 +87,7 @@ func securitynetInsecureRandom(in *Inspector) {
 		if !ok || (b.Op != syntax.Pipe && b.Op != syntax.PipeAll) {
 			return true
 		}
-		stages := pipeline(b, map[*syntax.BinaryCmd]bool{})
+		stages := Pipeline(b, map[*syntax.BinaryCmd]bool{})
 		random := false
 		for _, s := range stages {
 			if c, ok := s.Cmd.(*syntax.CallExpr); ok {
@@ -305,7 +305,7 @@ func securitynetReadVisible(in *Inspector) {
 		if name != "read" || securitynetOption(args, securitynetReadValues, "s") != nil {
 			return
 		}
-		for _, w := range assignedBy("read", args) {
+		for _, w := range AssignedBy("read", args) {
 			if v, _ := Static(w); secretName.MatchString(v) {
 				in.Add("secret-read-visible", c.Pos(), 1, fmt.Sprintf("read shows %s on the screen as it is typed: use read -s", v))
 				return
@@ -625,11 +625,11 @@ func securitynetRemoteCode(in *Inspector) {
 	}
 	report := func(c *syntax.CallExpr, msg string) { in.Add("remote-dynamic-code", c.Pos(), 1, msg) }
 	// Options kept in a variable ("${SSH_OPTS[@]}") come before the host.
-	values := reliabilityOptionValues(in.Tree)
+	values := ReliabilityOptionValues(in.Tree)
 	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		switch name {
 		case "ssh":
-			for _, w := range securitynetAfterOperand(reliabilityExpand(args, values), securitynetSSHValues) {
+			for _, w := range securitynetAfterOperand(ReliabilityExpand(args, values), securitynetSSHValues) {
 				if _, ok := Static(w); !ok && !securitynetShellQuoted(w) {
 					report(c, "ssh runs a string built at run time on the host, whose shell parses the values again: quote them with printf %q, or pass them to a script on the host")
 					return
@@ -656,7 +656,7 @@ func securitynetRemoteCode(in *Inspector) {
 			// The shell they run: docker exec c sh -c "…", find -exec sh -c '…'.
 			for i, w := range args {
 				v, _ := Static(w)
-				if !shells[path.Base(v)] {
+				if !Shells[path.Base(v)] {
 					continue
 				}
 				code := dashC(args[i+1:])

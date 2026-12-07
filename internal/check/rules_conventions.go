@@ -726,7 +726,7 @@ func conventionsAssignments(tree *syntax.File) map[string]int {
 					count[v]++
 				}
 			}
-			for _, w := range assignedBy(name, c.Args[1:]) {
+			for _, w := range AssignedBy(name, c.Args[1:]) {
 				v, _ := Static(w)
 				count[v]++
 			}
@@ -740,7 +740,7 @@ func conventionsAssignments(tree *syntax.File) map[string]int {
 				count[c.Param.Value]++
 			}
 		case *syntax.BinaryArithm:
-			if w, ok := c.X.(*syntax.Word); ok && isArithmAssign(c.Op) {
+			if w, ok := c.X.(*syntax.Word); ok && IsArithmAssign(c.Op) {
 				count[w.Lit()]++
 			}
 		case *syntax.UnaryArithm:

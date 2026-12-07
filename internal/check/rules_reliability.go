@@ -65,7 +65,7 @@ func reliabilityNetworkTimeout(in *Inspector) {
 	if !in.On("network-timeout") {
 		return
 	}
-	values := reliabilityOptionValues(in.Tree)
+	values := ReliabilityOptionValues(in.Tree)
 	replaced := ReplacedCommands(in.Tree)
 	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
@@ -74,7 +74,7 @@ func reliabilityNetworkTimeout(in *Inspector) {
 		}
 		name, args := Command(c)
 		spec, ok := reliabilityTimeouts[name]
-		if !ok || replaced[name] || reliabilityHasTimeout(spec, reliabilityExpand(args, values)) || (spec.remote && !reliabilityRemote(args)) {
+		if !ok || replaced[name] || reliabilityHasTimeout(spec, ReliabilityExpand(args, values)) || (spec.remote && !reliabilityRemote(args)) {
 			return true
 		}
 		in.Add("network-timeout", c.Pos(), 1, name+" has no timeout: it hangs the script when the other end does not answer; add "+spec.fix)
@@ -320,7 +320,7 @@ func reliabilityWaitWithoutStatus(in *Inspector) {
 			}
 		}
 		// A statement followed by a read of $?.
-		for _, list := range reliabilityStmtLists(n) {
+		for _, list := range ReliabilityStmtLists(n) {
 			for i, s := range list[:max(len(list)-1, 0)] {
 				next := list[i+1]
 				if strings.Contains(string(in.Src[next.Pos().Offset():next.End().Offset()]), "$?") {
@@ -330,7 +330,7 @@ func reliabilityWaitWithoutStatus(in *Inspector) {
 		}
 		return true
 	})
-	errexit := reliabilityErrexit(in)
+	errexit := ReliabilityErrexit(in)
 	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
@@ -353,7 +353,7 @@ func reliabilityWaitWithoutStatus(in *Inspector) {
 // reliabilityLibrarySideEffects reports the statements a library runs at
 // its top level, when a script sources it.
 func reliabilityLibrarySideEffects(in *Inspector) {
-	if !in.On("library-side-effects") || !reliabilityLibrary(in) {
+	if !in.On("library-side-effects") || !ReliabilityLibrary(in) {
 		return
 	}
 	for _, s := range in.Tree.Stmts {
@@ -375,7 +375,7 @@ func reliabilityLibrarySideEffects(in *Inspector) {
 // cannot handle the error. In a subshell, ( … ) or $( … ), exit only ends
 // the subshell and is fine.
 func reliabilityExitInLibrary(in *Inspector) {
-	if !in.On("exit-in-library") || !reliabilityLibrary(in) {
+	if !in.On("exit-in-library") || !ReliabilityLibrary(in) {
 		return
 	}
 	for _, fn := range FuncDecls(in.Tree) {
@@ -408,7 +408,7 @@ func reliabilityPushdWithoutPopd(in *Inspector) {
 			case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
 				return false
 			case *syntax.CallExpr:
-				switch name, _ := Static(reliabilityFirst(c)); name {
+				switch name, _ := Static(ReliabilityFirst(c)); name {
 				case "pushd":
 					pushds = append(pushds, c.Pos())
 				case "popd":
@@ -433,7 +433,7 @@ func reliabilityPushdWithoutPopd(in *Inspector) {
 // an empty value then goes on silently (rm -rf "$1/" …).
 func reliabilityMissingArgCheck(in *Inspector) {
 	// With nounset, the shell already stops on a missing argument.
-	if !in.On("missing-arg-check") || reliabilityShellOptions(in)["nounset"] {
+	if !in.On("missing-arg-check") || ReliabilityShellOptions(in)["nounset"] {
 		return
 	}
 	for _, fn := range FuncDecls(in.Tree) {
@@ -481,7 +481,7 @@ func reliabilityMissingArgCheck(in *Inspector) {
 					tested(w)
 				}
 			case *syntax.CallExpr:
-				name, _ := Static(reliabilityFirst(c))
+				name, _ := Static(ReliabilityFirst(c))
 				if name == "shift" {
 					all = true
 				}
@@ -569,7 +569,7 @@ func reliabilityBashVersion(in *Inspector) {
 			if c.Variant.Value == "export" || c.Variant.Value == "readonly" {
 				return true // export -n unexports, since bash 2
 			}
-			for _, flag := range reliabilityDeclFlags(c) {
+			for _, flag := range ReliabilityDeclFlags(c) {
 				if strings.Contains(flag, "A") {
 					report(c.Pos(), c.Variant.Value+" -A (associative array)", "4.0")
 				}
@@ -723,7 +723,7 @@ func reliabilityMissingUsage(in *Inspector) {
 				}
 			}
 		case *syntax.CallExpr:
-			if name, _ := Static(reliabilityFirst(c)); name == "getopts" || name == "shift" {
+			if name, _ := Static(ReliabilityFirst(c)); name == "getopts" || name == "shift" {
 				takes = true
 			}
 		}
@@ -809,7 +809,7 @@ func reliabilityIsTest(s *syntax.Stmt) bool {
 	case *syntax.TestClause, *syntax.ArithmCmd:
 		return true
 	case *syntax.CallExpr:
-		name, _ := Static(reliabilityFirst(c))
+		name, _ := Static(ReliabilityFirst(c))
 		return name == "[" || name == "test"
 	}
 	return false

@@ -120,7 +120,7 @@ func arithmOps(x syntax.ArithmExpr) int {
 // inherits their options. The options count when the shebang passes them
 // (#!/bin/bash -eu) or when a top-level set turns them on.
 func (in *Inspector) strictMode() {
-	all := lines(in.Src)
+	all := Lines(in.Src)
 	if len(all) == 0 || !strings.HasPrefix(all[0], "#!") {
 		return
 	}
@@ -133,7 +133,7 @@ func (in *Inspector) strictMode() {
 		}
 	}
 	on := map[string]bool{}
-	setOptions(shebang, on)
+	SetOptions(shebang, on)
 	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
@@ -147,7 +147,7 @@ func (in *Inspector) strictMode() {
 			v, _ := Static(w)
 			args = append(args, v)
 		}
-		setOptions(args, on)
+		SetOptions(args, on)
 	}
 	var missing []string
 	for _, opt := range want {
@@ -168,9 +168,9 @@ func (in *Inspector) strictMode() {
 	})
 }
 
-// setOptions applies the arguments of set (or of a shebang) to on:
+// SetOptions applies the arguments of set (or of a shebang) to on:
 // -e, -u, -o name, and their + forms that turn them off.
-func setOptions(args []string, on map[string]bool) {
+func SetOptions(args []string, on map[string]bool) {
 	letters := map[byte]string{'e': "errexit", 'u': "nounset"}
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
