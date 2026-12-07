@@ -204,7 +204,7 @@ exit status: 0
 | `…` | alone on a line: any lines; inside a line: any text |
 | ```` ```bash run ```` | runs the block, output not shown |
 | `requires=curl,openssl` | skips the block where a command is missing |
-| a block between `<!--` and `-->` | runs, but GitHub does not show it: servers, fixtures |
+| a block between `<!--` and `-->` | runs, but GitHub does not show it: servers, fixtures; send a server's output to `/dev/null`, or it mixes with the output of the commands |
 
 The commands of a page run in one bash session, in a temporary directory,
 in the order of the page, with `bashq` first on the `PATH`. After a change

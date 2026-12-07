@@ -43,7 +43,7 @@ open("port.tmp", "w").write(str(s.server_address[1]))
 os.rename("port.tmp", "port")
 s.serve_forever()
 PY
-python3 server.py &
+python3 server.py >/dev/null 2>&1 &  # a refused handshake prints a traceback
 for _ in $(seq 50); do [[ -f port ]] && break; sleep 0.1; done
 export URL="https://127.0.0.1:$(<port)/install.sh"
 ```
