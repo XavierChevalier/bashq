@@ -2,4 +2,4 @@
 
 # Rules
 
-The rules have moved: [one page per rule](rules/README.md).
+The rules have moved: [one folder per rule](../rules/README.md).

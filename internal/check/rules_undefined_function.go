@@ -85,7 +85,7 @@ type undefinedFunctionScan struct {
 
 // undefinedFunctionCheck reports a call to a namespaced function (ns::name)
 // that no analysed file defines, when the namespace is the project's: some
-// function ns::… is defined. See docs/rules/undefined-function.md for what keeps it silent.
+// function ns::… is defined. See rules/undefined-function/README.md for what keeps it silent.
 func undefinedFunctionCheck(p *workspace) {
 	if !p.on("undefined-function") {
 		return

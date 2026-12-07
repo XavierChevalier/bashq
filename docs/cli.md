@@ -35,7 +35,7 @@ Paths are files and directories. They default to the current directory.
 bashq check [options] [paths...]
 ```
 
-The quality gate. It measures the scripts, applies the [rules](rules/README.md),
+The quality gate. It measures the scripts, applies the [rules](../rules/README.md),
 runs ShellCheck, compares the result with the [baseline](baseline.md), and
 reports the issues left.
 

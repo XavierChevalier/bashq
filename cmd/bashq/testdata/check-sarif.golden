@@ -13,21 +13,21 @@
               "shortDescription": {
                 "text": "a function is hard to understand: too many branches, nested too deep"
               },
-              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules/cognitive-complexity.md"
+              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/rules/cognitive-complexity/README.md"
             },
             {
               "id": "duplication",
               "shortDescription": {
                 "text": "a block of code is a copy of another one"
               },
-              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules/duplication.md"
+              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/rules/duplication/README.md"
             },
             {
               "id": "identical-functions",
               "shortDescription": {
                 "text": "two functions have the same body"
               },
-              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules/identical-functions.md"
+              "helpUri": "https://github.com/XavierChevalier/bashq/blob/main/rules/identical-functions/README.md"
             }
           ]
         }

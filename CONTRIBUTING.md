@@ -14,7 +14,8 @@ CI runs the same checks, and more:
 | Job | Checks |
 | --- | --- |
 | `lint` | `gofmt`, `go vet`, `go.mod` tidy, the GoReleaser configuration |
-| `test` | the whole suite with the race detector, on Linux, the examples of every rule page included; coverage in the job summary |
+| `test` | the whole suite with the race detector, on Linux; coverage in the job summary |
+| `proofs` | each rule's proof, `rules/<rule>/proof.test.sh`: the code it reports does go wrong when bash runs it |
 | `fuzz` | one minute of fuzzing of the analyzer: no panic, increments that add up |
 | `example` | `bashq check` with ShellCheck on `examples/deploy`: exactly its three known issues |
 | `PR title` | the title follows Conventional Commits (below) |
@@ -28,7 +29,7 @@ CI runs the same checks, and more:
 | `internal/discover/` | which files are scripts, exclude globs |
 | `internal/config/` | `.bashq.yaml` |
 | `internal/check/` | rules, analysis pipeline, baseline, ShellCheck |
-| `docs/rules/` | one page per rule: why, noncompliant code, compliant solution, scope; its examples run as tests ([format](docs/rules/README.md#a-rules-page)) |
+| `rules/<rule>/` | one folder per rule: its page (`README.md`: why, noncompliant code, compliant solution, scope) and its proof (`proof.test.sh`, a bashx test file that shows the problem is real) ([layout](rules/README.md#a-rules-folder)) |
 | `internal/report/` | every output format |
 | `cmd/bashq/` | the command line, and its golden tests in `testdata/` |
 | `examples/deploy/` | the example of the README and the docs; the CLI tests run on it |
@@ -51,10 +52,10 @@ CI runs the same checks, and more:
 - ShellCheck is faked in tests (`internal/check/check_test.go`), since its
   output changes between versions.
 
-- A rule's page is its specification and its proof. Its examples run in
-  `go test ./cmd/bashq` (`TestRulePages`); after a change of message,
-  `go test ./cmd/bashq -update` rewrites them, and the diff shows what
-  changed for users.
+- A rule's proof, `rules/<rule>/proof.test.sh`, runs the code the rule
+  reports with bash and shows it goes wrong; the `proofs` CI job runs them
+  all (`BASHQ="$PWD/bashq" bashx test rules`). Change it with the page when
+  a message or a behaviour changes.
 
 ## Commit messages and pull request titles
 

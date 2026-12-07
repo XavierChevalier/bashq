@@ -57,8 +57,8 @@ dr::print_plan() {
 
 ## The comments are checked
 
-Rule [`disable-directive`](rules/disable-directive.md) always runs, like
-[`baseline-stale`](rules/baseline-stale.md):
+Rule [`disable-directive`](../rules/disable-directive/README.md) always runs, like
+[`baseline-stale`](../rules/baseline-stale/README.md):
 
 ```text
 deploy.sh:12 error bashq-disable-next-line has no reason: say why after " -- ", e.g. # bashq-disable-next-line magic-number -- <why> [disable-directive]

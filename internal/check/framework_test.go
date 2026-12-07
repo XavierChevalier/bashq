@@ -71,47 +71,37 @@ func projectFindingsOf(t *testing.T, rule string, files map[string]string, yaml 
 	return out, strings.Join(parts, " ")
 }
 
-// TestEveryRuleIsDocumented keeps docs/rules/ in step with the catalog: a
-// page per rule, which SARIF and Sonar reports link every finding to, and a
-// row in the index.
+// TestEveryRuleIsDocumented keeps rules/ in step with the catalog: a
+// folder per rule with its page, which SARIF and Sonar reports link every
+// finding to, and a row in the index.
 func TestEveryRuleIsDocumented(t *testing.T) {
-	index, err := os.ReadFile("../../docs/rules/README.md")
+	index, err := os.ReadFile("../../rules/README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range Catalog {
-		page, err := os.ReadFile("../../docs/rules/" + r.Name + ".md")
+		page, err := os.ReadFile("../../rules/" + r.Name + "/README.md")
 		if err != nil {
-			t.Errorf("rule %s has no page: write docs/rules/%s.md", r.Name, r.Name)
-		} else if !strings.Contains(string(page), "\n# "+r.Name+"\n") {
-			t.Errorf("docs/rules/%s.md has no title # %s", r.Name, r.Name)
+			t.Errorf("rule %s has no page: write rules/%s/README.md", r.Name, r.Name)
+			continue
 		}
-		if !strings.Contains(string(index), "| [`"+r.Name+"`]("+r.Name+".md) |") {
-			t.Errorf("docs/rules/README.md has no row for %s in its table", r.Name)
+		for _, want := range []string{"\n# " + r.Name + "\n", "\n## Why is this an issue?\n", "\n## How to fix it\n"} {
+			if !strings.Contains(string(page), want) {
+				t.Errorf("rules/%s/README.md has no %q", r.Name, strings.TrimSpace(want))
+			}
+		}
+		if !strings.Contains(string(index), "| [`"+r.Name+"`]("+r.Name+"/README.md) |") {
+			t.Errorf("rules/README.md has no row for %s in its table", r.Name)
 		}
 	}
 }
 
-// TestEveryRuleIsProved checks that each rule's page proves it: it runs
-// the code the rule reports (console examples, which cmd/bashq's
-// TestRulePages runs), and has the sections of docs/rules/README.md.
+// TestEveryRuleIsProved checks that each rule has its proof, a bashx test
+// file that runs the code the rule reports (rules/README.md).
 func TestEveryRuleIsProved(t *testing.T) {
 	for _, r := range Catalog {
-		page, err := os.ReadFile("../../docs/rules/" + r.Name + ".md")
-		if err != nil {
-			continue // TestEveryRuleIsDocumented reports it
-		}
-		for _, want := range []string{"\n## Why is this an issue?\n", "\n## How to fix it\n", "\n```console"} {
-			if !strings.Contains(string(page), want) {
-				t.Errorf("docs/rules/%s.md has no %q", r.Name, strings.TrimSpace(want))
-			}
-		}
-		shown := "[" + r.Name + "]"
-		if r.Name == "shellcheck" {
-			shown = "[SC" // its findings are named after ShellCheck's codes
-		}
-		if !strings.Contains(string(page), shown) {
-			t.Errorf("docs/rules/%s.md never shows bashq reporting it", r.Name)
+		if _, err := os.Stat("../../rules/" + r.Name + "/proof.test.sh"); err != nil {
+			t.Errorf("rule %s has no proof: write rules/%s/proof.test.sh", r.Name, r.Name)
 		}
 	}
 }
