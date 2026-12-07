@@ -1,124 +1,144 @@
 RULE                            STATE  MAX   DESCRIPTION
-cognitive-complexity            on     15    a function is hard to understand: too many branches, nested too deep
-cyclomatic-complexity           off    20    a function has too many paths to test
-function-length                 on     70    a function is too long to fit on a screen
-nesting-depth                   on     4     control structures are nested too deep
-condition-complexity            on     3     a condition chains too many && and ||
-function-parameters             on     5     a function takes too many positional parameters
-file-length                     on     1000  a file is too long
-functions-per-file              on     30    a file defines too many functions
-line-length                     on     100   a line is too wide to read without scrolling
-unbounded-loop                  on     -     a loop has no upper bound: while true, while :
-missing-local                   on     -     a function assigns a variable without local: it leaks out
-strict-mode                     on     -     a script does not set -euo pipefail
-function-naming                 on     -     a function name does not follow the naming convention
-function-comment                on     20    a long function has no comment above it
-commented-code                  on     -     a comment holds code: delete it, version control keeps it
-todo-comment                    off    -     a TODO, FIXME, XXX or HACK comment
-dynamic-code                    on     -     eval or sh -c runs a string built at run time
-remote-code                     on     -     code downloaded and run at once: curl | bash
-hardcoded-tmp                   on     -     a fixed path in /tmp, which any user can create first
-hardcoded-secret                on     -     a password, token or key written in the code
-too-many-returns                on     5     a function has too many return and exit
-case-too-many-branches          on     30    a case has too many branches
+alias-in-script                 on     -     an alias in a script: use a function
+archive-extraction              on     -     an archive is extracted with absolute paths or unchecked
+argument-count-mismatch         on     -     a call passes more or fewer arguments than the function reads
+arithmetic-errexit              on     -     (( … )) stops a set -e script when its value is 0
+arithmetic-injection            on     -     an argument evaluated as arithmetic unchecked: a[$(cmd)] runs cmd
+background-not-waited           on     -     a command runs in the background and is never waited for
+baseline-stale                  on     -     a baseline row tolerates more than the code needs: lower it
+bash-version                    on     -     a feature newer than the bash version targeted
+boolean-literal                 on     -     a condition tests the words true or false
+braced-variables                off    -     an expansion without braces: $var instead of ${var}
 case-branch-length              on     10    a branch of a case is too long
+case-too-many-branches          on     30    a case has too many branches
+case-without-default            on     -     a case on an argument has no *) branch
+clear-text-protocol             on     -     a download or clone over http, ftp or telnet
+cognitive-complexity            on     15    a function is hard to understand: too many branches, nested too deep
+collapsible-if                  on     -     an if holds only another if: join their conditions
+commented-code                  on     -     a comment holds code: delete it, version control keeps it
+condition-complexity            on     3     a condition chains too many && and ||
+constant-condition              on     -     a condition is always true or always false
+constant-naming                 on     -     a readonly or exported name does not follow the naming convention
+curl-without-fail               on     -     curl without --fail: an HTTP error passes
+cyclomatic-complexity           off    20    a function has too many paths to test
+dead-store                      on     -     a value is assigned, then overwritten before it is read
+disable-directive               on     -     a bashq-disable comment with no reason, an unknown rule, or nothing to turn off
+docker-privileged               on     -     a container with root access to the host
+dollar-zero-path                on     -     the script's directory taken from $0, wrong when the file is sourced
+download-without-checksum       on     -     a downloaded file is run or installed without a checksum or signature check
+duplicate-condition             on     -     an if and elif chain tests the same condition twice
+duplicate-function              on     -     a function is defined twice: the last one wins
+duplicated-string               on     2     the same string written several times: make it a constant
+duplication                     on     -     a block of code is a copy of another one
+dynamic-code                    on     -     eval or sh -c runs a string built at run time
+else-after-return               on     -     an else after a branch that returns or exits
+embedded-program-length         on     20    an awk, sed, jq or python program inside the script is too long
+empty-block                     on     -     a then, else, loop body or case branch does nothing
+empty-function                  on     -     a function does nothing
+err-trap-without-errtrace       on     -     trap … ERR without set -E: it does not fire in functions
+error-to-stdout                 on     -     an error message is written to standard output
+exit-in-library                 on     -     a library function exits the script that sourced it
+exit-in-subshell                on     -     exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell
+exit-status-lost                on     -     an exit or return after a failure reports success: exit with no status, exit 0
+exit-trap-status                on     -     an EXIT trap exits with a status of its own: the script's failure is lost
+file-comment                    on     -     a file has no comment at the top saying what it is
+file-complexity                 on     200   the cognitive complexity of a whole file is too high
+file-extension                  on     -     an executable script ends in .sh or .bash
+file-length                     on     1000  a file is too long
+final-newline                   on     -     a file does not end with a line feed
+formatting                      on     -     the code is not formatted like shfmt formats it
+function-comment                on     20    a long function has no comment above it
+function-comment-sections       on     -     a function comment does not describe the arguments the function reads
+function-keyword                on     -     function declarations mix function f, f() and function f()
+function-length                 on     70    a function is too long to fit on a screen
+function-naming                 on     -     a function name does not follow the naming convention
+function-parameters             on     5     a function takes too many positional parameters
+function-shadows-builtin        on     -     a function is named like a builtin or a keyword: test, cd, echo
+functions-first                 on     -     a function is defined after code that runs
+functions-per-file              on     30    a file defines too many functions
+getopts-optind                  on     -     getopts in a function without local OPTIND: the next call parses nothing
+getopts-without-shift           on     -     the operands are read after getopts without shift $((OPTIND - 1))
+glob-without-nullglob           on     -     a loop over a glob runs once on the pattern when nothing matches
+global-variables                on     20    a file has too many global variables
+hardcoded-ip                    on     -     an IP address written in the code
+hardcoded-secret                on     -     a password, token or key written in the code
+hardcoded-tmp                   on     -     a fixed path in /tmp, which any user can create first
+hardcoded-uri                   on     -     the same URL written twice in a file: make it a constant
+heredoc-length                  on     50    a heredoc is too long: make it a template file
+host-key-verification-disabled  on     -     SSH host keys are not checked: StrictHostKeyChecking=no
+identical-branches              on     -     two branches of an if or a case do the same thing
+identical-functions             on     -     two functions have the same body
+identical-operands              on     -     both sides of an operator are the same
+ifs-not-restored                on     -     IFS is changed for the whole script
+indentation                     on     -     a line is not indented with the configured width
+infinite-recursion              on     -     a function calls itself with no condition
+insecure-random                 on     -     $RANDOM makes a password, token or file name
+interactive-command             on     -     a command waits for an answer or a terminal: apt-get without -y, docker -it
+inverted-condition              on     -     a negated comparison that has an opposite operator
+library-side-effects            on     -     a library runs code, sets options or changes directory when sourced
+line-length                     on     100   a line is too wide to read without scrolling
+loop-runs-once                  on     -     a loop always stops in its first iteration
+loop-variable-modified          on     -     a for loop variable is assigned in the loop
+magic-number                    on     -     a number with no name
+main-function                   on     50    a long script runs its code without a main function
+missing-arg-check               on     -     a function reads $1 without checking it was given
+missing-double-dash             on     -     a variable passed as a file to rm, cp, mv… without --
+missing-local                   on     -     a function assigns a variable without local: it leaks out
+missing-readonly                on     -     a global assigned once and never changed is not readonly
+missing-usage                   on     -     a script takes arguments and has no usage
 nested-case                     on     -     a case inside a case
 nested-ternary                  on     -     a ?: inside a ?:
-pipeline-length                 on     5     a pipeline has too many stages
-substitution-depth              on     2     command substitutions nested too deep
-embedded-program-length         on     20    an awk, sed, jq or python program inside the script is too long
-global-variables                on     20    a file has too many global variables
-file-complexity                 on     200   the cognitive complexity of a whole file is too high
-heredoc-length                  on     50    a heredoc is too long: make it a template file
-unused-function                 on     -     a function is never called, in any file
-argument-count-mismatch         on     -     a call passes more or fewer arguments than the function reads
-dead-store                      on     -     a value is assigned, then overwritten before it is read
-empty-function                  on     -     a function does nothing
-empty-block                     on     -     a then, else, loop body or case branch does nothing
-redundant-jump                  on     -     a return or continue that changes nothing
-else-after-return               on     -     an else after a branch that returns or exits
-duplicate-function              on     -     a function is defined twice: the last one wins
-identical-functions             on     -     two functions have the same body
-loop-runs-once                  on     -     a loop always stops in its first iteration
-identical-branches              on     -     two branches of an if or a case do the same thing
-duplicate-condition             on     -     an if and elif chain tests the same condition twice
-identical-operands              on     -     both sides of an operator are the same
-collapsible-if                  on     -     an if holds only another if: join their conditions
-case-without-default            on     -     a case on an argument has no *) branch
-self-assignment                 on     -     a variable is assigned its own value
-boolean-literal                 on     -     a condition tests the words true or false
-inverted-condition              on     -     a negated comparison that has an opposite operator
-constant-condition              on     -     a condition is always true or always false
-infinite-recursion              on     -     a function calls itself with no condition
-shadowed-variable               on     -     a local hides a global or a caller's variable
-loop-variable-modified          on     -     a for loop variable is assigned in the loop
-arithmetic-errexit              on     -     (( … )) stops a set -e script when its value is 0
-missing-double-dash             on     -     a variable passed as a file to rm, cp, mv… without --
-glob-without-nullglob           on     -     a loop over a glob runs once on the pattern when nothing matches
-read-without-ifs                on     -     while read without IFS= trims the lines
-error-to-stdout                 on     -     an error message is written to standard output
-ifs-not-restored                on     -     IFS is changed for the whole script
-curl-without-fail               on     -     curl without --fail: an HTTP error passes
+nesting-depth                   on     4     control structures are nested too deep
 network-timeout                 on     -     a network command has no timeout
-tmp-without-cleanup             on     -     a temporary file with no trap to remove it
-background-not-waited           on     -     a command runs in the background and is never waited for
-wait-without-status             on     -     the status of a background command is never checked
-library-side-effects            on     -     a library runs code, sets options or changes directory when sourced
-exit-in-library                 on     -     a library function exits the script that sourced it
-pushd-without-popd              on     -     a pushd without popd in the same function
-missing-arg-check               on     -     a function reads $1 without checking it was given
-bash-version                    on     -     a feature newer than the bash version targeted
-missing-usage                   on     -     a script takes arguments and has no usage
-retry-without-backoff           on     -     a retry loop waits the same time between tries
-tls-verification-disabled       on     -     TLS certificates are not checked: curl -k, wget --no-check-certificate
-host-key-verification-disabled  on     -     SSH host keys are not checked: StrictHostKeyChecking=no
-clear-text-protocol             on     -     a download or clone over http, ftp or telnet
-remote-dynamic-code             on     -     a string built at run time runs on another host or user: ssh host "$cmd"
-permissive-permissions          on     -     a file or directory any user can write: chmod 777, umask 000
-secret-on-command-line          on     -     a secret passed as an argument, visible in ps
-secret-echoed                   on     -     a secret is printed or logged
-secret-read-visible             on     -     a password is read without read -s
-xtrace-with-secrets             on     -     set -x prints the secrets the script handles
-weak-hash                       on     -     md5 or sha1 checks the integrity of a file
-weak-cipher                     on     -     openssl encrypts with a broken cipher
-insecure-random                 on     -     $RANDOM makes a password, token or file name
-unsafe-mktemp                   on     -     mktemp -u gives a name, not a file
-relative-path-entry             on     -     PATH has a relative or empty entry
-source-from-untrusted           on     -     a file in /tmp or the current directory is sourced
-archive-extraction              on     -     an archive is extracted with absolute paths or unchecked
-unauthenticated-packages        on     -     packages installed without checking their signature
-unpinned-dependency             on     -     a package installed without a version
 npm-install-scripts             on     -     npm install runs the install scripts of every dependency
-docker-privileged               on     -     a container with root access to the host
-hardcoded-ip                    on     -     an IP address written in the code
-hardcoded-uri                   on     -     the same URL written twice in a file: make it a constant
-sudo-in-script                  on     -     sudo in the middle of a script
-variable-naming                 on     -     a local variable name does not follow the naming convention
-constant-naming                 on     -     a readonly or exported name does not follow the naming convention
-missing-readonly                on     -     a global assigned once and never changed is not readonly
-main-function                   on     50    a long script runs its code without a main function
-functions-first                 on     -     a function is defined after code that runs
-function-keyword                on     -     function declarations mix function f, f() and function f()
-file-comment                    on     -     a file has no comment at the top saying what it is
-function-comment-sections       on     -     a function comment does not describe arguments, outputs or returns
-todo-format                     on     -     a TODO without an owner: TODO(name)
-formatting                      on     -     the code is not formatted like shfmt formats it
-indentation                     on     -     a line is not indented with the configured width
-trailing-whitespace             on     -     a line ends with blanks
-final-newline                   on     -     a file does not end with a line feed
-then-do-same-line               on     -     then or do alone on its line
 one-statement-per-line          on     -     several commands on one line, separated by ;
-braced-variables                off    -     an expansion without braces: $var instead of ${var}
-test-brackets                   on     -     [ … ] or test in a bash script instead of [[ … ]]
-alias-in-script                 on     -     an alias in a script: use a function
-string-as-array                 on     -     a list of words in a string, split unquoted: use an array
-duplicated-string               on     2     the same string written several times: make it a constant
-magic-number                    on     -     a number with no name
-file-extension                  on     -     an executable ends in .sh, or a library does not
-shebang-style                   on     -     the scripts of a project mix shebangs
-setuid                          on     -     a script with the setuid or setgid bit
-duplication                     on     -     a block of code is a copy of another one
-shellcheck                      on     -     ShellCheck findings, one rule per SC code
+option-not-restored             on     -     a function changes set or shopt options for its callers
 parse-error                     on     -     a file is not valid bash
-baseline-stale                  on     -     a baseline row tolerates more than the code needs: lower it
-disable-directive               on     -     a bashq-disable comment with no reason, an unknown rule, or nothing to turn off
+permissive-permissions          on     -     a file or directory any user can write: chmod 777, umask 000
+pipefail-sigpipe                on     -     under pipefail, grep -q or head stops reading and fails the pipeline
+pipeline-length                 on     5     a pipeline has too many stages
+polling-without-timeout         on     -     a loop waits for a condition with no count and no deadline
+pushd-without-popd              on     -     a pushd without popd in the same function
+read-without-ifs                on     -     while read without IFS= trims the lines
+readonly-in-function            on     -     readonly in a function makes a global constant: the second call fails
+redundant-jump                  on     -     a return or continue that changes nothing
+relative-path-entry             on     -     PATH has a relative or empty entry
+remote-code                     on     -     code downloaded and run at once: curl | bash
+remote-dynamic-code             on     -     a string built at run time runs on another host or user: ssh host "$cmd"
+retry-without-backoff           on     -     a retry loop waits the same time between tries
+secret-echoed                   on     -     a secret is printed or logged
+secret-on-command-line          on     -     a secret passed as an argument, visible in ps
+secret-read-visible             on     -     a password is read without read -s
+self-assignment                 on     -     a variable is assigned its own value
+setuid                          on     -     a script with the setuid or setgid bit
+shadowed-variable               on     -     a local hides a global from the functions it calls
+shebang-style                   on     -     the scripts of a project mix shebangs
+shellcheck                      on     -     ShellCheck findings, one rule per SC code
+short-circuit-at-end            on     -     a function or a script ends with test && command: it fails when the test is false
+signal-trap-without-exit        on     -     an INT or TERM trap does not exit: the script goes on after Ctrl-C
+source-from-untrusted           on     -     a file in /tmp or the current directory is sourced
+source-not-found                on     -     a file sourced from the script's directory does not exist
+strict-mode                     on     -     a script does not set -euo pipefail
+string-as-array                 on     -     a list of words in a string, split unquoted: use an array
+substitution-depth              on     2     command substitutions nested too deep
+sudo-in-script                  on     -     sudo in the middle of a script
+test-brackets                   on     -     [ … ] or test in a bash script instead of [[ … ]]
+then-do-same-line               on     -     then or do alone on its line
+tls-verification-disabled       on     -     TLS certificates are not checked: curl -k, wget --no-check-certificate
+tmp-without-cleanup             on     -     a temporary file with no trap to remove it
+todo-comment                    off    -     a TODO, FIXME, XXX or HACK comment
+todo-format                     on     -     a TODO without an owner: TODO(name)
+too-many-returns                on     5     a function has too many return and exit
+trailing-whitespace             on     -     a line ends with blanks
+trap-overwritten                on     -     a trap replaces an earlier trap on the same signal: the first never runs
+unauthenticated-packages        on     -     packages installed without checking their signature
+unbounded-loop                  on     -     a loop has no upper bound: while true, while :
+undefined-function              on     -     a function is called that no file defines
+unpinned-dependency             on     -     a package installed without a version
+unsafe-mktemp                   on     -     mktemp -u gives a name, not a file
+unused-function                 on     -     a function is never called, in any file
+variable-naming                 on     -     a local variable name does not follow the naming convention
+wait-without-status             on     -     the status of a background command is never checked
+weak-cipher                     on     -     openssl encrypts with a broken cipher
+weak-hash                       on     -     md5 or sha1 checks the integrity of a file
+xtrace-with-secrets             on     -     set -x prints the secrets the script handles

@@ -8,15 +8,15 @@ import (
 
 // projectChecks are the checks that read several scripts at once (a
 // function defined in one file and called in another), registered by the
-// files rules_*.go in their init function.
-var projectChecks []func(*workspace)
+// packages rules/<rule> in their init function.
+var projectChecks []func(*Workspace)
 
-// registerProjectCheck adds a check that runs once on all the scripts.
-func registerProjectCheck(check func(*workspace)) { projectChecks = append(projectChecks, check) }
+// RegisterProjectCheck adds a check that runs once on all the scripts.
+func RegisterProjectCheck(check func(*Workspace)) { projectChecks = append(projectChecks, check) }
 
-// workspace gives a check the scripts of a run, in path order, and collects
+// Workspace gives a check the scripts of a run, in path order, and collects
 // its candidate findings, which Findings then filters like the others.
-type workspace struct {
+type Workspace struct {
 	Files []*ProjectFile
 	s     *Settings
 	found []Finding
@@ -29,11 +29,11 @@ type ProjectFile struct {
 	Tree *syntax.File
 }
 
-// on reports whether a rule runs.
-func (p *workspace) on(rule string) bool { return p.s == nil || p.s.Enabled(rule) }
+// On reports whether a rule runs.
+func (p *Workspace) On(rule string) bool { return p.s == nil || p.s.Enabled(rule) }
 
-// option returns the value of an option of a rule, or its default.
-func (p *workspace) option(rule, key string) string {
+// Option returns the value of an Option of a rule, or its default.
+func (p *Workspace) Option(rule, key string) string {
 	if p.s == nil {
 		r, _ := Lookup(rule)
 		return r.Options[key]
@@ -41,12 +41,19 @@ func (p *workspace) option(rule, key string) string {
 	return p.s.Option(rule, key)
 }
 
-// add records a candidate at a line of a file, in the function that holds
+// Add records a candidate at a line of a file, in the function that holds
 // it.
-func (p *workspace) add(f *ProjectFile, rule string, line, col, value int, msg string) {
+func (p *Workspace) Add(f *ProjectFile, rule string, line, col, value int, msg string) {
 	p.found = append(p.found, Finding{
 		Rule: rule, Location: Location{Path: f.File.Path, Line: line, Col: col},
 		Function: f.File.FunctionAt(line).Name, Value: value, Message: msg,
+	})
+}
+
+// AddFile records a candidate about a whole file: line 1, no function.
+func (p *Workspace) AddFile(f *ProjectFile, rule string, value int, msg string) {
+	p.found = append(p.found, Finding{
+		Rule: rule, Location: Location{Path: f.File.Path, Line: 1}, Value: value, Message: msg,
 	})
 }
 
@@ -55,7 +62,7 @@ func projectFindings(a *Analysis, s *Settings) []Finding {
 	if len(projectChecks) == 0 {
 		return nil
 	}
-	p := &workspace{s: s}
+	p := &Workspace{s: s}
 	for _, file := range a.Files {
 		src := a.sources[file.Path]
 		p.Files = append(p.Files, &ProjectFile{File: file, Src: src.src, Tree: src.tree})

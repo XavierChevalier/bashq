@@ -16,7 +16,7 @@ SonarQube, for the language SonarQube's free edition does not analyse.
   scripts, whatever their indentation, quoting style or comments.
 - **Gate** with `bashq check`. It applies thresholds, merges in ShellCheck's
   findings, and fails on new issues only: a baseline keeps today's debt, and
-  that baseline can only shrink. Beyond the measures, [122 rules](docs/rules.md)
+  that baseline can only shrink. Beyond the measures, [142 rules](rules/README.md)
   check what ShellCheck does not: dead and duplicated functions across
   files, identical branches, variables that leak out of functions, `(( ))`
   that stops a `set -e` script, network calls with no timeout, scripts
@@ -124,7 +124,7 @@ first check to a quality gate in CI. Everything else is in the
 | --- | --- |
 | [Installation](docs/installation.md) | [Command line](docs/cli.md): every command, option and exit code |
 | [Getting started](docs/getting-started.md) | [Metrics](docs/metrics.md): how each measure is counted |
-| [Baseline and ratchet](docs/baseline.md), [disable comments](docs/disable.md) | [Rules](docs/rules.md): what each rule reports and how to fix it |
+| [Baseline and ratchet](docs/baseline.md), [disable comments](docs/disable.md) | [Rules](rules/README.md): what each rule reports and how to fix it |
 | [CI and dashboards](docs/ci.md) | [Configuration](docs/configuration.md): `.bashq.yaml` |
 | [bashq, SonarQube and ShellCheck](docs/comparison.md) | [How it works](docs/how-it-works.md), and the Go API |
 | [Troubleshooting](docs/troubleshooting.md) | [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) |

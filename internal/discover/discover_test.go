@@ -25,6 +25,7 @@ func TestScripts(t *testing.T) {
 	write(t, root, "bin/tool", "#!/usr/bin/env bash\necho tool\n")
 	write(t, root, "bin/posix", "#!/bin/sh\necho posix\n")
 	write(t, root, "bin/env-flags", "#!/usr/bin/env -S bash -eu\necho e\n")
+	write(t, root, "bin/env-vars", "#!/usr/bin/env LC_ALL=C bash\necho v\n")
 	write(t, root, "bin/python", "#!/usr/bin/env python3\nprint()\n")
 	write(t, root, "bin/zsh", "#!/bin/zsh\necho z\n")
 	write(t, root, "README.md", "# sh\n")
@@ -42,7 +43,7 @@ func TestScripts(t *testing.T) {
 		r, _ := filepath.Rel(root, p)
 		rel = append(rel, filepath.ToSlash(r))
 	}
-	want := "a.sh bin/env-flags bin/posix bin/tool lib/b.bash"
+	want := "a.sh bin/env-flags bin/env-vars bin/posix bin/tool lib/b.bash"
 	if strings.Join(rel, " ") != want {
 		t.Errorf("scripts = %v, want %s", rel, want)
 	}

@@ -100,7 +100,9 @@ func Files(paths []string, exclude []string, embedded bool) ([]string, error) {
 // hostKind is the kind of file that embeds shell code, or "".
 var hostKind = hosts.Kind
 
-var shebang = regexp.MustCompile(`^#!\s*\S*/(?:env\s+(?:-\S+\s+)*)?(?:ba)?sh(?:\s|$)`)
+// shebang matches a sh or bash shebang, also through env with options or
+// variables: #!/usr/bin/env -S bash -e, #!/usr/bin/env LC_ALL=C bash.
+var shebang = regexp.MustCompile(`^#!\s*\S*/(?:env\s+(?:(?:-\S+|\w+=\S*)\s+)*)?(?:ba)?sh(?:\s|$)`)
 
 // IsScript reports whether path looks like a sh or bash script.
 func IsScript(path string) bool {

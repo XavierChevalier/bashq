@@ -13,14 +13,14 @@ import (
 
 const (
 	homepage = "https://github.com/XavierChevalier/bashq"
-	rulesDoc = homepage + "/blob/main/docs/rules.md#"
+	rulesDoc = homepage + "/blob/main/rules/"
 )
 
 func ruleHelp(rule string) string {
 	if check.IsShellCheck(rule) {
 		return "https://www.shellcheck.net/wiki/" + rule
 	}
-	return rulesDoc + rule
+	return rulesDoc + rule + "/README.md"
 }
 
 func ruleSummary(rule string) string {

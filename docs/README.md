@@ -24,7 +24,7 @@ in ShellCheck's findings, and gates CI on new issues only.
 | --- | --- |
 | [Command line](cli.md) | every command, option, format and exit code |
 | [Metrics](metrics.md) | how cognitive and cyclomatic complexity, length, nesting, lines and duplication are counted |
-| [Rules](rules.md) | what each rule reports, its default, how to fix it |
+| [Rules](../rules/README.md) | what each rule reports, its default, how to fix it |
 | [Configuration](configuration.md) | every key of `.bashq.yaml` |
 | [Embedded shell](embedded.md) | how the shell code of CI workflows, Dockerfiles and Makefiles is analysed |
 | [How it works](how-it-works.md) | the pipeline, and the Go API (`metrics`, `dup`) |

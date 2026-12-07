@@ -82,7 +82,7 @@ Makefiles: see [Embedded shell](embedded.md).
 
 ## rules
 
-One entry per rule, by its name ([Rules](rules.md)):
+One entry per rule, by its name ([Rules](../rules/README.md)):
 
 | Key | Type | Meaning |
 | --- | --- | --- |

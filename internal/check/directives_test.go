@@ -1,13 +1,22 @@
-package check
+package check_test
 
+// An external test package: the rules these tests turn off are in packages
+// rules/<rule>, which import check.
 import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/XavierChevalier/bashq/internal/check"
+	"github.com/XavierChevalier/bashq/internal/check/checktest"
+	_ "github.com/XavierChevalier/bashq/rules/function-length"
+	_ "github.com/XavierChevalier/bashq/rules/hardcoded-ip"
+	_ "github.com/XavierChevalier/bashq/rules/magic-number"
+	_ "github.com/XavierChevalier/bashq/rules/todo-comment"
 )
 
 // ruleLines lists "rule@line" of findings, for short assertions.
-func ruleLines(findings []Finding) string {
+func ruleLines(findings []check.Finding) string {
 	var parts []string
 	for _, f := range findings {
 		parts = append(parts, f.Rule+"@"+strconv.Itoa(f.Line))
@@ -15,11 +24,11 @@ func ruleLines(findings []Finding) string {
 	return strings.Join(parts, " ")
 }
 
-func runDirectives(t *testing.T, script string, ratchet bool) *Report {
+func runDirectives(t *testing.T, script string, ratchet bool) *check.Report {
 	t.Helper()
-	project(t, map[string]string{"a.sh": script})
-	cfg := cfgWith(t, "rules:\n  magic-number:\n    enabled: true\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"a.sh"}, Only: []string{"magic-number", "todo-comment", "function-length"}, Ratchet: ratchet})
+	checktest.Project(t, map[string]string{"a.sh": script})
+	cfg := checktest.Config(t, "rules:\n  magic-number:\n    enabled: true\n")
+	r, err := check.Run(check.Options{Config: cfg, Paths: []string{"a.sh"}, Only: []string{"magic-number", "todo-comment", "function-length"}, Ratchet: ratchet})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,11 +111,26 @@ func TestDirectiveOnAFunction(t *testing.T) {
 	}
 }
 
+func TestDirectiveOnARuleNoCommentTurnsOff(t *testing.T) {
+	for _, rule := range []string{"disable-directive", "parse-error", "baseline-stale"} {
+		t.Run(rule, func(t *testing.T) {
+			r := runDirectives(t, "# bashq-disable-next-line "+rule+" -- why\nif true; then\n", true)
+			if got := ruleLines(r.New); got != "disable-directive@1 parse-error@2" {
+				t.Fatalf("reported %q", got)
+			}
+			want := "bashq-disable-next-line turns off " + rule + ", which no comment can turn off: remove it"
+			if r.New[0].Message != want {
+				t.Errorf("message %q, want %q", r.New[0].Message, want)
+			}
+		})
+	}
+}
+
 func TestDirectivesAreNotBaselined(t *testing.T) {
 	r := runDirectives(t, "# bashq-disable-next-line magic-number\n(( x = y * 86400 ))\n", true)
-	b := NewBaseline(r.All)
+	b := check.NewBaseline(r.All)
 	for k := range b {
-		if k.Rule == directiveRule {
+		if k.Rule == "disable-directive" {
 			t.Errorf("baseline holds %v", k)
 		}
 	}

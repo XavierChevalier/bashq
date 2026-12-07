@@ -24,6 +24,10 @@ import (
 // no reason, no rule or an unknown rule, or one that turns off nothing.
 const directiveRule = "disable-directive"
 
+// undisableable are the rules no directive turns off: the directives' own,
+// a file bash cannot parse, and a baseline row to lower.
+var undisableable = map[string]bool{directiveRule: true, "parse-error": true, "baseline-stale": true}
+
 // Directive is one bashq-disable… comment.
 type Directive struct {
 	Path string
@@ -98,8 +102,12 @@ func parseDirectives(path string, src []byte) ([]*Directive, []Finding) {
 		}
 		known := rules[:0:0]
 		for _, r := range rules {
-			if _, ok := Lookup(r); !ok || r == directiveRule {
+			if _, ok := Lookup(r); !ok {
 				at(fmt.Sprintf("%s turns off %q, which is not a rule (bashq rules lists them)", name, r))
+				continue
+			}
+			if undisableable[r] {
+				at(fmt.Sprintf("%s turns off %s, which no comment can turn off: remove it", name, r))
 				continue
 			}
 			known = append(known, r)
@@ -179,7 +187,7 @@ func ApplyDirectives(findings []Finding, paths []string, s *Settings, unused boo
 		out.Kept = append(out.Kept, bad...)
 	}
 	for _, f := range findings {
-		if f.Rule == directiveRule || f.Rule == "parse-error" {
+		if undisableable[f.Rule] {
 			out.Kept = append(out.Kept, f)
 			continue
 		}
