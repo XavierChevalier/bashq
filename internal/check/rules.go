@@ -115,7 +115,7 @@ var Catalog = []Rule{
 	{Name: "ifs-not-restored", Summary: "IFS is changed for the whole script", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "curl-without-fail", Summary: "curl without --fail: an HTTP error passes", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "exit-status-lost", Summary: "an exit or return after a failure reports success: exit with no status, exit 0", Kind: Count, Severity: "error", DefaultEnabled: true},
-	{Name: "short-circuit-at-end", Summary: "a function ends with test && command: it fails when the test is false", Kind: Count, Severity: "warning", DefaultEnabled: true},
+	{Name: "short-circuit-at-end", Summary: "a function or a script ends with test && command: it fails when the test is false", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "exit-in-subshell", Summary: "exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "readonly-in-function", Summary: "readonly in a function makes a global constant: the second call fails", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "function-shadows-builtin", Summary: "a function is named like a builtin or a keyword: test, cd, echo", Kind: Count, Severity: "warning", DefaultEnabled: true},

@@ -60,7 +60,7 @@ error-to-stdout                 on     -     an error message is written to stan
 ifs-not-restored                on     -     IFS is changed for the whole script
 curl-without-fail               on     -     curl without --fail: an HTTP error passes
 exit-status-lost                on     -     an exit or return after a failure reports success: exit with no status, exit 0
-short-circuit-at-end            on     -     a function ends with test && command: it fails when the test is false
+short-circuit-at-end            on     -     a function or a script ends with test && command: it fails when the test is false
 exit-in-subshell                on     -     exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell
 readonly-in-function            on     -     readonly in a function makes a global constant: the second call fails
 function-shadows-builtin        on     -     a function is named like a builtin or a keyword: test, cd, echo
