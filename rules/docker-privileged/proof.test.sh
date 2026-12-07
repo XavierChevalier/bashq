@@ -114,6 +114,48 @@ test_bashq_reports_the_privileged_container() {
   done
 }
 
+test_bashq_names_the_option_it_reports() {
+  local file
+  file="$(proof::write run.sh <<'SH'
+docker run -v /var/run/docker.sock:/var/run/docker.sock img
+docker create --mount type=bind,source=/run/docker.sock,target=/s img
+docker run -v /:/host img
+docker run --net=host img
+docker run --network host img
+docker run --ipc=host img
+docker run --uts=host img
+docker run --userns=host img
+docker container run --cap-add=ALL img
+podman run --cap-add SYS_ADMIN img
+nerdctl run --cap-add=SYS_PTRACE img
+docker run --cap-add=SYS_MODULE img
+docker run --security-opt seccomp=unconfined img
+docker run --security-opt apparmor=unconfined img
+docker run --security-opt label=disable img
+docker run --security-opt systempaths=unconfined img
+docker run -v /run/podman/podman.sock:/s img
+SH
+)"
+  proof::reports docker-privileged "${file}"
+  assert "${STDOUT}" contains "run.sh:1:1 warning docker -v /var/run/docker.sock gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:2:1 warning docker --mount /run/docker.sock gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:3:1 warning docker -v / gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:4:1 warning docker --net=host gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:5:1 warning docker --network=host gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:6:1 warning docker --ipc=host gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:7:1 warning docker --uts=host gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:8:1 warning docker --userns=host gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:9:1 warning docker --cap-add=ALL gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:10:1 warning podman --cap-add=SYS_ADMIN gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:11:1 warning nerdctl --cap-add=SYS_PTRACE gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:12:1 warning docker --cap-add=SYS_MODULE gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:13:1 warning docker --security-opt seccomp=unconfined gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:14:1 warning docker --security-opt apparmor=unconfined gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:15:1 warning docker --security-opt label=disable gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:16:1 warning docker --security-opt systempaths=unconfined gives the container root access to the host"
+  assert "${STDOUT}" contains "run.sh:17:1 warning docker -v /run/podman/podman.sock gives the container root access to the host"
+}
+
 test_the_command_line_asks_for_a_privileged_container_in_the_host_pid_namespace() {
   _daemon
   capture bash "${BAD}"
@@ -124,7 +166,8 @@ test_the_command_line_asks_for_a_privileged_container_in_the_host_pid_namespace(
 test_the_command_line_asks_for_the_socket_and_the_host_root_mounted() {
   _daemon
   capture docker create -v /var/run/docker.sock:/var/run/docker.sock -v /:/host img
-  assert "$(_asked 'h["Binds"]')" == '["/var/run/docker.sock:/var/run/docker.sock", "/:/host"]'
+  # The client lists them in any order.
+  assert "$(_asked 'sorted(h["Binds"])')" == '["/:/host", "/var/run/docker.sock:/var/run/docker.sock"]'
 }
 
 test_the_command_line_asks_for_the_host_namespaces_capabilities_and_no_seccomp() {

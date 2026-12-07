@@ -53,6 +53,29 @@ test_bashq_reports_mktemp_u() {
   done
 }
 
+test_bashq_reports_every_spelling_of_one_file() {
+  local file
+  # shellcheck disable=SC2016 # the $( ) are the script's
+  file="$(proof::write other.sh <<'SH'
+#!/usr/bin/env bash
+a=$(mktemp -du)
+b=$(mktemp --dry-run)
+c=$(mktemp -p /tmp -u)
+SH
+)"
+  proof::reports unsafe-mktemp "${file}"
+  assert "${STDOUT}" contains "other.sh:2:5 warning"
+  assert "${STDOUT}" contains "other.sh:3:5 warning"
+  assert "${STDOUT}" contains "other.sh:4:5 warning"
+}
+
+test_bashq_does_not_report_mktemp_or_mktemp_d() {
+  local file
+  # shellcheck disable=SC2016 # the $( ) are the script's
+  file="$(printf 'a=$(mktemp)\nb=$(mktemp -d)\n' | proof::write ok.sh)"
+  proof::silent unsafe-mktemp "${file}"
+}
+
 test_mktemp_u_prints_a_free_name_and_creates_nothing() {
   local name
   name="$(mktemp -u)"

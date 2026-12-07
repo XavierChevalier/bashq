@@ -15,17 +15,7 @@ host, and when the host moves, every copy of the address has to be found.
 
 ### Noncompliant code example
 
-`ssh` is a stand-in that writes what it was asked to the dump: nothing
-leaves the machine.
-
-<!--
-```bash file=bin/ssh mode=755
-#!/bin/sh
-echo "ssh $*"
-```
--->
-
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Backs up the database.
@@ -34,17 +24,8 @@ out="backup.sql"
 ssh 10.0.4.12 pg_dump app >"${out}"
 ```
 
-The environment names a staging host; the script goes to the written one:
-
-```console
-$ bashq check --rule hardcoded-ip backup.sh
-backup.sh:6:5 warning 10.0.4.12 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
-
-✗ 1 issue: hardcoded-ip 1 (1 file, 0 functions)
-$ export PATH="$PWD/bin:$PATH"
-$ DB_HOST=db.staging.example.com bash backup.sh && cat backup.sql
-ssh 10.0.4.12 pg_dump app
-```
+When the environment names a staging host (`DB_HOST=db.staging.example.com`),
+the script still goes to the written one, `10.0.4.12`.
 
 ## How to fix it
 
@@ -53,7 +34,7 @@ Take the address from the environment or a configuration file
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Backs up the database.
@@ -63,17 +44,8 @@ ssh "${db_host}" pg_dump app >"${out}"
 ```
 
 The script goes to the host the environment names, and without one, it
-stops before `ssh`:
-
-```console
-$ bashq check --rule hardcoded-ip backup.sh
-✓ No issues (1 file, 0 functions)
-$ DB_HOST=db.staging.example.com bash backup.sh && cat backup.sql
-ssh db.staging.example.com pg_dump app
-$ rm backup.sql; bash backup.sh; echo "exit status: $?"; ls backup.sql 2>/dev/null
-…DB_HOST: parameter null or not set
-exit status: 1
-```
+stops before `ssh`, with `DB_HOST: parameter null or not set` and exit
+status 1.
 
 ## What bashq reports
 
@@ -81,7 +53,7 @@ IPv4 and IPv6 addresses, read on the syntax tree: in arguments,
 assignments, URLs, quoted words and heredoc bodies. One finding per line:
 on line 8, the second address is not reported.
 
-```bash file=hosts.sh
+```bash
 db=10.0.4.12
 curl "http://10.0.0.5:8080/health"
 cat <<EOF
@@ -92,16 +64,9 @@ ssh 'admin@172.16.0.9'
 rsync 10.0.0.1:/a 10.0.0.2:/b
 ```
 
-```console
-$ bashq check --rule hardcoded-ip hosts.sh
+```text
 hosts.sh:1:4 warning 10.0.4.12 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
-hosts.sh:2:7 warning 10.0.0.5 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
-hosts.sh:4:1 warning 10.1.2.3 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
-hosts.sh:6:10 warning 2a00:1450:4007::1 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
-hosts.sh:7:5 warning 172.16.0.9 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
 hosts.sh:8:7 warning 10.0.0.1 is an IP address written in the code: take it from the configuration, or use a DNS name [hardcoded-ip]
-
-✗ 6 issues: hardcoded-ip 6 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -117,7 +82,7 @@ hosts.sh:8:7 warning 10.0.0.1 is an IP address written in the code: take it from
 - what is not an address: `12:30:45`, MAC addresses, `a::b` function names;
 - comments.
 
-```bash file=hosts.sh
+```bash
 bind 0.0.0.0
 curl http://127.0.0.1:8080
 mask=255.255.255.0
@@ -139,17 +104,7 @@ a::b() { :; }
 # the old host: 10.0.4.12
 ```
 
-```console
-$ bashq check --rule hardcoded-ip hosts.sh
-✓ No issues (1 file, 1 function)
-```
-
-`a::b` is a function name bash accepts:
-
-```console
-$ bash -c 'a::b() { echo called; }; a::b'
-called
-```
+`a::b` is a function name bash accepts, and calls.
 
 ## Resources
 

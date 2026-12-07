@@ -17,25 +17,16 @@ file, runs whatever code that input holds.
 
 ### Noncompliant code example
 
-```bash file=count.sh
+```bash
 #!/usr/bin/env bash
 if (( $1 > 0 )); then
   echo "positive"
 fi
 ```
 
-The argument is a subscript whose `$( )` creates the file `injected`:
-
-```console
-$ bashq check --rule arithmetic-injection count.sh
-count.sh:2:7 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || exit 1 [arithmetic-injection]
-
-✗ 1 issue: arithmetic-injection 1 (1 file, 0 functions)
-$ bash count.sh 'a[$(touch injected)]'; echo "exit status: $?"
-exit status: 0
-$ ls injected
-injected
-```
+Given the argument `'a[$(touch injected)]'`, a subscript, bash expands
+its `$( )` while it evaluates the condition: the file `injected` is
+created, and the script exits 0.
 
 ## How to fix it
 
@@ -44,7 +35,7 @@ arithmetic: `[[ $n =~ ^[0-9]+$ ]] || return 1`.
 
 ### Compliant solution
 
-```bash file=count.sh
+```bash
 #!/usr/bin/env bash
 [[ $1 =~ ^[0-9]+$ ]] || { echo "not a number: $1" >&2; exit 2; }
 if (( $1 > 0 )); then
@@ -52,17 +43,9 @@ if (( $1 > 0 )); then
 fi
 ```
 
-```console
-$ bashq check --rule arithmetic-injection count.sh
-✓ No issues (1 file, 0 functions)
-$ rm -f injected; bash count.sh 'a[$(touch injected)]'; echo "exit status: $?"
-not a number: a[$(touch injected)]
-exit status: 2
-$ ls injected 2>/dev/null || echo "nothing ran"
-nothing ran
-$ bash count.sh 5
-positive
-```
+The value is refused before any arithmetic: the script prints
+`not a number: a[$(touch injected)]`, exits 2, and runs nothing; given
+`5`, it prints `positive`.
 
 The same check in a function:
 
@@ -87,54 +70,12 @@ function.
 | the subscript of an indexed array, `${arr[$n]}`, `arr[$n]=…` (declared `-a`, or filled by `arr=(…)`, `read -a`, `mapfile`) | the key of an associative array (`declare -A`), or of an array the file does not declare |
 | the offset and length of `${s:$n:$len}` | `${#n}`, `${n//[!0-9]/}`: a length, or digits, hold no subscript |
 
-Each form of the left column runs the command of the value, and none of
-the right column does; the file `ran` exists when the command ran:
+Given `a[$(touch ran)]`, each form of the left column runs the command of
+the value, and none of the right column does. The test builtin, `shift`,
+`return`, `exit` and `printf %d` reject the value and fail (the status, 1
+or 2, depends on the command and the bash version).
 
-```console
-$ v='a[$(touch ran)]'
-$ for code in '(( $1 > 0 ))' 'echo $(( $1 * 2 ))' 'let "n = $1"' 'for (( i = 0; i < $1; i++ )); do :; done' \
->   '[[ $1 -gt 0 ]]' 'declare -i n; n=$1' 'a=(x y); echo "${a[$1]}"' 's=abc; echo "${s:$1:1}"' \
->   '[ "$1" -eq 1 ]' 'test "$1" -gt 0' '[[ $1 == 1 ]]' 'shift "$1"' 'f() { return "$1"; }; f' \
->   'exit "$1"' 'printf "%d\n" "$1"' 'declare -A m; echo "${m[$1]}"' 'echo "${#1}"'; do
->   rm -f ran; bash -c "$code" _ "$v" >/dev/null 2>&1
->   if [[ -e ran ]]; then echo "runs:         $code"; else echo "runs nothing: $code"; fi
-> done
-runs:         (( $1 > 0 ))
-runs:         echo $(( $1 * 2 ))
-runs:         let "n = $1"
-runs:         for (( i = 0; i < $1; i++ )); do :; done
-runs:         [[ $1 -gt 0 ]]
-runs:         declare -i n; n=$1
-runs:         a=(x y); echo "${a[$1]}"
-runs:         s=abc; echo "${s:$1:1}"
-runs nothing: [ "$1" -eq 1 ]
-runs nothing: test "$1" -gt 0
-runs nothing: [[ $1 == 1 ]]
-runs nothing: shift "$1"
-runs nothing: f() { return "$1"; }; f
-runs nothing: exit "$1"
-runs nothing: printf "%d\n" "$1"
-runs nothing: declare -A m; echo "${m[$1]}"
-runs nothing: echo "${#1}"
-```
-
-The test builtin, `shift`, `return`, `exit` and `printf %d` reject the
-value and fail (the status, 1 or 2, depends on the command and the bash
-version):
-
-```console
-$ for code in '[ "$1" -eq 1 ]' 'test "$1" -gt 0' 'shift "$1"' 'f() { return "$1"; }; f' 'exit "$1"' 'printf "%d" "$1"'; do
->   bash -c "$code" _ "$v" >/dev/null 2>&1 && echo "succeeds: $code" || echo "fails: $code"
-> done
-fails: [ "$1" -eq 1 ]
-fails: test "$1" -gt 0
-fails: shift "$1"
-fails: f() { return "$1"; }; f
-fails: exit "$1"
-fails: printf "%d" "$1"
-```
-
-```bash file=forms.sh
+```bash
 #!/usr/bin/env bash
 f1() { (( $1 > 0 )); }
 f2() { echo $(( $1 * 2 )); }
@@ -149,19 +90,12 @@ read -r line
 (( line > 1 ))
 ```
 
-```console
-$ bashq check --rule arithmetic-injection forms.sh
-forms.sh:2:11 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:3:17 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:4:17 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:5:11 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:6:22 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:7:42 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:8:34 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-forms.sh:10:4 warning $n is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $n =~ ^[0-9]+$ ]] || exit 1 [arithmetic-injection]
-forms.sh:12:4 warning $line is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $line =~ ^[0-9]+$ ]] || exit 1 [arithmetic-injection]
+Each function is reported at its `$1`; the script's own values at `n` and
+`line`, with `|| exit 1` in place of `|| return 1`:
 
-✗ 9 issues: arithmetic-injection 9 (1 file, 7 functions)
+```text
+forms.sh:2:11 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
+forms.sh:10:4 warning $n is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $n =~ ^[0-9]+$ ]] || exit 1 [arithmetic-injection]
 ```
 
 A value is from outside when it is:
@@ -204,7 +138,7 @@ counts too. The checks:
 
 `[[ $n -eq $n ]]` is no check: it evaluates `$n` itself, and is reported.
 
-```bash file=checks.sh
+```bash
 #!/usr/bin/env bash
 g1() { [[ $1 =~ ^[0-9]+$ ]] || return 1; (( $1 > 0 )); }
 g2() { case $1 in ''|*[!0-9]*) return 1 ;; esac; (( $1 > 0 )); }
@@ -214,24 +148,9 @@ g5() { [[ $1 -eq $1 ]] && (( $1 > 0 )); }
 g6() { [[ $1 =~ "^[0-9]+$" ]] && (( $1 > 0 )); }
 ```
 
-```console
-$ bashq check --rule arithmetic-injection checks.sh
-checks.sh:6:11 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-checks.sh:7:37 warning $1 is evaluated as arithmetic without a check that it is a number: a value such as a[$(cmd)] runs cmd; check it first, [[ $1 =~ ^[0-9]+$ ]] || return 1 [arithmetic-injection]
-
-✗ 2 issues: arithmetic-injection 2 (1 file, 6 functions)
-```
-
-`[[ $n -eq $n ]]` runs the command itself, once per side, and a quoted
-regex matches its own text, not digits:
-
-```console
-$ bash -c '[[ $1 -eq $1 ]]' _ 'a[$(echo "the command ran" >&2)]'
-the command ran
-the command ran
-$ bash -c '[[ $1 =~ "^[0-9]+$" ]] && echo "a number" || echo "no match"' _ 5
-no match
-```
+Only `g5` and `g6` are reported: `[[ $1 -eq $1 ]]` runs the command
+itself, once per side, and a quoted regex matches its own text, not
+digits (`5` does not match `"^[0-9]+$"`).
 
 ## What is not reported
 
@@ -243,7 +162,7 @@ makes, and the arguments of the
 and the functions `test::cases` gives a table): their rows are written by
 the test's author.
 
-```bash file=safe.sh
+```bash
 #!/usr/bin/env bash
 g1() { [ "$1" -eq 1 ]; }
 g2() { test "$1" -gt 0; }
@@ -255,11 +174,6 @@ g7() { echo "${#1}"; }
 (( $# > 1 ))
 progress() { (( $1 * 100 / $2 )); }
 for i in 1 2 3; do progress "$i" 3; done
-```
-
-```console
-$ bashq check --rule arithmetic-injection safe.sh
-✓ No issues (1 file, 8 functions)
 ```
 
 ## Resources

@@ -17,89 +17,18 @@ flaw of the image or of what it runs, is then root on the host.
 
 ### Noncompliant code example
 
-<!--
-A daemon needs root, so no daemon runs here: the docker command line
-talks to a fake daemon on 127.0.0.1 (python3) that records the container
-it is asked to create in create.json. asked prints fields of that request
-(those of HostConfig, or Cmd), then forgets it.
-
-```bash run requires=docker,python3
-unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
-export DOCKER_CONFIG="$PWD/.docker" NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
-cat >daemon.py <<'PY'
-import http.server, os
-class Daemon(http.server.BaseHTTPRequestHandler):
-    def reply(self, code, body):
-        self.send_response(code)
-        self.send_header("Api-Version", "1.43")
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(body)
-    def do_HEAD(self):
-        self.reply(200, b"OK")
-    def do_GET(self):
-        ping = self.path.endswith("/_ping")
-        self.reply(200 if ping else 404, b"OK" if ping else b'{"message": "fake daemon"}')
-    def do_POST(self):
-        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-        if "/containers/create" in self.path:
-            open("create.json", "wb").write(body)
-            self.reply(201, b'{"Id": "0123456789ab", "Warnings": []}')
-        else:
-            self.reply(404, b'{"message": "fake daemon"}')
-    def log_message(self, *args):
-        pass
-server = http.server.HTTPServer(("127.0.0.1", 0), Daemon)
-open("port.tmp", "w").write(str(server.server_address[1]))
-os.rename("port.tmp", "port")
-server.serve_forever()
-PY
-cat >asked.py <<'PY'
-import json, os, sys
-try:
-    r = json.load(open("create.json"))
-except FileNotFoundError:
-    sys.exit("no container asked for")
-os.remove("create.json")
-for k in sys.argv[1:]:
-    v = r[k] if k == "Cmd" else r["HostConfig"].get(k)
-    if k == "CapAdd":  # recent clients add CAP_
-        v = [c.removeprefix("CAP_") for c in v or []]
-    if isinstance(v, list) and k != "Cmd":  # the client lists them in any order
-        v = sorted(v)
-    print(f"{k}: {json.dumps(v)}")
-PY
-asked() { python3 -I asked.py "$@"; }
-python3 daemon.py >/dev/null 2>&1 &
-for _ in $(seq 50); do [[ -f port ]] && break; sleep 0.1; done
-export DOCKER_HOST="tcp://127.0.0.1:$(<port)"
-```
--->
-
-```bash file=ci.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Runs the build agent.
 docker run -d --privileged --pid=host buildagent:1.4
 ```
 
-No daemon runs here, so what a daemon does with these settings, a
-container that is root on the host, is not shown. What is shown is what
-the command line asks the daemon for: `docker` talks to a stand-in that
-records the container it is asked to create, and `asked` prints fields of
-that request.
-
-```console requires=docker,python3
-$ bashq check --rule docker-privileged ci.sh
-ci.sh:4:1 warning docker --privileged, --pid=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-
-✗ 1 issue: docker-privileged 1 (1 file, 0 functions)
-$ bash ci.sh >/dev/null 2>&1; asked Privileged PidMode
-Privileged: true
-PidMode: "host"
-```
+The command line asks the daemon for a privileged container
+(`Privileged: true`) in the host's PID namespace (`PidMode: "host"`). What
+a daemon then does with these settings, a container that is root on the
+host, needs a daemon and root, and is not run by the proof: it checks the
+request the command line sends.
 
 ## How to fix it
 
@@ -110,21 +39,15 @@ rootless, kaniko, buildah) rather than the host's socket.
 
 ### Compliant solution
 
-```bash file=ci.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Runs the build agent.
 docker run -d --cap-add=NET_BIND_SERVICE buildagent:1.4
 ```
 
-```console requires=docker,python3
-$ bashq check --rule docker-privileged ci.sh
-✓ No issues (1 file, 0 functions)
-$ bash ci.sh >/dev/null 2>&1; asked Privileged PidMode CapAdd
-Privileged: false
-PidMode: ""
-CapAdd: ["NET_BIND_SERVICE"]
-```
+The command line asks for no privilege, no host namespace, and the one
+capability `NET_BIND_SERVICE`.
 
 ## What bashq reports
 
@@ -142,7 +65,7 @@ CapAdd: ["NET_BIND_SERVICE"]
 - protections turned off: `--security-opt seccomp=unconfined`,
   `apparmor=unconfined`, `label=disable`, `systempaths=unconfined`.
 
-```bash file=run.sh
+```bash
 docker run -v /var/run/docker.sock:/var/run/docker.sock img
 docker create --mount type=bind,source=/run/docker.sock,target=/s img
 docker run -v /:/host img
@@ -162,44 +85,14 @@ docker run --security-opt systempaths=unconfined img
 docker run -v /run/podman/podman.sock:/s img
 ```
 
-```console
-$ bashq check --rule docker-privileged run.sh
+```text
 run.sh:1:1 warning docker -v /var/run/docker.sock gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:2:1 warning docker --mount /run/docker.sock gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:3:1 warning docker -v / gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
 run.sh:4:1 warning docker --net=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:5:1 warning docker --network=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:6:1 warning docker --ipc=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:7:1 warning docker --uts=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:8:1 warning docker --userns=host gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:9:1 warning docker --cap-add=ALL gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:10:1 warning podman --cap-add=SYS_ADMIN gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:11:1 warning nerdctl --cap-add=SYS_PTRACE gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:12:1 warning docker --cap-add=SYS_MODULE gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:13:1 warning docker --security-opt seccomp=unconfined gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:14:1 warning docker --security-opt apparmor=unconfined gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:15:1 warning docker --security-opt label=disable gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:16:1 warning docker --security-opt systempaths=unconfined gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-run.sh:17:1 warning docker -v /run/podman/podman.sock gives the container root access to the host: drop it, and add only the capabilities the container needs [docker-privileged]
-
-✗ 17 issues: docker-privileged 17 (1 file, 0 functions)
 ```
 
-The command line asks the daemon for each of them:
-
-```console requires=docker,python3
-$ docker create -v /var/run/docker.sock:/var/run/docker.sock -v /:/host img >/dev/null 2>&1; asked Binds
-Binds: ["/:/host", "/var/run/docker.sock:/var/run/docker.sock"]
-$ docker create --network host --ipc=host --uts=host --userns=host --cap-add=SYS_ADMIN \
->   --security-opt seccomp=unconfined img >/dev/null 2>&1
-$ asked NetworkMode IpcMode UTSMode UsernsMode CapAdd SecurityOpt
-NetworkMode: "host"
-IpcMode: "host"
-UTSMode: "host"
-UsernsMode: "host"
-CapAdd: ["SYS_ADMIN"]
-SecurityOpt: ["seccomp=unconfined"]
-```
+The command line asks the daemon for each of them: the socket and `/` as
+`Binds`, `host` as the network, IPC, UTS and user namespace modes, the
+capability in `CapAdd`, `seccomp=unconfined` in `SecurityOpt`.
 
 ## What is not reported
 
@@ -208,23 +101,15 @@ SecurityOpt: ["seccomp=unconfined"]
 - `docker exec`, which is not checked.
 - A volume of a directory of the project.
 
-```bash file=run.sh
+```bash
 docker run img --privileged
 docker exec --privileged c sh
 docker run -v "$PWD:/work" img
 ```
 
-```console
-$ bashq check --rule docker-privileged run.sh
-✓ No issues (1 file, 0 functions)
-```
-
-```console requires=docker,python3
-$ docker create img --privileged --pid=host >/dev/null 2>&1; asked Privileged PidMode Cmd
-Privileged: false
-PidMode: ""
-Cmd: ["--privileged", "--pid=host"]
-```
+Given after the image, `--privileged --pid=host` reach the container as
+its command (`Cmd`): the daemon is asked for no privilege and no host
+namespace.
 
 ## Resources
 

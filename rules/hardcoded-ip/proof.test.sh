@@ -54,6 +54,29 @@ test_bashq_reports_one_finding_per_line() {
   assert "$(grep -c '\[hardcoded-ip\]' <<<"${STDOUT}")" == 1
 }
 
+test_bashq_names_the_address_where_it_is() {
+  local file
+  file="$(proof::write hosts.sh <<'SH'
+db=10.0.4.12
+curl "http://10.0.0.5:8080/health"
+cat <<EOF
+host 10.1.2.3
+EOF
+ping -c1 2a00:1450:4007::1
+ssh 'admin@172.16.0.9'
+rsync 10.0.0.1:/a 10.0.0.2:/b
+SH
+)"
+  proof::reports hardcoded-ip "${file}"
+  assert "${STDOUT}" contains "hosts.sh:1:4 warning 10.0.4.12 is an IP address written in the code"
+  assert "${STDOUT}" contains "hosts.sh:2:7 warning 10.0.0.5 is an IP address written in the code"
+  assert "${STDOUT}" contains "hosts.sh:4:1 warning 10.1.2.3 is an IP address written in the code"
+  assert "${STDOUT}" contains "hosts.sh:6:10 warning 2a00:1450:4007::1 is an IP address written in the code"
+  assert "${STDOUT}" contains "hosts.sh:7:5 warning 172.16.0.9 is an IP address written in the code"
+  assert "${STDOUT}" contains "hosts.sh:8:7 warning 10.0.0.1 is an IP address written in the code"
+  assert "${STDOUT}" !contains "10.0.0.2"
+}
+
 test_bashq_does_not_report_the_addresses_of_every_host_documentation_versions_and_others() {
   local code file
   for code in 'bind 0.0.0.0' 'curl http://127.0.0.1:8080' 'mask=255.255.255.0' 'b=255.255.255.255' \
@@ -87,6 +110,7 @@ test_the_fix_stops_before_ssh_without_the_variable() {
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "DB_HOST: parameter null or not set"
   assert "$(mock::count ssh)" == 0
+  assert backup.sql !exists
 }
 
 test_a_double_colon_function_name_is_a_name_bash_accepts() {

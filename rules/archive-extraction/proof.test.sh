@@ -92,6 +92,18 @@ test_bashq_reports_the_unchecked_extraction() {
   proof::silent archive-extraction "${file}"
 }
 
+test_bashq_does_not_follow_a_download_redirected_from_standard_output() {
+  local file
+  # shellcheck disable=SC2016 # the $1 is the script's
+  file="$(proof::write create.sh <<'SH'
+tar -cPf app.tar /etc/app
+wget -qO- "$1/app.tgz" >a.tgz
+tar -xzf a.tgz
+SH
+)"
+  proof::silent archive-extraction "${file}"
+}
+
 test_tar_p_writes_absolute_and_dot_dot_paths_outside_the_directory() {
   _absolute_archive
   mkdir x && cd x
@@ -166,6 +178,7 @@ test_the_checksum_stops_nothing_without_errexit() {
   _serve "${WORK}/mirror"
   sed -i '/^set -euo pipefail$/d' "${FIXED}"
   capture bash "${FIXED}" "${MIRROR}" "${GENUINE_SHA256}"
+  assert "${STATUS}" == 0
   assert "${STDOUT}" contains "app.tgz: FAILED"
   assert app/payload has "pwned"
 }

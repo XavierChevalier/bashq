@@ -60,6 +60,29 @@ test_bashq_reports_empty_entries_and_every_kind_of_assignment() {
   done
 }
 
+test_bashq_names_the_empty_or_relative_entry_it_reports() {
+  local file
+  # shellcheck disable=SC2016 # the $PATH are the script's
+  file="$(proof::write paths.sh <<'SH'
+PATH=:/usr/bin
+PATH="$PATH:"
+PATH=/usr/bin::/bin
+PATH="~/bin:$PATH"
+f() { local PATH=bin; }
+PATH+=:.
+PATH=./bin make
+SH
+)"
+  proof::reports relative-path-entry "${file}"
+  assert "${STDOUT}" contains "paths.sh:1:1 warning PATH has an empty entry"
+  assert "${STDOUT}" contains "paths.sh:2:1 warning PATH has an empty entry"
+  assert "${STDOUT}" contains "paths.sh:3:1 warning PATH has an empty entry"
+  assert "${STDOUT}" contains "paths.sh:4:1 warning PATH has the relative entry ~/bin:"
+  assert "${STDOUT}" contains "paths.sh:5:13 warning PATH has the relative entry bin:"
+  assert "${STDOUT}" contains "paths.sh:6:1 warning PATH has the relative entry .:"
+  assert "${STDOUT}" contains "paths.sh:7:1 warning PATH has the relative entry ./bin:"
+}
+
 test_the_relative_entry_runs_the_tool_of_the_current_directory() {
   capture bash "${BAD}"
   assert "${STDOUT}" == "planted"

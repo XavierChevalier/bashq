@@ -16,7 +16,7 @@ enforces a convention, it makes no claim about bash; its severity is
 
 ### Noncompliant code example
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Publishes a release: creates it, then uploads its archive.
@@ -39,11 +39,8 @@ curl -fsS -T app.tgz \
 
 The copy on line 18 is reported, with the line of the first:
 
-```console
-$ bashq check --rule hardcoded-uri release.sh
+```text
 release.sh:18:3 note https://api.example.com/v1/ is written again (first on line 4): make it a constant [hardcoded-uri]
-
-✗ 1 issue: hardcoded-uri 1 (1 file, 2 functions)
 ```
 
 ## How to fix it
@@ -53,7 +50,7 @@ it.
 
 ### Compliant solution
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Publishes a release: creates it, then uploads its archive.
@@ -62,10 +59,7 @@ curl -fsS -X POST "${API}/${REPO}/releases" -d "{\"tag\": \"$1\"}"
 curl -fsS -T app.tgz "${API}/${REPO}/releases/$1/assets"
 ```
 
-```console
-$ bashq check --rule hardcoded-uri release.sh
-✓ No issues (1 file, 0 functions)
-```
+The URL is written once, and nothing is reported.
 
 ## What bashq reports
 
@@ -73,16 +67,13 @@ Each repetition after the first, on another line than the first. The
 literal start of a word counts, up to its first expansion, so a base URL
 followed by different expansions is reported too:
 
-```bash file=download.sh
+```bash
 curl -O "https://x.io/dl/$v/app.tgz"
 curl -O "https://x.io/dl/${w}.sig"
 ```
 
-```console
-$ bashq check --rule hardcoded-uri download.sh
+```text
 download.sh:2:9 note https://x.io/dl/ is written again (first on line 1): make it a constant [hardcoded-uri]
-
-✗ 1 issue: hardcoded-uri 1 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -93,7 +84,7 @@ download.sh:2:9 note https://x.io/dl/ is written again (first on line 1): make i
 - heredoc bodies, which are text, and comments;
 - a copy on the same line as the first.
 
-```bash file=download.sh
+```bash
 curl -O https://x.io/dl/app.tgz
 curl -O https://x.io/dl/app.sig
 curl "http://$host/a"
@@ -107,9 +98,4 @@ EOF
 # https://x.io/b
 # https://x.io/b
 cp https://x.io/c https://x.io/c
-```
-
-```console
-$ bashq check --rule hardcoded-uri download.sh
-✓ No issues (1 file, 0 functions)
 ```

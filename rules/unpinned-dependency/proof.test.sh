@@ -97,6 +97,77 @@ test_bashq_reports_each_tool_of_the_table_and_not_the_pinned_or_local_installs()
   done
 }
 
+test_bashq_names_the_package_and_how_to_pin_it_for_each_tool() {
+  local file
+  file="$(proof::write install.sh <<'SH'
+apt install curl
+dnf install -y nginx
+microdnf install nginx
+yum install nginx
+apk add curl
+pip install requests
+pip3 install requests
+python3 -m pip install requests
+npm install -g typescript
+npm i typescript
+yarn add typescript
+yarn global add typescript
+pnpm add typescript
+gem install bundler
+go install golang.org/x/tools/gopls@latest
+cargo install ripgrep
+SH
+)"
+  proof::reports unpinned-dependency "${file}"
+  assert "${STDOUT}" contains "install.sh:1:1 warning apt installs curl without a version: pin it (curl=<version>)"
+  assert "${STDOUT}" contains "install.sh:2:1 warning dnf installs nginx without a version: pin it (nginx-<version>)"
+  assert "${STDOUT}" contains "install.sh:3:1 warning microdnf installs nginx without a version: pin it (nginx-<version>)"
+  assert "${STDOUT}" contains "install.sh:4:1 warning yum installs nginx without a version: pin it (nginx-<version>)"
+  assert "${STDOUT}" contains "install.sh:5:1 warning apk installs curl without a version: pin it (curl=<version>)"
+  assert "${STDOUT}" contains "install.sh:6:1 warning pip installs requests without a version: pin it (requests==<version>)"
+  assert "${STDOUT}" contains "install.sh:7:1 warning pip3 installs requests without a version: pin it (requests==<version>)"
+  assert "${STDOUT}" contains "install.sh:8:1 warning pip installs requests without a version: pin it (requests==<version>)"
+  assert "${STDOUT}" contains "install.sh:9:1 warning npm installs typescript without a version: pin it (typescript@<version>)"
+  assert "${STDOUT}" contains "install.sh:10:1 warning npm installs typescript without a version: pin it (typescript@<version>)"
+  assert "${STDOUT}" contains "install.sh:11:1 warning yarn installs typescript without a version: pin it (typescript@<version>)"
+  assert "${STDOUT}" contains "install.sh:12:1 warning yarn installs typescript without a version: pin it (typescript@<version>)"
+  assert "${STDOUT}" contains "install.sh:13:1 warning pnpm installs typescript without a version: pin it (typescript@<version>)"
+  assert "${STDOUT}" contains "install.sh:14:1 warning gem installs bundler without a version: pin it (-v <version>)"
+  assert "${STDOUT}" contains "install.sh:15:1 warning go installs golang.org/x/tools/gopls@latest without a version: pin it (golang.org/x/tools/gopls@<version>)"
+  assert "${STDOUT}" contains "install.sh:16:1 warning cargo installs ripgrep without a version: pin it (--version <version>)"
+}
+
+test_bashq_does_not_report_any_pinned_locked_or_local_install() {
+  local file
+  # shellcheck disable=SC2016 # the ${pkgs[@]} is the script's
+  file="$(proof::write install.sh <<'SH'
+apt-get install -y curl=7.88.1-10
+yum install nginx-1.20.1
+apk add curl=8.5.0-r0 jq~1.7
+pip install requests==2.31.0 flask~=3.0
+pip install "app @ https://x.io/app.tgz" ./dist/app-1.0-py3-none-any.whl
+npm install typescript@5.4.5 @scope/pkg@1.2.3
+gem install bundler -v 2.5.6
+gem install bundler:2.5.6
+go install golang.org/x/tools/gopls@v0.15.3
+cargo install ripgrep --version 14.1.0
+cargo install ripgrep@14.1.0
+npm ci
+npm install
+yarn install
+pip install -r requirements.txt
+apt-get install ./tool.deb
+pip install .
+pip install -e .
+go install ./cmd/x
+cargo install --path .
+apt-get install "${pkgs[@]}"
+apt-get update
+SH
+)"
+  proof::silent unpinned-dependency "${file}"
+}
+
 test_the_same_script_installs_another_version_once_one_is_published() {
   _sandbox
   capture bash "${BAD}"
@@ -107,6 +178,7 @@ test_the_same_script_installs_another_version_once_one_is_published() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" contains "curl 2.0"
   assert "${STDOUT}" !contains "curl 1.0"
+  assert "${STDOUT}" contains "git 1.0"
 }
 
 test_the_pinned_script_installs_the_same_version_on_every_run() {

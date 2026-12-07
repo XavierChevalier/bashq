@@ -61,6 +61,27 @@ test_bashq_reports_public_directories_and_relative_paths_only() {
   done
 }
 
+test_bashq_says_which_file_any_user_can_write_and_how_to_anchor_a_relative_one() {
+  local file
+  # shellcheck disable=SC2016 # the $name is the script's
+  file="$(proof::write sources.sh <<'SH'
+source /tmp/env.sh
+. /var/tmp/x.sh
+source /dev/shm/y
+source ./lib.sh
+source "lib/$name.sh"
+. config.sh
+SH
+)"
+  proof::reports source-from-untrusted "${file}"
+  assert "${STDOUT}" contains "sources.sh:1:1 warning source sources /tmp/env.sh, which any user can write"
+  assert "${STDOUT}" contains "sources.sh:2:1 warning . sources /var/tmp/x.sh, which any user can write"
+  assert "${STDOUT}" contains "sources.sh:3:1 warning source sources /dev/shm/y, which any user can write"
+  assert "${STDOUT}" contains 'sources.sh:4:1 warning source sources ./lib.sh from the current directory, not from the script'"'"'s: anchor it, source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"'
+  assert "${STDOUT}" contains 'sources.sh:5:1 warning source sources lib/$name.sh from the current directory, not from the script'"'"'s: anchor it, source "$(dirname "${BASH_SOURCE[0]}")/lib/$name.sh"'
+  assert "${STDOUT}" contains 'sources.sh:6:1 warning . sources config.sh from the current directory, not from the script'"'"'s: anchor it, . "$(dirname "${BASH_SOURCE[0]}")/config.sh"'
+}
+
 test_run_from_another_directory_the_script_sources_the_file_left_there() {
   _lib "${ELSEWHERE}/lib/net.sh" "planted"
   capture bash "${BAD}"

@@ -20,20 +20,10 @@ control:
 
 ### Noncompliant code example
 
-The project's library is `project/lib/net.sh`. Someone left a
-`lib/net.sh` of their own in `elsewhere/`:
+The project's library is `project/lib/net.sh`, and the script
+`project/release.sh`:
 
-<!--
-```bash file=project/lib/net.sh
-net::upload() { echo "the project's upload"; }
-```
-
-```bash file=elsewhere/lib/net.sh
-net::upload() { echo "planted"; }
-```
--->
-
-```bash file=project/release.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Publishes the release.
@@ -41,45 +31,18 @@ set -euo pipefail
 net::upload
 ```
 
-Run from `elsewhere/`, the script runs the planted code; run from a
-directory without the file, it fails:
-
-```console
-$ bashq check --rule source-from-untrusted project/release.sh
-project/release.sh:4:1 warning . sources lib/net.sh from the current directory, not from the script's: anchor it, . "$(dirname "${BASH_SOURCE[0]}")/lib/net.sh" [source-from-untrusted]
-
-✗ 1 issue: source-from-untrusted 1 (1 file, 0 functions)
-$ (cd elsewhere && bash ../project/release.sh)
-planted
-$ mkdir -p empty && (cd empty && bash ../project/release.sh; echo "exit status: $?")
-…lib/net.sh: No such file or directory
-exit status: 1
-```
+Run from a directory where someone left a `lib/net.sh` of their own, the
+script runs that planted code; run from a directory without the file, it
+fails with `lib/net.sh: No such file or directory`.
 
 A bare name is looked up in the `PATH` before the current directory:
-
-```console
-$ mkdir -p on-path && echo 'echo "from the PATH"' >on-path/config.sh
-$ echo 'echo "from the current directory"' >config.sh
-$ PATH="$PWD/on-path:$PATH" bash -c '. config.sh'
-from the PATH
-$ bash -c '. config.sh'
-from the current directory
-```
+`. config.sh` runs the `config.sh` of the first `PATH` directory that has
+one, and the current directory's only when none has.
 
 The shared temporary directories let any user create a file in them:
-they are writable by all (`rwx` for others), and sticky (`t`): whoever
-creates a name first owns it.
-
-```console
-$ stat -c '%A %n' /tmp /var/tmp /dev/shm
-drwxrwxrwt /tmp
-drwxrwxrwt /var/tmp
-drwxrwxrwt /dev/shm
-```
-
-Another user creating the file in `/tmp` is not run here: it needs a second
-account.
+`/tmp`, `/var/tmp` and `/dev/shm` are writable by all (`drwxrwxrwt`), and
+sticky: whoever creates a name first owns it. (Another user creating the
+file is not run by the proof: it needs a second account.)
 
 ## How to fix it
 
@@ -89,7 +52,7 @@ it sources in directories only their owner can write.
 
 ### Compliant solution
 
-```bash file=project/release.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 # Publishes the release.
@@ -97,36 +60,19 @@ set -euo pipefail
 net::upload
 ```
 
-The script reads its own library, wherever it is run from:
-
-```console
-$ bashq check --rule source-from-untrusted project/release.sh
-✓ No issues (1 file, 0 functions)
-$ (cd elsewhere && bash ../project/release.sh)
-the project's upload
-$ (cd project && bash release.sh)
-the project's upload
-```
+The script reads its own library, wherever it is run from.
 
 The shorter `"${BASH_SOURCE%/*}/lib/net.sh"` fails when the script is run
 as `bash release.sh` from its own directory: `${BASH_SOURCE%/*}` is then
-`release.sh` itself.
-
-```console
-$ sed -i 's|"$(dirname "${BASH_SOURCE\[0\]}")/lib/net.sh"|"${BASH_SOURCE%/*}/lib/net.sh"|' project/release.sh
-$ grep '^\.' project/release.sh
-. "${BASH_SOURCE%/*}/lib/net.sh"
-$ (cd project && bash release.sh; echo "exit status: $?")
-…release.sh/lib/net.sh: Not a directory
-exit status: 1
-```
+`release.sh` itself, and bash says `release.sh/lib/net.sh: Not a
+directory`.
 
 ## What bashq reports
 
 `source` or `.` of a file in `/tmp`, `/var/tmp` or `/dev/shm`, or of a
 relative path, a bare name included:
 
-```bash file=sources.sh
+```bash
 source /tmp/env.sh
 . /var/tmp/x.sh
 source /dev/shm/y
@@ -135,16 +81,9 @@ source "lib/$name.sh"
 . config.sh
 ```
 
-```console
-$ bashq check --rule source-from-untrusted sources.sh
+```text
 sources.sh:1:1 warning source sources /tmp/env.sh, which any user can write: source files the script owns [source-from-untrusted]
-sources.sh:2:1 warning . sources /var/tmp/x.sh, which any user can write: source files the script owns [source-from-untrusted]
-sources.sh:3:1 warning source sources /dev/shm/y, which any user can write: source files the script owns [source-from-untrusted]
 sources.sh:4:1 warning source sources ./lib.sh from the current directory, not from the script's: anchor it, source "$(dirname "${BASH_SOURCE[0]}")/lib.sh" [source-from-untrusted]
-sources.sh:5:1 warning source sources lib/$name.sh from the current directory, not from the script's: anchor it, source "$(dirname "${BASH_SOURCE[0]}")/lib/$name.sh" [source-from-untrusted]
-sources.sh:6:1 warning . sources config.sh from the current directory, not from the script's: anchor it, . "$(dirname "${BASH_SOURCE[0]}")/config.sh" [source-from-untrusted]
-
-✗ 6 issues: source-from-untrusted 6 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -154,18 +93,13 @@ paths that start with an expansion, which anchor the file to the script or
 are not judged: `"$(dirname "$0")/lib.sh"`, `"${BASH_SOURCE%/*}/lib.sh"`,
 `"$SCRIPT_DIR/lib.sh"`, `"$HOME/.env"`.
 
-```bash file=sources.sh
+```bash
 . /etc/os-release
 source ~/.bashrc
 source "$(dirname "$0")/lib.sh"
 source "${BASH_SOURCE%/*}/lib.sh"
 source "$SCRIPT_DIR/lib.sh"
 source "$HOME/.env"
-```
-
-```console
-$ bashq check --rule source-from-untrusted sources.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

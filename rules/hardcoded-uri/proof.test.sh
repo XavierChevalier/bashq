@@ -79,7 +79,7 @@ test_bashq_reports_a_base_url_repeated_with_other_paths() {
   # shellcheck disable=SC2016 # the script's expansions
   file="$(printf '%s\n' 'curl -O "https://x.io/dl/$v/app.tgz"' 'curl -O "https://x.io/dl/${w}.sig"' | proof::write s.sh)"
   proof::reports hardcoded-uri "${file}"
-  assert "${STDOUT}" contains "s.sh:2:"
+  assert "${STDOUT}" contains "s.sh:2:9 note https://x.io/dl/ is written again (first on line 1): make it a constant"
 }
 
 test_bashq_does_not_report_literal_urls_that_differ_in_their_path() {
@@ -98,6 +98,28 @@ test_bashq_reads_no_scheme_alone_no_heredoc_no_comment_and_no_copy_on_the_same_l
     echo "code: ${code}"
     proof::silent hardcoded-uri "${file}"
   done
+}
+
+test_bashq_reports_nothing_in_the_file_of_what_is_not_reported() {
+  local file
+  # shellcheck disable=SC2016 # the script's expansions
+  file="$(proof::write download.sh <<'SH'
+curl -O https://x.io/dl/app.tgz
+curl -O https://x.io/dl/app.sig
+curl "http://$host/a"
+curl "http://$host/b"
+cat <<EOF
+https://x.io/a
+EOF
+cat <<EOF
+https://x.io/a
+EOF
+# https://x.io/b
+# https://x.io/b
+cp https://x.io/c https://x.io/c
+SH
+)"
+  proof::silent hardcoded-uri "${file}"
 }
 
 test_the_severity_is_note() {

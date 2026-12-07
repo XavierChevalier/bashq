@@ -125,6 +125,59 @@ SH
   proof::silent unauthenticated-packages "${file}"
 }
 
+test_bashq_names_each_flag_that_turns_the_check_off() {
+  proof::reports unauthenticated-packages "${BAD}"
+  assert "${STDOUT}" contains "provision.sh:4:1 error apt-get --allow-insecure-repositories installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "provision.sh:5:1 error apt-get --allow-unauthenticated installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+}
+
+test_bashq_reports_every_tool_of_its_table() {
+  local file
+  file="$(proof::write install.sh <<'SH'
+echo 'deb [trusted=yes] https://x.io stable main' >/etc/apt/sources.list.d/x.list
+apt-key add key.gpg
+apt-get -o APT::Get::AllowUnauthenticated=true install x
+apt-get -o Acquire::AllowInsecureRepositories=true update
+apt install --force-yes x
+aptitude install --allow-untrusted x
+dnf install --nogpgcheck x
+microdnf install --nogpgcheck x
+zypper --no-gpg-checks install x
+zypper --gpg-auto-import-keys install x
+rpm -i --nodigest x.rpm
+apk add --allow-untrusted x
+apt-key adv --recv-keys 0123456789ABCDEF
+SH
+)"
+  proof::reports unauthenticated-packages "${file}"
+  assert "${STDOUT}" contains "install.sh:1:6 error a [trusted=yes] repository installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:2:1 error apt-key add trusts the key for every repository of the host: put it in /etc/apt/keyrings and name it with signed-by"
+  assert "${STDOUT}" contains "install.sh:3:1 error apt-get -o APT::Get::AllowUnauthenticated=true installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:4:1 error apt-get -o Acquire::AllowInsecureRepositories=true installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:5:1 error apt --force-yes installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:6:1 error aptitude --allow-untrusted installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:7:1 error dnf --nogpgcheck installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:8:1 error microdnf --nogpgcheck installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:9:1 error zypper --no-gpg-checks installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:10:1 error zypper --gpg-auto-import-keys installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:11:1 error rpm --nodigest installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:12:1 error apk --allow-untrusted installs packages without checking their signature: keep the check, and add the repository's key with signed-by"
+  assert "${STDOUT}" contains "install.sh:13:1 error apt-key adv trusts the key for every repository of the host"
+}
+
+test_bashq_does_not_report_comments_or_a_signed_by_sources_line() {
+  local file
+  file="$(proof::write provision.sh <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+# yum --nogpgcheck is not used: the key is in the repo file.
+echo "deb [signed-by=/etc/apt/keyrings/app.gpg] https://x.io stable main" >/etc/apt/sources.list.d/x.list
+yum install -y app
+SH
+)"
+  proof::silent unauthenticated-packages "${file}"
+}
+
 test_apt_refuses_an_unsigned_repository() {
   _sandbox
   _key vendor

@@ -94,6 +94,24 @@ test_bashq_reports_the_install() {
   done
 }
 
+test_bashq_names_npm_or_yarn_in_what_it_reports() {
+  local file
+  file="$(proof::write install.sh <<'SH'
+npm ci
+npm i -g serve
+yarn
+yarn install
+yarn add left-pad
+SH
+)"
+  proof::reports npm-install-scripts "${file}"
+  assert "${STDOUT}" contains "install.sh:1:1 warning npm install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself"
+  assert "${STDOUT}" contains "install.sh:2:1 warning npm install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself"
+  assert "${STDOUT}" contains "install.sh:3:1 warning yarn install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself"
+  assert "${STDOUT}" contains "install.sh:4:1 warning yarn install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself"
+  assert "${STDOUT}" contains "install.sh:5:1 warning yarn install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself"
+}
+
 test_npm_install_runs_the_scripts_of_every_dependency_and_of_theirs() {
   proof::requires npm
   capture bash "${BAD}" "${APP}"
@@ -143,6 +161,25 @@ test_npm_config_ignore_scripts_runs_none() {
   capture env npm_config_ignore_scripts=true bash "${BAD}" "${APP}"
   assert "${STATUS}" == 0
   assert "${APP}/node_modules/a/package.json" is_file
+  assert "${PROOF_LOG}" !has "install"
+}
+
+test_the_variable_exported_by_the_script_runs_none_of_what_follows() {
+  local script
+  script="$(proof::write ci-env.sh <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+export npm_config_ignore_scripts=true
+cd "$1"
+npm install
+SH
+)"
+  proof::silent npm-install-scripts "${script}"
+  proof::requires npm
+  capture bash "${script}" "${APP}"
+  assert "${STATUS}" == 0
+  assert "${APP}/node_modules/a/package.json" is_file
+  assert "${APP}/node_modules/b/package.json" is_file
   assert "${PROOF_LOG}" !has "install"
 }
 
