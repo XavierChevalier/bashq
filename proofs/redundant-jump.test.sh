@@ -98,10 +98,19 @@ SH
   proof::silent redundant-jump "${file}"
 }
 
-test_in_a_trap_a_return_with_no_status_returns_the_status_from_before_it() {
+# Bash 5.2 and earlier: in a trap, a bare return gives the status from
+# before the trap (0 here); bash 5.3 gives the last command's (1).
+test_in_a_trap_a_return_with_no_status_depends_on_the_bash_version() {
+  local version
+  version="$(bash -c 'echo $(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] ))')"
+  echo "bash ${version}"
   capture bash -c 'f() { false; return; }; g() { false; }
 trap '\''f; echo "f: $?"; g; echo "g: $?"'\'' EXIT; true'
-  assert "${STDOUT}" == $'f: 0\ng: 1'
+  if (( version <= 502 )); then
+    assert "${STDOUT}" == $'f: 0\ng: 1'
+  else
+    assert "${STDOUT}" == $'f: 1\ng: 1'
+  fi
 }
 
 test_so_bashq_does_not_report_the_return_of_a_function_a_trap_runs() {

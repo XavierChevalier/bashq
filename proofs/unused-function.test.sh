@@ -130,7 +130,8 @@ SH
   assert "${STATUS}" == 127
   assert "${STDOUT}" empty
   assert "${STDERR}" contains "xargs: work: No such file or directory"
-  assert "${STDERR}" contains "timeout: failed to run command 'work'"
+  # GNU: "failed to run command 'work'"; uutils: "failed to execute process"
+  assert "${STDERR}" contains "timeout: failed to"
 }
 
 test_main_at_the_bottom_is_a_call() {
