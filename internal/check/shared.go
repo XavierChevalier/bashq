@@ -356,3 +356,37 @@ func LayoutDataLines(in *Inspector) LayoutData {
 	})
 	return d
 }
+
+// ComplexityLanguages maps the commands that run a program in another
+// language to that language, and the option that introduces the program
+// ("" when it is the first operand).
+var ComplexityLanguages = map[string][2]string{
+	"awk": {"awk", ""}, "gawk": {"awk", ""}, "mawk": {"awk", ""}, "nawk": {"awk", ""},
+	"sed": {"sed", ""}, "jq": {"jq", ""},
+	"perl": {"perl", "-e"}, "python": {"python", "-c"}, "python3": {"python", "-c"},
+	"ruby": {"ruby", "-e"}, "node": {"node", "-e"}, "php": {"php", "-r"},
+}
+
+// ComplexityStdinInterpreter returns the language of a call to an
+// interpreter that reads its program on its standard input (python3 -,
+// node, perl with no file), or "".
+func ComplexityStdinInterpreter(c *syntax.CallExpr) string {
+	name, args := Command(c)
+	lang, ok := ComplexityLanguages[name]
+	if !ok || lang[1] == "" {
+		return ""
+	}
+	for _, w := range args {
+		v, isStatic := Static(w)
+		if !isStatic || v == lang[1] || v == "-m" || (v != "-" && !strings.HasPrefix(v, "-")) {
+			return "" // a program in an argument, a module, a file
+		}
+	}
+	return lang[0]
+}
+
+// ComplexityHeredocLines returns the number of lines of a heredoc body.
+func ComplexityHeredocLines(in *Inspector, r *syntax.Redirect) int {
+	body := string(in.Src[r.Hdoc.Pos().Offset():r.Hdoc.End().Offset()])
+	return strings.Count(body, "\n")
+}
