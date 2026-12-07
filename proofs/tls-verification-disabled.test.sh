@@ -189,6 +189,7 @@ test_pip_trusted_host_takes_it() {
   assert requests.log has "/simple/nothing-here" # with or without the final /
   : >requests.log
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --cert ca.pem --index-url "${URL}simple" nothing-here
+  echo "$(pip3 --version): ${STATUS} ${STDERR}"
   assert requests.log has "/simple/nothing-here" # with or without the final /
 }
 
