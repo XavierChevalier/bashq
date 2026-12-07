@@ -181,11 +181,13 @@ func conventionsCountOrStatus(w *syntax.Word) bool {
 // 2 (and -1) are not magic, nor is a number assigned to a variable, which
 // names it ((( max = 5 ))), nor one compared with $# or $?, the count of
 // arguments and a status. Indexes, exit statuses and the arguments of
-// commands (sleep 5) are not computations and are not read.
+// commands (sleep 5) are not computations and are not read. A quoted
+// expression of let (let 'n = x * 8') is read too, its findings on the word.
 func conventionsMagicNumber(in *inspector) {
 	if !in.on("magic-number") {
 		return
 	}
+	var at syntax.Pos // set while reading a quoted let expression: where it is
 	report := func(w *syntax.Word) {
 		v, ok := static(w)
 		if !ok {
@@ -195,7 +197,11 @@ func conventionsMagicNumber(in *inspector) {
 		if err != nil || (n >= -1 && n <= 2) {
 			return
 		}
-		in.add("magic-number", w.Pos(), 1, fmt.Sprintf("%s is a magic number: name it with a readonly constant", v))
+		pos := w.Pos()
+		if at.IsValid() {
+			pos = at
+		}
+		in.add("magic-number", pos, 1, fmt.Sprintf("%s is a magic number: name it with a readonly constant", v))
 	}
 	var arithm func(x syntax.ArithmExpr)
 	arithm = func(x syntax.ArithmExpr) {
@@ -235,6 +241,12 @@ func conventionsMagicNumber(in *inspector) {
 			arithm(c.X)
 		case *syntax.LetClause:
 			for _, x := range c.Exprs {
+				if q := conventionsQuotedArithm(x); q != nil {
+					at = x.Pos()
+					arithm(q)
+					at = syntax.Pos{}
+					continue
+				}
 				arithm(x)
 			}
 		case *syntax.CStyleLoop:
@@ -264,6 +276,27 @@ func conventionsMagicNumber(in *inspector) {
 		}
 		return true
 	})
+}
+
+// conventionsQuotedArithm parses an argument of let that is quoted, as in
+// let 'n = x * 8', which bash reads as an expression: nil for anything else.
+func conventionsQuotedArithm(x syntax.ArithmExpr) syntax.ArithmExpr {
+	w, ok := x.(*syntax.Word)
+	if !ok || len(w.Parts) == 0 {
+		return nil
+	}
+	if _, lit := w.Parts[0].(*syntax.Lit); lit && len(w.Parts) == 1 {
+		return nil
+	}
+	v, ok := static(w)
+	if !ok {
+		return nil
+	}
+	q, err := syntax.NewParser().Arithmetic(strings.NewReader(v))
+	if err != nil {
+		return nil
+	}
+	return q
 }
 
 // conventionsMinString is the shortest string duplicated-string counts:

@@ -3981,7 +3981,7 @@ shell unless `shopt -s expand_aliases` is set, they are expanded when a
 line is read rather than when it runs, and they take no arguments.
 
 ```text
-build.sh:8 warning alias ll: a script does not expand aliases by default; define a function [alias-in-script]
+build.sh:8:1 warning alias ll: a script does not expand aliases by default; define a function [alias-in-script]
 ```
 
 `alias` alone (which lists them), `alias ll` (which prints one) and
@@ -4043,7 +4043,8 @@ what it is, and changing it happens in one place.
 retry.sh:9:16 note 5 is a magic number: name it with a readonly constant [magic-number]
 ```
 
-Read in `(( … ))`, `$(( … ))`, `let`, `for (( … ))`, and the operands of
+Read in `(( … ))`, `$(( … ))`, `let` (its quoted expressions too:
+`let 'n = x * 8'`), `for (( … ))`, and the operands of
 `-eq`, `-ne`, `-lt`, `-le`, `-gt`, `-ge` in `[[ … ]]`, `[ … ]` and `test`.
 Not reported:
 
@@ -4199,7 +4200,7 @@ puts it on the line of the `if`, `elif`, `for`, `while` or `until`, after
 `;`.
 
 ```text
-backup.sh:14 note then is alone on its line: put it after the condition, `; then` [then-do-same-line]
+backup.sh:14:1 note then is alone on its line: put it after the condition, `; then` [then-do-same-line]
 ```
 
 Reported when the keyword is on a later line than the end of the condition

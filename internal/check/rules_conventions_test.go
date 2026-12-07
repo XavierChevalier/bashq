@@ -234,6 +234,7 @@ func TestMagicNumber(t *testing.T) {
 		{"small numbers", "(( i += 1 ))\n(( n % 2 == 0 ))\n(( x > -1 ))\n", ""},
 		{"named by an assignment", "(( max = 30 ))\nlet limit=40\n", ""},
 		{"computed", "echo $(( secs / 60 ))\nlet n=x*8\n", "1:(top level) 2:(top level)"},
+		{"quoted let", "let 'n = x * 8'\nlet \"m = y + 9\" \"k = 5\"\nlet \"$v\"\n", "1:(top level) 2:(top level)"},
 		{"c-style loop", "for ((i = 0; i < 10; i++)); do :; done\n", "1:(top level)"},
 		{"test comparison", "[[ $n -ge 30 ]]\n[ \"$n\" -lt 7 ]\ntest $n -eq 9\n", "1:(top level) 2:(top level) 3:(top level)"},
 		{"string comparison is no number", "[[ $v == 42 ]]\n", ""},
