@@ -1,6 +1,7 @@
 package check
 
 import (
+	"bytes"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -624,4 +625,194 @@ func SecuritynetOption(args []*syntax.Word, values, letters string, long ...stri
 		}
 	}
 	return nil
+}
+
+// LogicLiteralTest reports whether a [[ ]] expression has only literal
+// operands.
+func LogicLiteralTest(x syntax.TestExpr) bool {
+	switch t := x.(type) {
+	case *syntax.Word:
+		_, ok := Static(t)
+		return ok
+	case *syntax.UnaryTest:
+		switch t.Op {
+		case syntax.TsNempStr, syntax.TsEmpStr, syntax.TsNot:
+			return LogicLiteralTest(t.X)
+		}
+		return false // file tests read the disk
+	case *syntax.BinaryTest:
+		switch t.Op {
+		case syntax.TsNewer, syntax.TsOlder, syntax.TsDevIno:
+			return false
+		}
+		return LogicLiteralTest(t.X) && LogicLiteralTest(t.Y)
+	case *syntax.ParenTest:
+		return LogicLiteralTest(t.X)
+	}
+	return false
+}
+
+// LogicLiteralArithm reports whether an arithmetic expression only holds
+// numbers.
+func LogicLiteralArithm(x syntax.ArithmExpr) bool {
+	switch a := x.(type) {
+	case *syntax.Word:
+		v, ok := Static(a)
+		return ok && v != "" && strings.Trim(v, "0123456789") == ""
+	case *syntax.BinaryArithm:
+		if IsArithmAssign(a.Op) {
+			return false
+		}
+		return LogicLiteralArithm(a.X) && LogicLiteralArithm(a.Y)
+	case *syntax.UnaryArithm:
+		if a.Op == syntax.Inc || a.Op == syntax.Dec {
+			return false
+		}
+		return LogicLiteralArithm(a.X)
+	case *syntax.ParenArithm:
+		return LogicLiteralArithm(a.X)
+	}
+	return false
+}
+
+func LogicUnparen(x syntax.ArithmExpr) syntax.ArithmExpr {
+	for {
+		p, ok := x.(*syntax.ParenArithm)
+		if !ok {
+			return x
+		}
+		x = p.X
+	}
+}
+
+// LogicPlainExpansionOf returns the name of the variable a word expands, if
+// it is only that: $x, ${x}, "$x", "${x}". Otherwise "".
+func LogicPlainExpansionOf(w *syntax.Word) string {
+	if len(w.Parts) != 1 {
+		return ""
+	}
+	part := w.Parts[0]
+	if dq, ok := part.(*syntax.DblQuoted); ok {
+		if len(dq.Parts) != 1 {
+			return ""
+		}
+		part = dq.Parts[0]
+	}
+	p, ok := part.(*syntax.ParamExp)
+	if !ok || p.Param == nil || p.Excl || p.Length || p.Width || p.Index != nil || p.Slice != nil || p.Repl != nil || p.Exp != nil {
+		return ""
+	}
+	return p.Param.Value
+}
+
+// LogicStable reports whether evaluating a node twice gives the same value:
+// no command substitution, no $RANDOM, no assignment or increment.
+func LogicStable(node syntax.Node) bool {
+	stable := true
+	syntax.Walk(node, func(n syntax.Node) bool {
+		switch x := n.(type) {
+		case *syntax.CmdSubst, *syntax.ProcSubst:
+			stable = false
+		case *syntax.UnaryArithm:
+			if x.Op == syntax.Inc || x.Op == syntax.Dec {
+				stable = false
+			}
+		case *syntax.BinaryArithm:
+			if IsArithmAssign(x.Op) {
+				stable = false
+			}
+		case *syntax.ParamExp:
+			if x.Param != nil && (x.Param.Value == "RANDOM" || x.Param.Value == "SRANDOM" || x.Param.Value == "SECONDS") {
+				stable = false
+			}
+		case *syntax.Word:
+			if x.Lit() == "RANDOM" || x.Lit() == "SRANDOM" {
+				stable = false // (( RANDOM - RANDOM ))
+			}
+		}
+		return stable
+	})
+	return stable
+}
+
+func LogicPureStmt(s *syntax.Stmt) bool {
+	if s.Background || len(s.Redirs) > 0 {
+		return false
+	}
+	switch c := s.Cmd.(type) {
+	case *syntax.BinaryCmd:
+		if c.Op != syntax.AndStmt && c.Op != syntax.OrStmt {
+			return false
+		}
+		return LogicPureStmt(c.X) && LogicPureStmt(c.Y)
+	case *syntax.TestClause, *syntax.ArithmCmd:
+	case *syntax.CallExpr:
+		if len(c.Args) == 0 || len(c.Assigns) > 0 {
+			return false
+		}
+		if name, _ := Static(c.Args[0]); name != "[" && name != "test" {
+			return false
+		}
+	default:
+		return false
+	}
+	// No $( … ), increment, assignment or $RANDOM, also bare in (( )).
+	return LogicStable(s)
+}
+
+// LogicPrint prints nodes canonically, comments aside: two pieces of code
+// that print alike do the same thing, whatever their layout.
+func LogicPrint(nodes ...syntax.Node) string {
+	var b bytes.Buffer
+	printer := syntax.NewPrinter()
+	for _, n := range nodes {
+		switch x := n.(type) {
+		case *syntax.Stmt:
+			copied := *x
+			copied.Comments = nil
+			n = &copied
+		case syntax.TestExpr:
+			n = &syntax.TestClause{X: x} // the printer prints no bare test
+		case syntax.ArithmExpr:
+			if _, word := x.(*syntax.Word); !word {
+				n = &syntax.ArithmCmd{X: x} // nor a bare arithmetic expression
+			}
+		}
+		printer.Print(&b, n)
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+func LogicPrintStmts(stmts []*syntax.Stmt) string {
+	nodes := make([]syntax.Node, len(stmts))
+	for i, s := range stmts {
+		nodes[i] = s
+	}
+	return LogicPrint(nodes...)
+}
+
+// lineIsElse reports whether an if clause is the elif or else of a chain:
+// its keyword is not "if".
+func LogicIsElse(src []byte, c *syntax.IfClause) bool {
+	off := int(c.Position.Offset())
+	return off < len(src) && !strings.HasPrefix(string(src[off:]), "if")
+}
+
+// LogicRedirectsStdout reports whether a statement sends its standard
+// output elsewhere: to stderr, a file, or /dev/null.
+func LogicRedirectsStdout(s *syntax.Stmt) bool {
+	for _, r := range s.Redirs {
+		fd := "1"
+		if r.N != nil {
+			fd = r.N.Value
+		}
+		switch r.Op {
+		case syntax.RdrOut, syntax.AppOut, syntax.DplOut, syntax.RdrAll, syntax.AppAll, syntax.RdrClob:
+			if fd == "1" || r.Op == syntax.RdrAll || r.Op == syntax.AppAll {
+				return true
+			}
+		}
+	}
+	return false
 }
