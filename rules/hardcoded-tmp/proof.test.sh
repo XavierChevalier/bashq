@@ -51,17 +51,21 @@ _public() {
 test_bashq_reports_the_fixed_path() {
   proof::reports hardcoded-tmp "${BAD}"
   assert "${STDOUT}" contains "release.sh:4:28 warning /tmp/release.log is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]"
+  assert "${STDOUT}" contains "release.sh:5:5 warning /tmp/release.log is a fixed path in /tmp"
   proof::silent hardcoded-tmp "${FIXED}"
 }
 
+# Each form the section lists: the line, the path and directory bashq names.
 test_bashq_checks_arguments_assignments_and_redirections() {
-  local line file
-  for line in 'cp app.log /tmp/app.log' 'log=/tmp/app.log' 'echo x >/var/tmp/app.log' 'touch "/dev/shm/build-$$"'; do
-    file="$(printf '#!/usr/bin/env bash\n%s\n' "${line}" | proof::write form.sh)"
-    echo "line: ${line}"
-    proof::reports hardcoded-tmp "${file}"
-  done
+  proof::reports hardcoded-tmp "$(printf '#!/usr/bin/env bash\n%s\n' "$1" | proof::write form.sh)"
+  assert "${STDOUT}" contains "warning $2 is a fixed path in $3, where any user can create it first"
 }
+test::cases test_bashq_checks_arguments_assignments_and_redirections <<'EOF'
+"cp app.log /tmp/app.log"      /tmp/app.log     /tmp
+"log=/tmp/app.log"             /tmp/app.log     /tmp
+"echo x >/var/tmp/app.log"     /var/tmp/app.log /var/tmp
+"touch \"/dev/shm/build-\$\$\"" /dev/shm/build-  /dev/shm
+EOF
 
 test_bashq_does_not_report_the_directories_templates_and_text() {
   proof::silent hardcoded-tmp "$(proof::write quiet.sh <<'SH'
@@ -94,6 +98,7 @@ test_a_link_created_first_makes_the_script_overwrite_your_file() {
   ln -s "${PWD}/home/.bashrc" "${PUBLIC}/release.log"
   capture bash "$(_public "${BAD}")" 1.2
   assert "${STATUS}" == 0
+  assert "${STDOUT}" == "release 1.2"
   assert home/.bashrc same_as "release 1.2"
 }
 
@@ -108,6 +113,10 @@ echo "deploying to ${target}"
 SH
 )"
   proof::reports hardcoded-tmp "${script}"
+  assert "$(grep -c '\[hardcoded-tmp\]' <<<"${STDOUT}")" == 3
+  assert "${STDOUT}" contains "cache.sh:3:7 "
+  assert "${STDOUT}" contains "cache.sh:3:53 "
+  assert "${STDOUT}" contains "cache.sh:4:8 "
   echo 'target=prod; touch pwned' >"${PUBLIC}/release.env"
   capture bash "$(_public "${script}")"
   assert "${STDOUT}" == "deploying to prod"
@@ -143,6 +152,8 @@ test_mktemp_makes_a_new_private_name_every_run() {
   assert "${first}" starts_with "${PUBLIC}/"
   assert "${first}" != "${second}"
   assert "${first}" !exists # removed by the EXIT trap
+  assert "${second}" starts_with "${PUBLIC}/"
+  assert "${second}" !exists
   first="$(mktemp -d)"
   second="$(mktemp "${PUBLIC}/app.XXXXXX")"
   assert "$(stat -c %a "${first}" 2>/dev/null || stat -f %Lp "${first}")" == 700

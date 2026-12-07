@@ -18,9 +18,9 @@ for the reader.
 
 ### Noncompliant code example
 
-`sync::all` starts at line 12 and is 32 lines long:
+In `sync.sh`, `sync::all` starts at line 12 and is 32 lines long:
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 echo "setup 0"
 echo "setup 1"
@@ -66,11 +66,8 @@ sync::all() {
 }
 ```
 
-```console
-$ bashq check --rule function-comment sync.sh
+```text
 sync.sh:12 warning sync::all is 32 lines long and has no comment above it: say what it does, its arguments and what it prints or returns (max 20) [function-comment]
-
-✗ 1 issue: function-comment 1 (1 file, 1 function)
 ```
 
 ## How to fix it
@@ -80,7 +77,7 @@ what it prints or returns.
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 echo "setup 0"
 echo "setup 1"
@@ -129,46 +126,31 @@ sync::all() {
 }
 ```
 
-```console
-$ bashq check --rule function-comment sync.sh
-✓ No issues (1 file, 1 function)
-```
+bashq does not report it.
 
 ## What bashq reports
 
 A function of more than `max` lines, counted from the line of its name to
 its closing brace: 20 lines pass, 21 do not.
 
-```console
-$ fn() { echo "#!/usr/bin/env bash"; echo "$1() {"; for ((i = 2; i < $2; i++)); do echo "  echo $i"; done; echo "}"; }
-$ fn short 20 >short.sh && bashq check --rule function-comment short.sh
-✓ No issues (1 file, 1 function)
-$ fn long 21 >long.sh && bashq check --rule function-comment long.sh
+```text
 long.sh:2 warning long is 21 lines long and has no comment above it: say what it does, its arguments and what it prints or returns (max 20) [function-comment]
-
-✗ 1 issue: function-comment 1 (1 file, 1 function)
 ```
 
 The comment must be on the lines right above the function, with no blank
 line in between. ShellCheck directives (`# shellcheck disable=…`) do not
-count as a comment:
+count as a comment. bashq still reports `sync::all` of `sync.sh` with either
+of these above it:
 
-```console
-$ sed '11,14{/^#/d}; 11a # Syncs every host.\n' sync.sh >blank.sh && sed -n 12,14p blank.sh
+```bash
 # Syncs every host.
 
 sync::all() {
-$ bashq check --rule function-comment blank.sh
-blank.sh:14 warning sync::all is 32 lines long and has no comment above it: say what it does, its arguments and what it prints or returns (max 20) [function-comment]
+```
 
-✗ 1 issue: function-comment 1 (1 file, 1 function)
-$ sed '11,14{/^#/d}; 11a # shellcheck disable=SC2120' sync.sh >directive.sh && sed -n 12,13p directive.sh
+```bash
 # shellcheck disable=SC2120
 sync::all() {
-$ bashq check --rule function-comment directive.sh
-directive.sh:13 warning sync::all is 32 lines long and has no comment above it: say what it does, its arguments and what it prints or returns (max 20) [function-comment]
-
-✗ 1 issue: function-comment 1 (1 file, 1 function)
 ```
 
 ## What is not reported
@@ -177,13 +159,10 @@ directive.sh:13 warning sync::all is 32 lines long and has no comment above it: 
 - a function with a comment right above it, even above a ShellCheck
   directive:
 
-```console
-$ sed '11,14{/^#/d}; 11a # Syncs every host.\n# shellcheck disable=SC2120' sync.sh >above.sh && sed -n 12,14p above.sh
+```bash
 # Syncs every host.
 # shellcheck disable=SC2120
 sync::all() {
-$ bashq check --rule function-comment above.sh
-✓ No issues (1 file, 1 function)
 ```
 
 ## Resources

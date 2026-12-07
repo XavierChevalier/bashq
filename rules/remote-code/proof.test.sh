@@ -7,8 +7,9 @@
 #
 # The server is python3's http.server, or a tiny python3 server that cuts
 # the response, on 127.0.0.1. Not run: wget and sudo (the forms with them
-# are only checked with bashq). The fix relies on errexit: without set -e,
-# a failed sha256sum -c does not stop the next line (shown below).
+# are only checked with bashq). In the fix, the || exit 1 stops the script on
+# a wrong checksum even without set -e; without either, the tampered file
+# runs (shown below).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -23,9 +24,9 @@ SH
 #!/usr/bin/env bash
 set -euo pipefail
 url="$1" expected_sha256="$2"
-curl -fsSLo install.sh "${url}"
-echo "${expected_sha256}  install.sh" | sha256sum -c -
-bash install.sh
+curl -fsSLo install.sh.download "$url"
+echo "${expected_sha256}  install.sh.download" | sha256sum -c - >/dev/null || exit 1
+bash install.sh.download
 SH
 )"
   WEB="$(test::tmp_dir)"
@@ -164,10 +165,19 @@ test_the_checked_download_does_not_run_a_tampered_file() {
   sum="$(sha256sum "${WEB}/payload.sh" | cut -d' ' -f1)"
   printf 'id -u >ran; echo tampered >>ran\n' >"${WEB}/payload.sh"
   capture bash "${FIXED}" "${URL}/payload.sh" "${sum}"
-  assert "${STDOUT}" contains "install.sh: FAILED"
   assert "${STATUS}" == 1
   assert ran !exists
-  # Without errexit, the failed check does not stop the next line.
+}
+
+test_the_exit_stops_the_script_on_a_wrong_checksum_even_without_set_e() {
+  _serve
+  local sum
+  sum="$(sha256sum "${WEB}/payload.sh" | cut -d' ' -f1)"
+  printf 'id -u >ran; echo tampered >>ran\n' >"${WEB}/payload.sh"
   capture bash -c "$(grep -v '^set -euo' "${FIXED}")" _ "${URL}/payload.sh" "${sum}"
+  assert "${STATUS}" == 1
+  assert ran !exists
+  # Without the || exit 1 either, the failed check does not stop the next line.
+  capture bash -c "$(grep -v '^set -euo' "${FIXED}" | sed 's/ || exit 1//')" _ "${URL}/payload.sh" "${sum}"
   assert ran has tampered
 }

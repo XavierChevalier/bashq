@@ -53,6 +53,8 @@ test_a_run_under_xtrace_prints_the_secret_in_its_log() {
 
 test_the_secret_stays_in_the_history_once_deleted() {
   proof::requires git
+  # Neither the system's nor the user's configuration (signing, hooks…).
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
   local git=(git -c user.name=proof -c user.email=proof@example.com)
   cp "${BAD}" db.sh
   "${git[@]}" init -q .
@@ -68,58 +70,66 @@ test_the_fix_stops_when_the_secret_is_not_set() {
   capture env -u DB_PASSWORD bash "${FIXED}"
   assert "${STDERR}" contains "DB_PASSWORD: set DB_PASSWORD"
   assert "${STDOUT}" empty
-  assert "${STATUS}" != 0
+  assert "${STATUS}" == 1
   capture env DB_PASSWORD=hunter2 bash "${FIXED}"
   assert "${STDOUT}" == "connecting with a password of 7 characters"
 }
 
-# A line the section lists as reported.
+# A line the section lists as reported, and what its message names.
 test_bashq_reports_the_line() {
   proof::reports hardcoded-secret "$(printf '#!/usr/bin/env bash\n%s\n' "$1" | proof::write line.sh)"
+  assert "${STDOUT}" contains "error $2 written in the code: read it from the environment or a secret store"
 }
 test::cases test_bashq_reports_the_line <<'EOF'
-DB_PASSWORD=hunter2
-GPG_PASSPHRASE=hunter2
-APP_SECRET=hunter2
-GITHUB_TOKEN=hunter2
-STRIPE_API_KEY=hunter2
-AWS_ACCESS_KEY=hunter2
-AWS_SECRET_KEY=hunter2
-SSH_PRIVATE_KEY=hunter2
-OAUTH_CLIENT_SECRET=hunter2
-GCP_CREDENTIALS=hunter2
-db_password=hunter2
-"f() { local api_token=hunter2; }"
-"export NPM_TOKEN=hunter2"
-"declare -r VAULT_TOKEN=hunter2"
-"mysql --password=hunter2"
-"gh auth login --token=hunter2"
+DB_PASSWORD=hunter2                     "DB_PASSWORD holds a secret"
+GPG_PASSPHRASE=hunter2                  "GPG_PASSPHRASE holds a secret"
+APP_SECRET=hunter2                      "APP_SECRET holds a secret"
+GITHUB_TOKEN=hunter2                    "GITHUB_TOKEN holds a secret"
+STRIPE_API_KEY=hunter2                  "STRIPE_API_KEY holds a secret"
+AWS_ACCESS_KEY=hunter2                  "AWS_ACCESS_KEY holds a secret"
+AWS_SECRET_KEY=hunter2                  "AWS_SECRET_KEY holds a secret"
+SSH_PRIVATE_KEY=hunter2                 "SSH_PRIVATE_KEY holds a secret"
+OAUTH_CLIENT_SECRET=hunter2             "OAUTH_CLIENT_SECRET holds a secret"
+GCP_CREDENTIALS=hunter2                 "GCP_CREDENTIALS holds a secret"
+db_password=hunter2                     "db_password holds a secret"
+"f() { local api_token=hunter2; }"      "api_token holds a secret"
+"export NPM_TOKEN=hunter2"              "NPM_TOKEN holds a secret"
+"declare -r VAULT_TOKEN=hunter2"        "VAULT_TOKEN holds a secret"
+"mysql --password=hunter2"              "--password is given a secret"
+"gh auth login --token=hunter2"         "--token is given a secret"
 EOF
 
 test_bashq_reports_the_known_formats_anywhere() {
-  local value file
-  for value in \
-    "AKIA$(_repeat A 16)" \
-    "ghp_$(_repeat a 36)" \
-    "glpat-$(_repeat a 20)" \
-    "xoxb-$(_repeat 1 12)" \
-    "AIza$(_repeat a 35)" \
-    "sk_live_$(_repeat a 24)" \
-    "sk-ant-$(_repeat a 24)" \
-    "-----BEGIN RSA PRIVATE KEY-----" \
-    "https://deploy:hunter$(_repeat 2 1)@example.com/repo.git"; do
-    echo "value: ${value}"
-    file="$(printf '#!/usr/bin/env bash\ncurl -H "x: %s" "$url"\n' "${value}" | proof::write format.sh)"
+  local values=(
+    "AKIA$(_repeat A 16)" "ghp_$(_repeat a 36)" "glpat-$(_repeat a 20)"
+    "xoxb-$(_repeat 1 12)" "AIza$(_repeat a 35)" "sk_live_$(_repeat a 24)"
+    "sk-ant-$(_repeat a 24)" "-----BEGIN RSA $(_repeat PRIVATE 1) KEY-----"
+    "https://deploy:hunter$(_repeat 2 1)@example.com/repo.git"
+  )
+  local names=(
+    "an AWS access key" "a GitHub token" "a GitLab token"
+    "a Slack token" "a Google API key" "a Stripe key"
+    "an Anthropic API key" "a private key"
+    "a password in a URL"
+  )
+  local i file
+  for i in "${!values[@]}"; do
+    echo "value: ${values[i]}"
+    file="$(printf '#!/usr/bin/env bash\ncurl -H "x: %s" "$url"\n' "${values[i]}" | proof::write format.sh)"
     proof::reports hardcoded-secret "${file}"
-    file="$(printf '#!/usr/bin/env bash\ncat <<EOF\n%s\nEOF\n# %s\n' "${value}" "${value}" | proof::write text.sh)"
+    assert "${STDOUT}" contains "format.sh:2:10 error ${names[i]} is written in the code"
+    file="$(printf '#!/usr/bin/env bash\ncat <<EOF\n%s\nEOF\n# %s\n' "${values[i]}" "${values[i]}" | proof::write text.sh)"
     proof::reports hardcoded-secret "${file}"
     assert "$(grep -c '\[hardcoded-secret\]' <<<"${STDOUT}")" == 2 # heredoc and comment
+    assert "${STDOUT}" contains "text.sh:3:1 error ${names[i]} is written in the code"
+    assert "${STDOUT}" contains "text.sh:5:1 error ${names[i]} is written in the code"
   done
 }
 
 test_bashq_reports_one_finding_per_line() {
   proof::check hardcoded-secret "$(printf '#!/usr/bin/env bash\nA_TOKEN=x B_TOKEN=y\n' | proof::write two.sh)"
   assert "$(grep -c '\[hardcoded-secret\]' <<<"${STDOUT}")" == 1
+  assert "${STDOUT}" contains "two.sh:2:1 error A_TOKEN holds a secret"
 }
 
 test_bashq_does_not_report_values_from_elsewhere_nor_other_names() {

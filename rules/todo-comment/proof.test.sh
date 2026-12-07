@@ -26,7 +26,7 @@ SH
 
 test_bashq_reports_the_marker_once_turned_on() {
   proof::reports todo-comment "${BAD}"
-  assert "${STDOUT}" contains "deploy.sh:3:1 note TODO comment"
+  assert "${STDOUT}" contains "deploy.sh:3:1 note TODO comment: finish the work, or track it in an issue [todo-comment]"
   proof::silent todo-comment "${FIXED}"
 }
 
@@ -41,6 +41,11 @@ YAML
 )"
   capture "${BASHQ}" check --config "${config}" --shellcheck never --no-baseline -- "${BAD}"
   assert "${STDOUT}" contains "[todo-comment]"
+  # The closest .bashq.yaml turns it on too, without --config.
+  cp "${BAD}" "${config%/*}/deploy.sh"
+  cd "${config%/*}"
+  capture "${BASHQ}" check --shellcheck never --no-baseline -- deploy.sh
+  assert "${STDOUT}" contains "deploy.sh:3:1 note TODO comment"
 }
 
 test_bashq_reports_each_marker_as_a_word() {
@@ -51,5 +56,11 @@ test_bashq_reports_each_marker_as_a_word() {
     proof::reports todo-comment "${file}"
     assert "${STDOUT}" contains "${marker} comment"
   done
+  proof::check todo-comment "$(printf '#!/usr/bin/env bash\n# TODO: later\n# FIXME: later\n# XXX: later\n# HACK: later\n' | proof::write markers.sh)"
+  assert "$(grep -c '\[todo-comment\]' <<<"${STDOUT}")" == 4
+  assert "${STDOUT}" contains "markers.sh:2:1 note TODO comment"
+  assert "${STDOUT}" contains "markers.sh:3:1 note FIXME comment"
+  assert "${STDOUT}" contains "markers.sh:4:1 note XXX comment"
+  assert "${STDOUT}" contains "markers.sh:5:1 note HACK comment"
   proof::silent todo-comment "$(printf '#!/usr/bin/env bash\n# TODOS are tracked in HACKING.md\n' | proof::write words.sh)"
 }

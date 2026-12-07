@@ -36,8 +36,10 @@ test_bashq_reports_the_commented_out_code() {
 test_the_commented_out_code_does_not_run() {
   mkdir build
   capture bash "${BAD}" build
+  assert "${STDOUT}" == "cleaned build"
   assert build is_dir
   capture bash "${FIXED}" build
+  assert "${STDOUT}" == "cleaned build"
   assert build !exists
 }
 
@@ -103,6 +105,8 @@ SH
 
 test_version_control_keeps_the_deleted_code() {
   proof::requires git
+  # Neither the system's nor the user's configuration (signing, hooks…).
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
   cp "${FIXED}" cleanup.sh
   git init -q .
   git -c user.name=proof -c user.email=proof@example.com add cleanup.sh

@@ -17,19 +17,12 @@ distributions, refuse to follow such a link or to write to such a file when
 another user planted it: the script then fails instead.) Two runs at once
 also share it.
 
-The three directories are writable by everyone (`rwx` for all, with the
-sticky bit `t`):
-
-```console
-$ stat -c '%A %n' /tmp /var/tmp /dev/shm
-drwxrwxrwt /tmp
-drwxrwxrwt /var/tmp
-drwxrwxrwt /dev/shm
-```
+The three directories are writable by everyone: their mode is
+`drwxrwxrwt`, `rwx` for all, with the sticky bit `t`.
 
 ### Noncompliant code example
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 version="$1"
@@ -37,37 +30,21 @@ echo "release ${version}" >/tmp/release.log
 cat /tmp/release.log
 ```
 
-The examples below do not touch the real `/tmp`: they run a copy of each
-script whose `/tmp/` is `public/`, a directory as open as `/tmp`, and play
-both users with one account (a second one needs root; with one user, the
-link is always followed).
+bashq reports both uses of the path:
 
-```console
-$ mkdir public && chmod 1777 public
-$ bashq check --rule hardcoded-tmp release.sh
+```text
 release.sh:4:28 warning /tmp/release.log is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
 release.sh:5:5 warning /tmp/release.log is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
-
-✗ 2 issues: hardcoded-tmp 2 (1 file, 0 functions)
-$ sed "s#/tmp/#$PWD/public/#g" release.sh >public-release.sh
 ```
 
-Someone else created `release.log` first, as a link to your `~/.bashrc`:
-the script overwrites it.
-
-```console
-$ mkdir home && echo "my settings" >home/.bashrc
-$ ln -s "$PWD/home/.bashrc" public/release.log
-$ bash public-release.sh 1.2; echo "exit status: $?"
-release 1.2
-exit status: 0
-$ cat home/.bashrc
-release 1.2
-```
+If someone else created `/tmp/release.log` first, as a link to your
+`~/.bashrc`, the script follows the link (unless Linux refuses it, as said
+above): it prints `release 1.2`, exits
+with 0, and your `~/.bashrc` now holds `release 1.2`.
 
 A file created first is what the script reads, and here runs:
 
-```bash file=cache.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 [[ -f /tmp/release.env ]] || echo "target=staging" >/tmp/release.env
@@ -75,24 +52,14 @@ source /tmp/release.env
 echo "deploying to ${target}"
 ```
 
-```console
-$ bashq check --rule hardcoded-tmp cache.sh
-cache.sh:3:7 warning /tmp/release.env is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
-cache.sh:3:53 warning /tmp/release.env is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
-cache.sh:4:8 warning /tmp/release.env is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
-
-✗ 3 issues: hardcoded-tmp 3 (1 file, 0 functions)
-$ echo 'target=prod; touch pwned' >public/release.env
-$ sed "s#/tmp/#$PWD/public/#g" cache.sh >public-cache.sh && bash public-cache.sh
-deploying to prod
-$ ls pwned
-pwned
-```
+bashq reports the path three times. If someone else wrote
+`target=prod; touch pwned` to `/tmp/release.env` first, the script deploys
+to `prod`, and runs their `touch pwned` too.
 
 Two runs at once share the file: the first one releases the version of the
 second.
 
-```bash file=slow.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 echo "$1" >/tmp/release.version
@@ -100,11 +67,8 @@ sleep 0.6
 echo "releasing $(cat /tmp/release.version)"
 ```
 
-```console
-$ sed "s#/tmp/#$PWD/public/#g" slow.sh >public-slow.sh
-$ bash public-slow.sh 1.0 >first.out & sleep 0.2; bash public-slow.sh 2.0 >second.out; wait; cat first.out
-releasing 2.0
-```
+Started with `1.0`, then with `2.0` while the first still sleeps, the
+first run prints `releasing 2.0`.
 
 ## How to fix it
 
@@ -113,7 +77,7 @@ you can read and write. Remove it with an `EXIT` trap.
 
 ### Compliant solution
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 version="$1"
@@ -124,39 +88,16 @@ cat "${tmp}/release.log"
 echo "${tmp}" >&2
 ```
 
-`mktemp` uses `$TMPDIR`, here `public/`. Each run gets a new directory,
-removed at the end:
-
-```console
-$ bashq check --rule hardcoded-tmp release.sh
-✓ No issues (1 file, 0 functions)
-$ export TMPDIR="$PWD/public"
-$ bash release.sh 1.2 2>dirs && bash release.sh 1.2 2>>dirs
-release 1.2
-release 1.2
-$ sort -u dirs | wc -l
-2
-$ grep -c "^$PWD/public/" dirs
-2
-$ ls -d $(cat dirs) 2>/dev/null || echo "removed"
-removed
-```
-
-What `mktemp` makes, only its owner can read and write:
-
-```console
-$ stat -c %a "$(mktemp -d)" "$(mktemp "$PWD/public/app.XXXXXX")"
-700
-600
-$ unset TMPDIR
-```
+`mktemp` makes it in `$TMPDIR` (`/tmp` when unset). Each run gets a new
+directory, removed at the end by the trap. What `mktemp` makes, only its
+owner can read and write: mode 700 for a directory, 600 for a file.
 
 ## What bashq reports
 
 A path in `/tmp`, `/var/tmp` or `/dev/shm`, in an argument, an assignment
 or a redirection:
 
-```bash file=forms.sh
+```bash
 #!/usr/bin/env bash
 cp app.log /tmp/app.log
 log=/tmp/app.log
@@ -164,14 +105,13 @@ echo x >/var/tmp/app.log
 touch "/dev/shm/build-$$"
 ```
 
-```console
-$ bashq check --rule hardcoded-tmp forms.sh
+bashq reports each line, naming the path and its directory:
+
+```text
 forms.sh:2:12 warning /tmp/app.log is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
 forms.sh:3:5 warning /tmp/app.log is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
 forms.sh:4:9 warning /var/tmp/app.log is a fixed path in /var/tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
 forms.sh:5:7 warning /dev/shm/build- is a fixed path in /dev/shm, where any user can create it first: make it with mktemp [hardcoded-tmp]
-
-✗ 4 issues: hardcoded-tmp 4 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -181,7 +121,7 @@ templates (`mktemp /tmp/app.XXXXXX`), the default of an expansion
 (`${TMPDIR:-/tmp}`), paths built from a variable (`"$tmp/out"`), and
 heredoc bodies, which are text.
 
-```bash file=quiet.sh
+```bash
 #!/usr/bin/env bash
 cd /tmp
 a="$(mktemp -p /tmp)"
@@ -193,10 +133,7 @@ Logs are in /tmp/app.log.
 EOF
 ```
 
-```console
-$ bashq check --rule hardcoded-tmp quiet.sh
-✓ No issues (1 file, 0 functions)
-```
+bashq reports none of them.
 
 ## Resources
 

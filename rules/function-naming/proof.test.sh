@@ -43,13 +43,14 @@ test_bash_runs_either_name() {
 
 test_a_pattern_in_the_configuration_replaces_the_convention() {
   local config file
-  config="$(proof::write .bashq.yaml <<'YAML'
+  config="$(proof::write dotted/.bashq.yaml <<'YAML'
 rules:
   function-naming:
     pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'   # lib.fetch_all
 YAML
 )"
-  file="$(proof::write dotted.sh <<'SH'
+  file="${config%/*}/lib.sh" # beside the configuration
+  cat >"${file}" <<'SH'
 #!/usr/bin/env bash
 lib.fetch_all() {
   echo "fetched"
@@ -58,8 +59,12 @@ lib::fetch_all() {
   echo "fetched"
 }
 SH
-)"
   capture "${BASHQ}" check --config "${config}" --shellcheck never --no-baseline --rule function-naming -- "${file}"
-  assert "${STDOUT}" contains "function name lib::fetch_all does not match"
+  assert "${STDOUT}" contains "lib.sh:5 warning function name lib::fetch_all does not match"
+  assert "${STDOUT}" !contains "lib.fetch_all does not match"
+  # Found by bashq in the directory it runs in, without --config.
+  cd "${config%/*}"
+  proof::check function-naming lib.sh
+  assert "${STDOUT}" contains "lib.sh:5 warning function name lib::fetch_all does not match"
   assert "${STDOUT}" !contains "lib.fetch_all does not match"
 }

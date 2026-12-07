@@ -32,7 +32,7 @@ SH
 
 test_bashq_reports_the_missing_options() {
   proof::reports strict-mode "${BAD}"
-  assert "${STDOUT}" contains "script does not set nounset, pipefail: an error does not stop it; start it with set -euo pipefail [strict-mode]"
+  assert "${STDOUT}" contains "backup.sh:1 warning script does not set nounset, pipefail: an error does not stop it; start it with set -euo pipefail [strict-mode]"
   proof::silent strict-mode "${FIXED}"
 }
 
@@ -191,6 +191,7 @@ main
 SH
 )"
   proof::reports strict-mode "${file}"
+  assert "${STDOUT}" contains "script does not set errexit, nounset, pipefail"
   capture bash "${file}"
   assert "${STDOUT}" == "top level carried on"
   assert "${STATUS}" == 1

@@ -30,23 +30,35 @@ test_bashq_reports_the_eval_of_a_built_string() {
   proof::silent dynamic-code "${FIXED}"
 }
 
+# Each line the section lists, the command it names and its advice.
 test_bashq_reports_sh_c_with_an_expansion_through_sudo_and_env_too() {
-  local line file
-  for line in 'eval "$(ssh-agent -s)"' 'bash -c "cd $dir && make"' 'sudo sh -c "cd $dir && make"' 'env bash -c "cd $dir && make"'; do
-    file="$(printf '#!/usr/bin/env bash\n%s\n' "${line}" | proof::write dyn.sh)"
-    echo "line: ${line}"
-    proof::reports dynamic-code "${file}"
-  done
+  proof::reports dynamic-code "$(printf '#!/usr/bin/env bash\n%s\n' "$1" | proof::write dyn.sh)"
+  assert "${STDOUT}" contains "dyn.sh:2:1 warning $2 runs a string built at run time as code: $3"
 }
+test::cases test_bashq_reports_sh_c_with_an_expansion_through_sudo_and_env_too <<'EOF'
+"eval \"\$(ssh-agent -s)\""         eval      "run the command itself, with its arguments in an array"
+"bash -c \"cd \$dir && make\""      "bash -c" "pass the values as arguments (bash -c '…\$1…' _ \"\$value\")"
+"sudo sh -c \"cd \$dir && make\""   "sh -c"   "pass the values as arguments (sh -c '…\$1…' _ \"\$value\")"
+"env bash -c \"cd \$dir && make\""  "bash -c" "pass the values as arguments (bash -c '…\$1…' _ \"\$value\")"
+EOF
 
 test_bashq_does_not_report_literal_strings() {
-  proof::silent dynamic-code "$(proof::write literal.sh <<'SH'
+  local file
+  file="$(proof::write literal.sh <<'SH'
 #!/usr/bin/env bash
+value='$(touch pwned)'
+dir='src; touch pwned'
 eval 'set -- a b'
+echo "$#"
 bash -c 'echo "$1"' _ "$value"
-sh -c 'cd "$1" && make' _ "$dir"
+sh -c 'cd "$1" && basename "$PWD"' _ "$dir"
 SH
 )"
+  proof::silent dynamic-code "${file}"
+  mkdir 'src; touch pwned'
+  capture bash "${file}"
+  assert "${STDOUT}" == $'2\n$(touch pwned)\nsrc; touch pwned'
+  assert pwned !exists
 }
 
 test_a_file_name_with_a_semicolon_is_a_command() {
@@ -64,7 +76,7 @@ test_a_quote_in_the_value_breaks_the_code() {
   touch "it's"
   capture bash "${BAD}" "it's"
   assert "${STDERR}" contains "unexpected EOF while looking for matching"
-  assert "${STATUS}" != 0
+  assert "${STATUS}" == 2 # a syntax error
 }
 
 test_the_command_in_an_array_takes_the_name_as_a_value() {

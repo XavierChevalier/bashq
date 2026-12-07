@@ -44,9 +44,9 @@ test_bashq_reports_the_undeclared_variable() {
 
 test_the_assignment_changes_the_callers_variable() {
   capture bash "${BAD}"
-  assert "${STDOUT}" ends_with "then web2"
+  assert "${STDOUT}" == $'sync web1\nsync web2\nthen web2'
   capture bash "${FIXED}"
-  assert "${STDOUT}" ends_with "then backup"
+  assert "${STDOUT}" == $'sync web1\nsync web2\nthen backup'
 }
 
 test_it_changes_a_local_of_the_caller_too() {
@@ -90,6 +90,62 @@ lines  "readarray -t lines"                          "1 2"
 out    "printf -v out %s x"                          x
 opt    "getopts a opt"                               a
 EOF
+
+test_bashq_reports_each_name_once_on_its_first_assignment() {
+  proof::reports missing-local "$(proof::write once.sh <<'SH'
+#!/usr/bin/env bash
+f() {
+  n=1
+  n=2
+  for n in a b; do :; done
+}
+SH
+)"
+  assert "$(grep -c '\[missing-local\]' <<<"${STDOUT}")" == 1
+  assert "${STDOUT}" contains "once.sh:3:3 "
+}
+
+test_bashq_reports_every_way_of_one_file_once_per_name() {
+  proof::reports missing-local "$(proof::write ways.sh <<'SH'
+#!/usr/bin/env bash
+plain() { n=1; }
+append() { list+=(x); }
+element() { arr[0]=1; }
+for_loop() { for host in a b; do :; done; }
+select_loop() { select opt in a b; do break; done <<<1 2>/dev/null; }
+arithmetic() { (( m += 2 )); }
+increment() { (( i++ )) || true; }
+let_n() { let l=1; }
+expansion() { : $(( e = 1 )); }
+c_for() { for ((c = 0; c < 3; c++)); do :; done; }
+read_words() { read -r a b <<<"1 2"; }
+read_array() { read -ra words <<<"1 2"; }
+map_file() { mapfile -t lines <<<"1"; }
+read_lines() { readarray -t rows <<<"2"; }
+printf_v() { printf -v out %s x; }
+options() { getopts a flag -a; }
+SH
+)"
+  # 16 functions, 17 names: read_words assigns a and b.
+  assert "$(grep -c '\[missing-local\]' <<<"${STDOUT}")" == 17
+  assert "${STDOUT}" contains "a is assigned without local: it leaks out of read_words"
+  assert "${STDOUT}" contains "b is assigned without local: it leaks out of read_words"
+}
+
+test_an_assignment_before_the_local_leaks_but_is_not_reported() {
+  # bashq takes a name declared anywhere in the function as declared.
+  proof::silent missing-local "$(proof::write late.sh <<'SH'
+#!/usr/bin/env bash
+f() {
+  n=1
+  local n
+  n=2
+}
+SH
+)"
+  capture bash -c 'f() { n=1; local n; n=2; }; f; echo "${n-unset}"'
+  assert "${STDOUT}" == 1
+}
 
 test_local_declare_and_typeset_keep_it_inside() {
   local decl file
@@ -142,7 +198,15 @@ SH
 
 test_in_sh_a_prefix_assignment_before_a_special_builtin_stays() {
   # POSIX: assignments before a special builtin (:, eval, export…) last
-  # after it. bash does so only in POSIX mode; dash always.
+  # after it. bash does so only in POSIX mode; dash always. bashq takes it
+  # as a prefix assignment, as bash does by default.
+  proof::silent missing-local "$(proof::write special.sh <<'SH'
+#!/usr/bin/env bash
+f() {
+  mode=fast :
+}
+SH
+)"
   capture bash -c 'f() { lang=C :; }; f; echo "${lang-unset}"'
   assert "${STDOUT}" == unset
   capture bash --posix -c 'f() { lang=C :; }; f; echo "${lang-unset}"'

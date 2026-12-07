@@ -14,7 +14,7 @@ whatever the comment above it says. Version control keeps the old code.
 
 ### Noncompliant code example
 
-```bash file=cleanup.sh
+```bash
 #!/usr/bin/env bash
 dir="$1"
 # Removes the build directory.
@@ -22,16 +22,11 @@ dir="$1"
 echo "cleaned ${dir}"
 ```
 
-The script says it cleaned the directory, and the directory is still there:
+Run on `build`, the script prints `cleaned build`, and the directory is
+still there: the `rm` is a comment.
 
-```console
-$ bashq check --rule commented-code cleanup.sh
+```text
 cleanup.sh:4 warning commented-out code: delete it, version control keeps it [commented-code]
-
-✗ 1 issue: commented-code 1 (1 file, 0 functions)
-$ mkdir build && bash cleanup.sh build && ls -d build
-cleaned build
-build
 ```
 
 ## How to fix it
@@ -42,7 +37,7 @@ something, say so in prose, or write it as an example:
 
 ### Compliant solution
 
-```bash file=cleanup.sh
+```bash
 #!/usr/bin/env bash
 dir="$1"
 # Removes the build directory.
@@ -50,34 +45,16 @@ rm -rf "$dir"
 echo "cleaned ${dir}"
 ```
 
-```console
-$ bashq check --rule commented-code cleanup.sh
-✓ No issues (1 file, 0 functions)
-$ bash cleanup.sh build && ls -d build 2>/dev/null || echo "build is gone"
-cleaned build
-build is gone
-```
+bashq does not report it, and the script removes `build` before it says so.
 
-Code deleted from a file is still in its history:
-
-```console requires=git
-$ export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=$PWD/gitconfig
-$ git init -q repo && cp cleanup.sh repo/ && cd repo
-$ git add cleanup.sh && git -c user.name=me -c user.email=me@example.com commit -qm "clean up"
-$ sed -i '/^rm -rf/d' cleanup.sh && git -c user.name=me -c user.email=me@example.com commit -qam "drop the rm"
-$ git show HEAD~1:cleanup.sh | grep rm
-rm -rf "$dir"
-$ cd ..
-```
+Code deleted from a file is still in its history: after a commit that
+deletes the `rm` line, `git show HEAD~1:cleanup.sh` still shows it.
 
 ## What bashq reports
 
 Most English sentences are valid bash, a command and its arguments:
-
-```console
-$ bash -n -c 'cd into the build directory' && bash -n -c 'remove the old archives first' && bash -n -c 'see the manual for details' && echo "valid bash"
-valid bash
-```
+`bash -n` finds no syntax error in `cd into the build directory`,
+`remove the old archives first` or `see the manual for details`.
 
 So a comment is code only when it parses and holds something prose does
 not:
@@ -93,7 +70,7 @@ not:
   file) with an option, an expansion, a `"string"` or a redirection
   (`# rm -rf "$dir"`, `# echo "$x"`, `# main --dry-run`).
 
-```bash file=code.sh
+```bash
 #!/usr/bin/env bash
 main() { :; }
 # retries=3
@@ -124,28 +101,11 @@ main
 main
 ```
 
-```console
-$ bashq check --rule commented-code code.sh
-code.sh:3 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:5 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:7 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:9 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:11 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:13 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:15 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:17 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:19 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:21 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:23 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:25 warning commented-out code: delete it, version control keeps it [commented-code]
-code.sh:27 warning commented-out code: delete it, version control keeps it [commented-code]
-
-✗ 13 issues: commented-code 13 (1 file, 1 function)
-```
+bashq reports each of the 13 comments.
 
 A block is reported once, on its first line of code:
 
-```bash file=block.sh
+```bash
 #!/usr/bin/env bash
 echo start
 # The old way:
@@ -155,11 +115,8 @@ echo start
 echo end
 ```
 
-```console
-$ bashq check --rule commented-code block.sh
+```text
 block.sh:4 warning commented-out code: delete it, version control keeps it [commented-code]
-
-✗ 1 issue: commented-code 1 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -170,7 +127,7 @@ command with plain words (`# cd into the build directory`), an example
 (`# Example: …`). Trailing comments, the shebang and directives
 (`shellcheck`, `vim:`) are never code.
 
-```bash file=prose.sh
+```bash
 #!/usr/bin/env bash
 main() { :; }
 # Removes the build directory.
@@ -193,7 +150,4 @@ echo done # rm -rf "$dir"
 main
 ```
 
-```console
-$ bashq check --rule commented-code prose.sh
-✓ No issues (1 file, 1 function)
-```
+bashq reports none of them.

@@ -18,7 +18,7 @@ function from a command or a variable, and find it.
 
 ### Noncompliant code example
 
-```bash file=lib.sh
+```bash
 #!/usr/bin/env bash
 
 fetchAll() {
@@ -26,14 +26,12 @@ fetchAll() {
 }
 ```
 
-```console
-$ bashq check --rule function-naming lib.sh
+```text
 lib.sh:3 warning function name fetchAll does not match ^[a-z_][a-z0-9_]*(::[a-z_][a-z0-9_]*)*$ [function-naming]
-
-✗ 1 issue: function-naming 1 (1 file, 1 function)
-$ bash -c 'source lib.sh; fetchAll'
-fetched
 ```
+
+bashq reports `fetchAll`; bash still calls it all the same, and it prints
+`fetched`.
 
 ## How to fix it
 
@@ -42,7 +40,7 @@ with a `::` namespace when it belongs to a library.
 
 ### Compliant solution
 
-```bash file=lib.sh
+```bash
 #!/usr/bin/env bash
 
 fetch_all() {
@@ -53,18 +51,16 @@ lib::fetch_all() {
 }
 ```
 
-```console
-$ bashq check --rule function-naming lib.sh
-✓ No issues (1 file, 2 functions)
-```
+bashq reports neither name.
 
 ## What bashq reports
 
 Every function whose whole name does not match `pattern`. Set your own
 convention with `pattern`, a [Go regular
-expression](https://pkg.go.dev/regexp/syntax) the whole name must match:
+expression](https://pkg.go.dev/regexp/syntax) the whole name must match,
+in the closest `.bashq.yaml` or the file given with `--config`:
 
-```yaml file=dotted/.bashq.yaml
+```yaml
 rules:
   function-naming:
     pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$'   # lib.fetch_all
@@ -73,7 +69,7 @@ rules:
 With it, `lib.fetch_all` follows the convention and `lib::fetch_all` does
 not:
 
-```bash file=dotted/lib.sh
+```bash
 #!/usr/bin/env bash
 lib.fetch_all() {
   echo "fetched"
@@ -83,11 +79,8 @@ lib::fetch_all() {
 }
 ```
 
-```console
-$ cd dotted && bashq check --rule function-naming lib.sh; cd ..
+```text
 lib.sh:5 warning function name lib::fetch_all does not match ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$ [function-naming]
-
-✗ 1 issue: function-naming 1 (1 file, 2 functions)
 ```
 
 ## Resources

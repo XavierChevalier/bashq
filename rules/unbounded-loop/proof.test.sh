@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Proof of unbounded-loop: a while or until loop whose condition is a
-# constant (true, :, (( 1 )), until false, while ! false) never ends through
-# it; only a break, a return or an exit gets out. Waiting for a service that
-# does not come back then hangs for ever, while the bounded loop gives up.
+# constant (true, :, (( 1 )), until false, while ! false, until ! true) never
+# ends through it; only a break, a return or an exit gets out. Waiting for a
+# service that does not come back then hangs for ever, while the bounded loop
+# gives up.
 #
 # The service is a closed port on 127.0.0.1 (down) or a local python3 HTTP
 # server (up); sleep is mocked so that 30 tries take no time.
@@ -15,9 +16,10 @@ before_each() {
 wait_up() {
   local url="$1"
   while true; do
-    curl -fsS "$url" && break
+    curl -fs -o /dev/null "$url" && break
     sleep 2
   done
+  echo "up: $url"
 }
 wait_up "$1"
 SH
@@ -26,11 +28,12 @@ SH
 #!/usr/bin/env bash
 wait_up() {
   local url="$1" tries=0
-  until curl -fsS "$url"; do
+  until curl -fs -o /dev/null "$url"; do
     tries=$((tries + 1))
     ((tries < 30)) || { echo "gave up on $url" >&2; return 1; }
     sleep 2
   done
+  echo "up: $url"
 }
 wait_up "$1"
 SH
@@ -68,12 +71,48 @@ test_bashq_reports_the_constant_conditions() {
   proof::silent unbounded-loop "${FIXED}"
 }
 
-test_bashq_reports_neither_bounds_nor_the_words_in_text() {
-  proof::silent unbounded-loop "$(proof::write bounds.sh <<'SH'
+test_bashq_reports_each_loop_of_one_file_at_its_line() {
+  local file line
+  file="$(proof::write loops.sh <<'SH'
 #!/usr/bin/env bash
-while read -r line; do echo "$line"; done <list
+while true; do break; done
+while :; do break; done
+while (( 1 )); do break; done
+until false; do break; done
+while ! false; do break; done
+until ! true; do break; done
+SH
+)"
+  proof::check unbounded-loop "${file}"
+  assert "$(grep -c '\[unbounded-loop\]' <<<"${STDOUT}")" == 6
+  for line in 2 3 4 5 6 7; do
+    assert "${STDOUT}" contains "loops.sh:${line}:1 "
+  done
+}
+
+test_bashq_reports_a_loop_even_with_a_counter_and_a_break_inside() {
+  proof::reports unbounded-loop "$(proof::write counter.sh <<'SH'
+#!/usr/bin/env bash
+n=0
+while true; do
+  n=$((n + 1))
+  ((n < 10)) || break
+done
+SH
+)"
+}
+
+test_bashq_reports_neither_bounds_nor_the_words_in_text() {
+  local file
+  file="$(proof::write bounds.sh <<'SH'
+#!/usr/bin/env bash
+printf 'a\nb\n' >list
+n=0
+while read -r line; do n=$((n + 1)); done <list
+echo "lines: $n"
 i=0
 while [[ $i -lt 3 ]]; do i=$((i + 1)); done
+echo "i: $i"
 until false && true; do break; done
 echo "while true; do :; done"
 cat <<'EOF'
@@ -82,11 +121,15 @@ EOF
 # while true; do :; done
 SH
 )"
+  proof::silent unbounded-loop "${file}"
+  capture bash "${file}"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == $'lines: 2\ni: 3\nwhile true; do :; done\nwhile true; do :; done'
 }
 
 test_a_constant_condition_never_ends_the_loop() {
   local cond
-  for cond in 'while true' 'while :' 'while (( 1 ))' 'until false' 'while ! false'; do
+  for cond in 'while true' 'while :' 'while (( 1 ))' 'until false' 'while ! false' 'until ! true'; do
     # The condition is checked 1000 times; only the break gets out.
     capture bash -c "n=0; ${cond}; do n=\$((n + 1)); ((n < 1000)) || break; done; echo \$n"
     echo "condition: ${cond}"
@@ -127,19 +170,24 @@ test_the_bounded_wait_gives_up_after_30_tries() {
   capture bash "${FIXED}" "${url}"
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "gave up on ${url}"
+  assert "${STDOUT}" empty
   assert "$(mock::count sleep)" == 29 # 30 tries, a pause between each
 }
 
-test_both_waits_end_when_the_service_is_up() {
+test_both_waits_end_at_once_when_the_service_is_up() {
   proof::requires curl python3
-  local port
+  local port url
   port="$(_free_port)"
   python3 -m http.server --bind 127.0.0.1 "${port}" >/dev/null 2>&1 &
   SERVER_PID=$!
   _await_server "${port}"
+  url="http://127.0.0.1:${port}/"
   mock sleep
-  capture bash "${BAD}" "http://127.0.0.1:${port}/"
+  capture bash "${BAD}" "${url}"
   assert "${STATUS}" == 0
-  capture bash "${FIXED}" "http://127.0.0.1:${port}/"
+  assert "${STDOUT}" == "up: ${url}"
+  capture bash "${FIXED}" "${url}"
   assert "${STATUS}" == 0
+  assert "${STDOUT}" == "up: ${url}"
+  assert "$(mock::count sleep)" == 0
 }

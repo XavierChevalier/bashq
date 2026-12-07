@@ -42,18 +42,21 @@ test_bashq_reports_the_long_function_without_a_comment() {
   proof::silent function-comment "${FIXED}"
 }
 
-test_bashq_reports_from_21_lines() {
+test_bashq_reports_from_21_lines_counted_from_the_name_to_the_brace() {
   proof::silent function-comment "$(_script "" short 20 | proof::write short.sh)"
   proof::reports function-comment "$(_script "" long 21 | proof::write long.sh)"
+  assert "${STDOUT}" contains "long.sh:12 warning long is 21 lines long and has no comment above it"
 }
 
 test_the_comment_must_be_right_above_the_function() {
   proof::reports function-comment "$(_script "# Syncs every host.
 " sync::all 32 | proof::write blank.sh)"
+  assert "${STDOUT}" contains "blank.sh:14 warning sync::all is 32 lines long"
 }
 
 test_a_shellcheck_directive_is_no_comment_but_a_comment_above_it_is() {
   proof::reports function-comment "$(_script "# shellcheck disable=SC2120" sync::all 32 | proof::write directive.sh)"
+  assert "${STDOUT}" contains "directive.sh:13 warning sync::all is 32 lines long"
   proof::silent function-comment "$(_script "# Syncs every host.
 # shellcheck disable=SC2120" sync::all 32 | proof::write above.sh)"
 }
