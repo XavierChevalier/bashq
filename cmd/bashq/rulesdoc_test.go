@@ -231,10 +231,10 @@ func runRulePage(t *testing.T, page string) {
 		switch b.kind {
 		case "file":
 			// Written by the session, in order: a later block may rewrite it.
-			fmt.Fprintf(&script, "mkdir -p -- \"$(dirname -- %q)\" && cat >%q <<'BASHQ_DOC_EOF'\n%s\nBASHQ_DOC_EOF\n",
+			fmt.Fprintf(&script, "mkdir -p -- \"$DOC_DIR/$(dirname -- %q)\" && cat >\"$DOC_DIR\"/%q <<'BASHQ_DOC_EOF'\n%s\nBASHQ_DOC_EOF\n",
 				b.info["file"], b.info["file"], strings.Join(b.body, "\n"))
 			if b.info["mode"] != "" {
-				fmt.Fprintf(&script, "chmod %s %q\n", b.info["mode"], b.info["file"])
+				fmt.Fprintf(&script, "chmod %s \"$DOC_DIR\"/%q\n", b.info["mode"], b.info["file"])
 			}
 		case "run":
 			fmt.Fprintf(&script, "printf '%s%d\\n'\n%s\n", marker, len(cmds), strings.Join(b.body, "\n"))
