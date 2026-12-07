@@ -554,9 +554,12 @@ does not run its input.
 
 ```bash
 curl -fsSLo install.sh "https://example.com/install-${version}.sh"
-echo "${expected_sha256}  install.sh" | sha256sum -c -
+echo "${expected_sha256}  install.sh" | sha256sum -c - || exit 1
 bash install.sh
 ```
+
+The `|| exit 1` stops the script on a wrong checksum even without
+`set -e`.
 
 ## hardcoded-tmp
 
@@ -3812,9 +3815,12 @@ in the script, or check its signature:
 
 ```bash
 curl -fsSLo install.sh "https://example.com/install-${version}.sh"
-echo "${install_sha256}  install.sh" | sha256sum -c -
+echo "${install_sha256}  install.sh" | sha256sum -c - || exit 1
 bash install.sh
 ```
+
+The `|| exit 1` stops the script on a wrong checksum even without
+`set -e`.
 
 A checksum file downloaded from the same server proves less: whoever can
 change the file can change it too. Check the signature of that file, or
