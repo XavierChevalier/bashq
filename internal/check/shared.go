@@ -511,3 +511,117 @@ func DeadcodeNoop(s *syntax.Stmt) bool {
 	name, _ := Static(c.Args[0])
 	return name == ":" || name == "true"
 }
+
+// SecuritynetOptionValue returns the text of the value of a short option
+// (-p 'Password: ', or glued: -p'Password: '), or "".
+func SecuritynetOptionValue(args []*syntax.Word, values string, letter byte) string {
+	for i := 0; i < len(args); i++ {
+		v, ok := Static(args[i])
+		if !ok || v == "--" || !strings.HasPrefix(v, "-") || len(v) < 2 {
+			if v == "--" {
+				return ""
+			}
+			continue
+		}
+		for j := 1; j < len(v); j++ {
+			if strings.IndexByte(values, v[j]) < 0 {
+				continue
+			}
+			value := v[j+1:]
+			if j == len(v)-1 && i+1 < len(args) {
+				i++
+				value = SecuritynetText(args[i])
+			}
+			if v[j] == letter {
+				return value
+			}
+			break
+		}
+	}
+	return ""
+}
+
+// SecuritynetText returns the text of a word, each expansion written $.
+func SecuritynetText(w *syntax.Word) string {
+	var b strings.Builder
+	var parts func(ps []syntax.WordPart)
+	parts = func(ps []syntax.WordPart) {
+		for _, part := range ps {
+			switch p := part.(type) {
+			case *syntax.Lit:
+				b.WriteString(p.Value)
+			case *syntax.SglQuoted:
+				b.WriteString(p.Value)
+			case *syntax.DblQuoted:
+				parts(p.Parts)
+			default:
+				b.WriteString("$")
+			}
+		}
+	}
+	parts(w.Parts)
+	return b.String()
+}
+
+// SecuritynetHasWord reports whether one of the arguments is word.
+func SecuritynetHasWord(args []*syntax.Word, word string) bool {
+	for _, w := range args {
+		if v, _ := Static(w); v == word {
+			return true
+		}
+	}
+	return false
+}
+
+// SecuritynetCalls calls visit on every simple command of the tree, with
+// the name of the command it runs past the wrappers (sudo, env…) and its
+// arguments.
+func SecuritynetCalls(tree *syntax.File, visit func(c *syntax.CallExpr, name string, args []*syntax.Word)) {
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
+			name, args := Command(c)
+			visit(c, name, args)
+		}
+		return true
+	})
+}
+
+// SecuritynetOption returns the argument that gives one of the short
+// options in letters (alone or grouped: -sSk) or one of the long options
+// (--insecure, or --insecure=…), or nil. values lists the short options
+// followed by a value: the rest of their group, or the next argument, is
+// that value, not options.
+func SecuritynetOption(args []*syntax.Word, values, letters string, long ...string) *syntax.Word {
+	for i := 0; i < len(args); i++ {
+		v, ok := Static(args[i])
+		if !ok || v == "--" {
+			if v == "--" {
+				return nil
+			}
+			continue
+		}
+		if strings.HasPrefix(v, "--") {
+			for _, l := range long {
+				if v == l || strings.HasPrefix(v, l+"=") {
+					return args[i]
+				}
+			}
+			continue
+		}
+		if !strings.HasPrefix(v, "-") || len(v) < 2 {
+			continue
+		}
+		for j := 1; j < len(v); j++ {
+			if strings.IndexByte(letters, v[j]) >= 0 {
+				return args[i]
+			}
+			if strings.IndexByte(values, v[j]) >= 0 {
+				if j == len(v)-1 {
+					i++ // the value is the next argument
+				}
+				break
+			}
+		}
+	}
+	return nil
+}

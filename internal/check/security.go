@@ -14,8 +14,8 @@ var Shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true
 // interpreters read a program on their standard input when given no file.
 var interpreters = map[string]bool{"python": true, "python3": true, "perl": true, "ruby": true, "node": true, "php": true}
 
-// downloaders fetch a URL.
-var downloaders = map[string]bool{"curl": true, "wget": true, "fetch": true}
+// Downloaders fetch a URL.
+var Downloaders = map[string]bool{"curl": true, "wget": true, "fetch": true}
 
 // dynamicCode reports eval, and sh -c, bash -c…, given a string built at
 // run time: whatever the variables hold, quotes and semicolons included,
@@ -36,7 +36,7 @@ func (in *Inspector) dynamicCode() {
 				}
 			}
 		case Shells[name]:
-			if code := dashC(args); code != nil {
+			if code := DashC(args); code != nil {
 				if _, ok := Static(code); !ok {
 					in.Add("dynamic-code", c.Pos(), 1, name+" -c runs a string built at run time as code: pass the values as arguments ("+name+" -c '…$1…' _ \"$value\")")
 				}
@@ -46,8 +46,8 @@ func (in *Inspector) dynamicCode() {
 	})
 }
 
-// dashC returns the code a shell runs with -c, or nil.
-func dashC(args []*syntax.Word) *syntax.Word {
+// DashC returns the code a shell runs with -c, or nil.
+func DashC(args []*syntax.Word) *syntax.Word {
 	for i, w := range args {
 		v, ok := Static(w)
 		if !ok || !strings.HasPrefix(v, "-") || v == "-" || v == "--" {
@@ -136,7 +136,7 @@ func runsStdin(s *syntax.Stmt) bool {
 	name, args := Command(call)
 	switch {
 	case Shells[name]:
-		return dashC(args) == nil
+		return DashC(args) == nil
 	case interpreters[name]:
 		for _, w := range args {
 			if v, _ := Static(w); v != "-" {
@@ -154,7 +154,7 @@ func Downloads(s *syntax.Stmt) bool {
 		return false
 	}
 	name, _ := Command(call)
-	return downloaders[name]
+	return Downloaders[name]
 }
 
 // fetchesInSubst reports whether a word holds a $( … ) or <( … ) that
@@ -236,18 +236,18 @@ func FirstField(s string) string {
 	return s
 }
 
-// secretName matches the variables that hold a secret: DB_PASSWORD,
+// SecretName matches the variables that hold a secret: DB_PASSWORD,
 // GITHUB_TOKEN, api_key… but not TOKEN_FILE or PASSWORD_URL, nor passwd,
 // which is /etc/passwd far more often than a password.
-var secretName = regexp.MustCompile(`(?i)(^|_)(password|passphrase|secret|token|api_?key|access_?key|secret_?key|private_?key|client_?secret|credentials?)$`)
+var SecretName = regexp.MustCompile(`(?i)(^|_)(password|passphrase|secret|token|api_?key|access_?key|secret_?key|private_?key|client_?secret|credentials?)$`)
 
-// secretOption matches an option given a secret: --password=…, --token=….
-var secretOption = regexp.MustCompile(`(?i)^--?(password|passwd|passphrase|secret|token|api-?key|access-?key|secret-?key|client-?secret)=(.+)$`)
+// SecretOption matches an option given a secret: --password=…, --token=….
+var SecretOption = regexp.MustCompile(`(?i)^--?(password|passwd|passphrase|secret|token|api-?key|access-?key|secret-?key|client-?secret)=(.+)$`)
 
-// secretValues match the formats of well-known credentials.
-var secretValues = []struct {
+// SecretValues match the formats of well-known credentials.
+var SecretValues = []struct {
 	name string
-	re   *regexp.Regexp
+	Re   *regexp.Regexp
 }{
 	{"an AWS access key", regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)},
 	{"a GitHub token", regexp.MustCompile(`\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b`)},
@@ -275,8 +275,8 @@ func (in *Inspector) hardcodedSecrets() {
 		}
 	}
 	scan := func(pos syntax.Pos, text string) {
-		for _, sv := range secretValues {
-			if sv.re.MatchString(text) {
+		for _, sv := range SecretValues {
+			if sv.Re.MatchString(text) {
 				report(pos, fmt.Sprintf("%s is written in the code: read it from the environment or a secret store", sv.name))
 				return
 			}
@@ -285,7 +285,7 @@ func (in *Inspector) hardcodedSecrets() {
 	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Assign:
-			if c.Name == nil || !secretName.MatchString(c.Name.Value) {
+			if c.Name == nil || !SecretName.MatchString(c.Name.Value) {
 				return true
 			}
 			if v, ok := Static(c.Value); ok && v != "" {
@@ -294,7 +294,7 @@ func (in *Inspector) hardcodedSecrets() {
 		case *syntax.CallExpr:
 			for _, w := range c.Args {
 				v, ok := Static(w)
-				if m := secretOption.FindStringSubmatch(v); ok && m != nil {
+				if m := SecretOption.FindStringSubmatch(v); ok && m != nil {
 					report(w.Pos(), fmt.Sprintf("--%s is given a secret written in the code: read it from the environment or a secret store", strings.ToLower(m[1])))
 				}
 			}
