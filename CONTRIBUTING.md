@@ -29,6 +29,7 @@ CI runs the same checks, and more:
 | `internal/discover/` | which files are scripts, exclude globs |
 | `internal/config/` | `.bashq.yaml` |
 | `internal/check/` | rules, analysis pipeline, baseline, ShellCheck |
+| `docs/rules/` | one page per rule: why, noncompliant code, compliant solution, scope; its examples run as tests ([format](docs/rules/README.md#a-rules-page)) |
 | `internal/report/` | every output format |
 | `cmd/bashq/` | the command line, and its golden tests in `testdata/` |
 | `proofs/` | one bashx test file per rule: it runs the code the rule reports, and shows it goes wrong ([proofs/README.md](proofs/README.md)) |
@@ -51,6 +52,11 @@ CI runs the same checks, and more:
   The docs quote these outputs: update them too.
 - ShellCheck is faked in tests (`internal/check/check_test.go`), since its
   output changes between versions.
+
+- A rule's page is its specification and its proof. Its examples run in
+  `go test ./cmd/bashq` (`TestRulePages`); after a change of message,
+  `go test ./cmd/bashq -update` rewrites them, and the diff shows what
+  changed for users.
 
 ## Commit messages and pull request titles
 

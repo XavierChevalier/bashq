@@ -6,7 +6,7 @@ shows it, with bash. For a rule, `<rule>.test.sh` is a
 [bashx](https://github.com/XavierChevalier/bashx) test file that:
 
 1. writes the code the rule reports, and its fix (the rule's **Fix it** in
-   [docs/rules.md](../docs/rules.md)), and checks that bashq reports the
+   [docs/rules/](../docs/rules/README.md)), and checks that bashq reports the
    first and not the second;
 2. runs them, and checks each thing the rule's section says about bash, a
    command or the system: a status, an output, a file created, a command

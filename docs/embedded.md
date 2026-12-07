@@ -74,7 +74,7 @@ Duplicated code is found across units and scripts alike: the same 15
 commands in two workflow steps are reported, at the later one, naming the
 earlier.
 
-[ShellCheck](rules.md#shellcheck) runs on the units too, as bash, and its
+[ShellCheck](rules/shellcheck.md) runs on the units too, as bash, and its
 findings are reported at the host's lines.
 
 ## Rules that do not apply

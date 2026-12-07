@@ -72,32 +72,39 @@ func projectFindingsOf(t *testing.T, rule string, files map[string]string, yaml 
 	return out, strings.Join(parts, " ")
 }
 
-// TestEveryRuleIsDocumented keeps docs/rules.md in step with the catalog:
-// SARIF and Sonar reports link every finding to its rule's section.
+// TestEveryRuleIsDocumented keeps docs/rules/ in step with the catalog: a
+// page per rule, which SARIF and Sonar reports link every finding to, and a
+// row in the index.
 func TestEveryRuleIsDocumented(t *testing.T) {
-	doc, err := os.ReadFile("../../docs/rules.md")
+	index, err := os.ReadFile("../../docs/rules/README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, r := range Catalog {
-		if !strings.Contains(string(doc), "\n## "+r.Name+"\n") {
-			t.Errorf("docs/rules.md has no section ## %s", r.Name)
+		page, err := os.ReadFile("../../docs/rules/" + r.Name + ".md")
+		if err != nil {
+			t.Errorf("rule %s has no page: write docs/rules/%s.md", r.Name, r.Name)
+		} else if !strings.Contains(string(page), "\n# "+r.Name+"\n") {
+			t.Errorf("docs/rules/%s.md has no title # %s", r.Name, r.Name)
 		}
-		if !strings.Contains(string(doc), "| [`"+r.Name+"`](#"+r.Name+") |") {
-			t.Errorf("docs/rules.md has no row for %s in its table", r.Name)
+		if !strings.Contains(string(index), "| [`"+r.Name+"`]("+r.Name+".md) |") {
+			t.Errorf("docs/rules/README.md has no row for %s in its table", r.Name)
 		}
 	}
 }
 
-// TestEveryRuleIsProved checks that each rule has its proof, a bashx test
-// file that runs the code the rule reports (proofs/README.md), and that no
-// proof is left for a rule that is gone.
+// TestEveryRuleIsProved checks that each rule has its proof: console
+// examples in its page, which cmd/bashq's TestRulePages runs, or a bashx
+// test file (proofs/README.md); and that no proof is left for a rule that is
+// gone.
 func TestEveryRuleIsProved(t *testing.T) {
 	names := map[string]bool{}
 	for _, r := range Catalog {
 		names[r.Name] = true
-		if _, err := os.Stat("../../proofs/" + r.Name + ".test.sh"); err != nil {
-			t.Errorf("rule %s has no proof: write proofs/%s.test.sh", r.Name, r.Name)
+		page, _ := os.ReadFile("../../docs/rules/" + r.Name + ".md")
+		_, err := os.Stat("../../proofs/" + r.Name + ".test.sh")
+		if err != nil && !strings.Contains(string(page), "\n```console") {
+			t.Errorf("rule %s has no proof: examples run in docs/rules/%s.md, or proofs/%s.test.sh", r.Name, r.Name, r.Name)
 		}
 	}
 	files, err := filepath.Glob("../../proofs/*.test.sh")

@@ -47,7 +47,7 @@
     {
       "id": "cognitive-complexity",
       "name": "a function is hard to understand: too many branches, nested too deep",
-      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#cognitive-complexity",
+      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules/cognitive-complexity.md",
       "engineId": "bashq",
       "cleanCodeAttribute": "FOCUSED",
       "impacts": [
@@ -60,7 +60,7 @@
     {
       "id": "duplication",
       "name": "a block of code is a copy of another one",
-      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#duplication",
+      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules/duplication.md",
       "engineId": "bashq",
       "cleanCodeAttribute": "DISTINCT",
       "impacts": [
@@ -73,7 +73,7 @@
     {
       "id": "identical-functions",
       "name": "two functions have the same body",
-      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules.md#identical-functions",
+      "description": "https://github.com/XavierChevalier/bashq/blob/main/docs/rules/identical-functions.md",
       "engineId": "bashq",
       "cleanCodeAttribute": "DISTINCT",
       "impacts": [

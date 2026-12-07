@@ -188,7 +188,7 @@ exclude:
   - vendor
   - "**/testdata"
 
-# The rules (docs/rules.md), at their defaults. A value over a max is an
+# The rules (docs/rules/), at their defaults. A value over a max is an
 # issue; enabled: false turns a rule off.
 rules:
 `)

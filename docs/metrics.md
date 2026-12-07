@@ -9,13 +9,13 @@ counts. Neither do the awk, jq or SQL programs a script passes as arguments.
 
 | Measure | Of | Rule that uses it |
 | --- | --- | --- |
-| [Cognitive complexity](#cognitive-complexity) | function, top level | [`cognitive-complexity`](rules.md#cognitive-complexity) |
-| [Cyclomatic complexity](#cyclomatic-complexity) | function, top level | [`cyclomatic-complexity`](rules.md#cyclomatic-complexity) |
-| [Length](#length) | function, file | [`function-length`](rules.md#function-length), [`file-length`](rules.md#file-length) |
-| [Nesting depth](#nesting-depth) | function, top level | [`nesting-depth`](rules.md#nesting-depth) |
-| [Line width](#line-width) | line | [`line-length`](rules.md#line-length) |
+| [Cognitive complexity](#cognitive-complexity) | function, top level | [`cognitive-complexity`](rules/cognitive-complexity.md) |
+| [Cyclomatic complexity](#cyclomatic-complexity) | function, top level | [`cyclomatic-complexity`](rules/cyclomatic-complexity.md) |
+| [Length](#length) | function, file | [`function-length`](rules/function-length.md), [`file-length`](rules/file-length.md) |
+| [Nesting depth](#nesting-depth) | function, top level | [`nesting-depth`](rules/nesting-depth.md) |
+| [Line width](#line-width) | line | [`line-length`](rules/line-length.md) |
 | [Lines of code and comments](#lines-of-code-and-comments) | file | none (reported by `bashq metrics`) |
-| [Duplicated lines](#duplicated-lines) | file | [`duplication`](rules.md#duplication) |
+| [Duplicated lines](#duplicated-lines) | file | [`duplication`](rules/duplication.md) |
 
 ## Functions
 
@@ -160,7 +160,7 @@ function: 1, plus 1 for each decision.
 It answers a different question from cognitive complexity: "how many test
 cases does this need?" rather than "how hard is this to read?". Flat code
 with many branches has a high cyclomatic but a low cognitive complexity.
-The [`cyclomatic-complexity`](rules.md#cyclomatic-complexity) rule is off by
+The [`cyclomatic-complexity`](rules/cyclomatic-complexity.md) rule is off by
 default.
 
 ## Length

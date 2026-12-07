@@ -56,7 +56,7 @@ diff in a pull request shows which debt it adds or pays off.
 | a new issue (no row) | fails: the issue is reported |
 | a measure goes over its row (17 → 19) | fails: `(baseline allows 17)` is added to the message |
 | a function gets one more ShellCheck finding of a code than its row | fails: all its findings of that code are reported, since bashq cannot tell which one is new |
-| a measure goes down (17 → 12) | fails with [`baseline-stale`](rules.md#baseline-stale): lower the row |
+| a measure goes down (17 → 12) | fails with [`baseline-stale`](rules/baseline-stale.md): lower the row |
 | an issue disappears | fails with `baseline-stale`: remove the row |
 | an unrelated threshold change | nothing: rows hold values, not thresholds |
 
