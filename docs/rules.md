@@ -811,6 +811,9 @@ call: a callback passed as an argument (`with_retry ping_host`), a `trap '…'`
 string, `complete -F _comp`, `export -f f`, `xargs -n1 f`, `timeout 5 f`. A
 use inside the function itself (recursion) does not count, nor does a
 comment. `main "$@"` at the bottom of a script is a call like any other.
+In a [bashx](https://github.com/XavierChevalier/bashx) test file
+(`*.test.sh`), the cases (`test_*`) and the hooks `before_all`,
+`before_each` and `after_each` are not reported: bashx runs them.
 
 The rule stays silent where it cannot be sure:
 

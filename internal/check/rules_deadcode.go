@@ -269,6 +269,13 @@ var deadcodeToken = regexp.MustCompile(`[^\s'"$;|&(){}<>=,` + "`" + `]+`)
 // deadcodeHooks are functions bash itself calls.
 var deadcodeHooks = map[string]bool{"command_not_found_handle": true}
 
+// deadcodeBashxRuns reports whether bashx runs a function of a file
+// itself: in a bashx test file (*.test.sh), a case (test_*) or a hook
+// (before_all, before_each, after_each).
+func deadcodeBashxRuns(name, file string) bool {
+	return strings.HasSuffix(file, ".test.sh") && (strings.HasPrefix(name, "test_") || readonlyInFunctionHooks[name])
+}
+
 // deadcodeDynamic reports whether a file runs a command whose name is
 // built at run time ("$cmd", $1, "${prefix}_run", eval "$x"): it may call
 // any function.
@@ -304,6 +311,9 @@ func deadcodeDynamic(f *ProjectFile) bool {
 //     "${prefix}_run", eval "$x"), and on the files they source;
 //   - on libraries (no shebang) that no file of the project sources: their
 //     functions are for scripts bashq does not see.
+//
+// The cases and hooks of a bashx test file are not reported: bashx runs
+// them.
 func deadcodeUnusedFunction(p *workspace) {
 	if !p.on("unused-function") {
 		return
@@ -332,7 +342,7 @@ func deadcodeUnusedFunction(p *workspace) {
 			continue
 		}
 		for _, fn := range funcDecls(f.Tree) {
-			if fn.Name != nil && !deadcodeHooks[fn.Name.Value] {
+			if fn.Name != nil && !deadcodeHooks[fn.Name.Value] && !deadcodeBashxRuns(fn.Name.Value, f.File.Path) {
 				defs = append(defs, def{f, fn})
 				names[fn.Name.Value] = true
 			}

@@ -245,6 +245,10 @@ func TestUnusedFunction(t *testing.T) {
 		{"main called at the bottom", map[string]string{
 			"a.sh": "#!/bin/bash\nmain() { :; }\nmain \"$@\"\n",
 		}, ""},
+		{"bashx runs the cases and hooks of a test file", map[string]string{
+			"calc.test.sh": "#!/bin/bash\nbefore_all() { :; }\nbefore_each() { :; }\nafter_each() { :; }\ntest_should_add() { :; }\nold() { :; }\n",
+			"run.sh":       "#!/bin/bash\ntest_helper() { :; }\nafter_all() { :; }\n",
+		}, "calc.test.sh:6:old run.sh:2:test_helper run.sh:3:after_all"},
 		{"a name in a comment is no use", map[string]string{
 			"a.sh": "#!/bin/bash\n# old() was replaced\nold() { :; }\n",
 		}, "a.sh:3:old"},
