@@ -154,7 +154,8 @@ func TestUnpinnedDependency(t *testing.T) {
 func TestNpmInstallScripts(t *testing.T) {
 	runCases(t, "npm-install-scripts", "", []ruleCase{
 		{"npm ci", "npm ci\n", "1:(top level)"},
-		{"every installer", "f() {\n  npm install -g serve\n  yarn\n  yarn add left-pad\n  pnpm i --frozen-lockfile\n}\n", "2:f 3:f 4:f 5:f"},
+		{"every installer", "f() {\n  npm install -g serve\n  yarn\n  yarn add left-pad\n}\n", "2:f 3:f 4:f"},
+		{"pnpm runs no dependency script unless allowed", "pnpm install\npnpm i --frozen-lockfile\npnpm add left-pad\n", ""},
 		{"ignore-scripts", "npm ci --ignore-scripts\nyarn install --ignore-scripts\n", ""},
 		{"other subcommands", "npm run build\nnpm test\nyarn run lint\npnpm exec tsc\n", ""},
 		{"turned off for the file", "export npm_config_ignore_scripts=true\nnpm ci\n", ""},
@@ -229,7 +230,7 @@ func TestSudoInScript(t *testing.T) {
 		{"full path", "/usr/bin/sudo reboot\n", "1:(top level)"},
 	})
 	fs, _ := findingsOf(t, "sudo-in-script", "sudo reboot\n", "")
-	if f := fs[0]; f.Message != "sudo in the middle of the script waits for a password or runs as root unnoticed: run the whole script as root (exec sudo \"$0\" \"$@\" at the top), or say which privilege it needs" {
+	if f := fs[0]; f.Message != "sudo in the middle of the script asks for a password or runs as root unnoticed: run the whole script as root (exec sudo \"$0\" \"$@\" at the top), or say which privilege it needs" {
 		t.Errorf("message = %q", f.Message)
 	}
 }

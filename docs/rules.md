@@ -3430,8 +3430,10 @@ itself, give it a name inside a directory made by `mktemp -d`.
 
 An assignment to `PATH` has an empty entry (`PATH=:/usr/bin`,
 `PATH="$PATH:"`, `/usr/bin::/bin`) or a relative one (`.`, `./tools`,
-`bin`, a quoted `"~/bin"`, which is not expanded). The shell then looks up
-commands in the current directory: whoever controls that directory can
+`bin`, a quoted `"~/bin"`, which stays in the value as is: bash expands it
+when it looks a command up, but `env`, `xargs`, `sh` and `bash --posix`
+read it as a directory named `~` in the current one). The shell then looks
+up commands in the current directory: whoever controls that directory can
 plant an `ls` or a `git` that the script runs.
 
 ```text
@@ -3453,8 +3455,8 @@ directory next to the script.
 
 `source` or `.` reads a file that is not under the script's control:
 
-- a file in `/tmp`, `/var/tmp` or `/dev/shm`, which any user can create or
-  replace;
+- a file in `/tmp`, `/var/tmp` or `/dev/shm`, where any user can create it
+  first, with the code they want;
 - a relative path, `source ./lib.sh`, `. lib/net.sh`, `source "lib/$name.sh"`,
   which resolves from the current directory, not from the script's: run
   from elsewhere, the script reads another file, or the one an attacker
@@ -3470,8 +3472,10 @@ to the script or are not judged: `"$(dirname "$0")/lib.sh"`,
 `"${BASH_SOURCE%/*}/lib.sh"`, `"$SCRIPT_DIR/lib.sh"`, `"$HOME/.env"`.
 
 **Fix it.** Anchor the path to the script:
-`source "${BASH_SOURCE%/*}/lib/net.sh"`. Keep the files it sources in
-directories only their owner can write.
+`source "${BASH_SOURCE%/*}/lib/net.sh"`. Run as `bash release.sh` from its
+own directory, `${BASH_SOURCE%/*}` is `release.sh` itself and the source
+fails; `"$(dirname "${BASH_SOURCE[0]}")/lib/net.sh"` covers that case too.
+Keep the files it sources in directories only their owner can write.
 
 ## archive-extraction
 
@@ -3497,9 +3501,12 @@ a download sent to standard output and redirected to a file
 (`wget -qO- … > a.tgz`), and extractions in another file. `tar -P` when
 creating an archive is not reported.
 
-**Fix it.**
+**Fix it.** Under `set -e`, which stops the script when the check fails
+(without it, `sha256sum -c` prints `FAILED` and tar extracts the archive
+all the same):
 
 ```bash
+set -euo pipefail
 curl -fsSLo app.tgz "https://example.com/app-${version}.tgz"
 echo "${expected_sha256}  app.tgz" | sha256sum -c -
 tar -xzf app.tgz
@@ -3538,7 +3545,7 @@ different code from one run to the next, a build that passed yesterday
 breaks today, and a compromised release gets in unnoticed.
 
 ```text
-Dockerfile.sh:5:1 warning apt-get installs curl, git without a version: pin it (curl=<version>), so that every run installs the same code [unpinned-dependency]
+build-image.sh:5:1 warning apt-get installs curl, git without a version: pin it (curl=<version>), so that every run installs the same code [unpinned-dependency]
 ```
 
 | Tool | Installs | Pinned |
@@ -3563,9 +3570,9 @@ requirements file the script installs from, and update them on purpose.
 
 ## npm-install-scripts
 
-`npm install`, `npm ci`, `yarn` (bare, `install` or `add`) or `pnpm install`
-run the install scripts (`preinstall`, `postinstall`…) of every dependency
-and of their dependencies, with the rights of the script. A compromised
+`npm install`, `npm ci` or `yarn` (bare, `install` or `add`) run the
+install scripts (`preinstall`, `postinstall`…) of every dependency and of
+their dependencies, with the rights of the script. A compromised
 package anywhere in the tree runs code on the machine, the CI runner
 included.
 
@@ -3574,9 +3581,10 @@ ci.sh:9:3 warning npm install runs the install scripts of every dependency: add 
 ```
 
 Not reported: installs with `--ignore-scripts`, other subcommands (`npm run`,
-`npm test`, `pnpm exec`), and a file that turns the scripts off for good,
-with `npm_config_ignore_scripts=true` (exported or not) or
-`npm config set ignore-scripts true`.
+`npm test`), a file that turns the scripts off for good, with
+`npm_config_ignore_scripts=true` (exported or not) or
+`npm config set ignore-scripts true`, and `pnpm`, which since version 10
+runs only the scripts of the dependencies listed in `onlyBuiltDependencies`.
 
 **Fix it.** `npm ci --ignore-scripts`, then run the scripts you need by
 name (`npm rebuild esbuild`), or set `ignore-scripts=true` in `.npmrc`.
@@ -3645,8 +3653,10 @@ release.sh:18:6 note https://api.example.com/v1 is written again (first on line 
 
 Each repetition after the first is reported, on another line than the first.
 The literal start of a word counts, up to its first expansion, so a base URL
-repeated with different paths is reported too
-(`"https://x.io/dl/$v/app.tgz"` and `"https://x.io/dl/${w}.sig"`). A scheme
+followed by different expansions is reported too
+(`"https://x.io/dl/$v/app.tgz"` and `"https://x.io/dl/${w}.sig"`); two
+literal URLs that differ in their path (`https://x.io/dl/app.tgz` and
+`https://x.io/dl/app.sig`) are two URLs. A scheme
 alone (`"http://$host/"`) is no URL. Heredoc bodies, which are text, and
 comments are not read.
 
@@ -3655,13 +3665,15 @@ comments are not read.
 
 ## sudo-in-script
 
-The script calls `sudo` along the way. In the middle of a run it stops and
-waits for a password, which hangs a CI job, or, with credentials still
-cached, runs a command as root without the reader of the script noticing
-which parts need it.
+The script calls `sudo` along the way. In the middle of a run it asks for a
+password: at a terminal the run stops and waits; with none, as in a CI job,
+sudo fails at once (`sudo: a terminal is required to read the password`),
+after part of the work is done. With credentials still cached, it runs a
+command as root without the reader of the script noticing which parts need
+it.
 
 ```text
-setup.sh:22:3 warning sudo in the middle of the script waits for a password or runs as root unnoticed: run the whole script as root (exec sudo "$0" "$@" at the top), or say which privilege it needs [sudo-in-script]
+setup.sh:22:3 warning sudo in the middle of the script asks for a password or runs as root unnoticed: run the whole script as root (exec sudo "$0" "$@" at the top), or say which privilege it needs [sudo-in-script]
 ```
 
 Not reported:

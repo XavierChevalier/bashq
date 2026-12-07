@@ -27,8 +27,9 @@ func init() {
 }
 
 // securityhostSudo reports sudo in a script: in the middle of a run it
-// waits for a password, or, with cached credentials, runs as root without
-// the reader of the script noticing. Not reported: re-running the whole
+// asks for a password (and fails at once with no terminal, as in CI), or,
+// with cached credentials, runs as root without the reader of the script
+// noticing. Not reported: re-running the whole
 // script as root (exec sudo "$0" "$@"), and the credential checks a
 // script does up front (sudo -v, sudo -n true, sudo -k, sudo -l). A sudo
 // that is an argument (ssh host sudo …) runs elsewhere and is not read.
@@ -54,7 +55,7 @@ func securityhostSudo(in *inspector) {
 		if securityhostSudoExempt(args[1:]) {
 			return true
 		}
-		in.add("sudo-in-script", c.Pos(), 1, "sudo in the middle of the script waits for a password or runs as root unnoticed: run the whole script as root (exec sudo \"$0\" \"$@\" at the top), or say which privilege it needs")
+		in.add("sudo-in-script", c.Pos(), 1, "sudo in the middle of the script asks for a password or runs as root unnoticed: run the whole script as root (exec sudo \"$0\" \"$@\" at the top), or say which privilege it needs")
 		return true
 	})
 }
@@ -92,8 +93,8 @@ var securityhostURL = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
 
 // securityhostURIs reports a URL written again in a file: when it
 // changes, every copy has to be found. The literal start of a word counts
-// (https://x.io/dl/ in "https://x.io/dl/$version"), so a base URL repeated
-// with different paths is reported too. Heredoc bodies, which are text,
+// (https://x.io/dl/ in "https://x.io/dl/$version"), so a base URL
+// followed by different expansions is reported too. Heredoc bodies, which are text,
 // and comments are not read.
 func securityhostURIs(in *inspector) {
 	if !in.on("hardcoded-uri") {
@@ -343,14 +344,14 @@ func securityhostHostPath(p string) bool {
 
 // securityhostInstallCommands are, per JavaScript package manager, the
 // subcommands that install and run the install scripts of dependencies.
-// A bare yarn installs too.
+// A bare yarn installs too. pnpm is not there: since version 10 it runs
+// only the scripts of the dependencies listed in onlyBuiltDependencies.
 var securityhostInstallCommands = map[string][]string{
 	"npm":  {"install", "i", "ci", "add", "install-test", "it"},
 	"yarn": {"install", "add", ""},
-	"pnpm": {"install", "i", "add"},
 }
 
-// securityhostInstallScripts reports npm, yarn and pnpm installs without
+// securityhostInstallScripts reports npm and yarn installs without
 // --ignore-scripts: every dependency, and its dependencies, can run code
 // on the machine at install time (preinstall, postinstall). A file that
 // turns the scripts off for good (npm_config_ignore_scripts=true, npm
@@ -957,7 +958,7 @@ func securityhostTilde(w *syntax.Word) bool {
 
 // securityhostPathEntries reports an assignment to PATH with an empty
 // entry (PATH=:/bin, PATH="$PATH:", a::b) or a relative one (., ./bin,
-// bin, a quoted "~/bin" that is not expanded): the shell then looks up
+// bin, a quoted "~/bin", which env, xargs and sh read as relative): the shell then looks up
 // commands in the current directory, where anyone who controls it can
 // plant an ls. Entries that start with an expansion ($PATH, $HOME/bin)
 // are not judged.
