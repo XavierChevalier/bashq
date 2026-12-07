@@ -1,9 +1,13 @@
-package check
+package dollarzeropath
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/XavierChevalier/bashq/internal/check/checktest"
+)
 
 func TestDollarZeroPath(t *testing.T) {
-	runCases(t, "dollar-zero-path", "", []ruleCase{
+	checktest.Cases(t, "dollar-zero-path", "", []checktest.Case{
 		{"dirname of $0", "source \"$(dirname \"$0\")/lib.sh\"\n", "1:(top level)"},
 		{"dirname -- of an unquoted $0", "dir=$(dirname -- $0)\n", "1:(top level)"},
 		{"dirname of ${0}", "dir=\"$(dirname \"${0}\")\"\n", "1:(top level)"},
@@ -33,12 +37,12 @@ func TestDollarZeroPath(t *testing.T) {
 		{"a sh script has no BASH_SOURCE", "#!/bin/sh\ncd \"$(dirname \"$0\")\"\n", ""},
 		{"another variable", "dir=$(dirname \"$file\")\ndir=$(dirname \"$1\")\n", ""},
 	})
-	fs, _ := findingsOf(t, "dollar-zero-path", "f() {\n  . \"$(dirname \"$0\")/lib.sh\"\n}\n", "")
+	fs, _ := checktest.Findings(t, "dollar-zero-path", "f() {\n  . \"$(dirname \"$0\")/lib.sh\"\n}\n", "")
 	if f := fs[0]; f.Col != 17 || f.Severity != "warning" ||
 		f.Message != `dirname "$0" gives the directory of the script bash runs, not of this file: it is wrong when this file is sourced, by a test or another script; use dirname "${BASH_SOURCE[0]}"` {
 		t.Errorf("finding = %+v", f)
 	}
-	fs, _ = findingsOf(t, "dollar-zero-path", "cd \"${0%/*}\"\n", "")
+	fs, _ = checktest.Findings(t, "dollar-zero-path", "cd \"${0%/*}\"\n", "")
 	if f := fs[0]; f.Col != 5 ||
 		f.Message != `${0%/*} gives the directory of the script bash runs, not of this file: it is wrong when this file is sourced, by a test or another script; use ${BASH_SOURCE[0]%/*}` {
 		t.Errorf("finding = %+v", f)

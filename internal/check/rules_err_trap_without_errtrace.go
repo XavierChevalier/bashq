@@ -31,7 +31,7 @@ func errTrapWithoutErrtrace(p *Workspace) {
 	found := false
 	for i, f := range p.Files {
 		// errtrace is an option of bash: sh has no ERR trap.
-		if shell, _ := conventionsShebang(lines(f.Src)[0]); shell != "" && !strings.HasPrefix(shell, "bash") {
+		if shell, _ := ConventionsShebang(lines(f.Src)[0]); shell != "" && !strings.HasPrefix(shell, "bash") {
 			continue
 		}
 		traps[i] = errTrapWithoutErrtraceFirst(f.Tree)

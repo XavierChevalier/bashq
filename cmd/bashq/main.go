@@ -16,6 +16,7 @@ import (
 	"github.com/XavierChevalier/bashq/internal/check"
 	"github.com/XavierChevalier/bashq/internal/config"
 	"github.com/XavierChevalier/bashq/internal/report"
+	_ "github.com/XavierChevalier/bashq/rules" // registers every rule
 )
 
 // version is set at release time (-ldflags "-X main.version=1.2.3").

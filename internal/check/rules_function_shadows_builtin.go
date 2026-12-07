@@ -53,7 +53,7 @@ func functionShadowsBuiltin(in *Inspector) {
 	}
 	posix := false
 	if len(in.Lines) > 0 {
-		shell, _ := conventionsShebang(strings.TrimSuffix(in.Lines[0], "\r"))
+		shell, _ := ConventionsShebang(strings.TrimSuffix(in.Lines[0], "\r"))
 		posix = shell != "" && shell != "bash"
 	}
 	polyfills := functionShadowsBuiltinPolyfills(in.Tree)

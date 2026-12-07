@@ -33,10 +33,10 @@ func init() {
 	RegisterProjectCheck(conventionsShebangStyle)
 }
 
-// conventionsShebang returns the shell a shebang runs and the way it finds
+// ConventionsShebang returns the shell a shebang runs and the way it finds
 // it, without options: "bash", "/usr/bin/env bash"; "" when the file has
 // no shebang.
-func conventionsShebang(firstLine string) (shell, style string) {
+func ConventionsShebang(firstLine string) (shell, style string) {
 	if !strings.HasPrefix(firstLine, "#!") {
 		return "", ""
 	}
@@ -75,7 +75,7 @@ func conventionsShebangStyle(p *Workspace) {
 	first := map[string]string{}
 	for _, f := range p.Files {
 		firstLine, _, _ := strings.Cut(string(f.Src), "\n")
-		shell, style := conventionsShebang(strings.TrimSuffix(firstLine, "\r"))
+		shell, style := ConventionsShebang(strings.TrimSuffix(firstLine, "\r"))
 		if shell == "" {
 			continue
 		}

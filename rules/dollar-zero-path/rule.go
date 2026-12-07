@@ -1,13 +1,15 @@
-package check
+package dollarzeropath
 
 import (
 	"strings"
+
+	"github.com/XavierChevalier/bashq/internal/check"
 
 	"mvdan.cc/sh/v3/syntax"
 )
 
 func init() {
-	RegisterFileCheck(dollarZeroPathCheck)
+	check.RegisterFileCheck(dollarZeroPathCheck)
 }
 
 // dollarZeroPathCommands are the commands that turn "$0" into a location,
@@ -35,12 +37,12 @@ var dollarZeroPathShellGuards = []string{"BASH_SOURCE", "BASH_VERSION", "ZSH_VER
 // is the fallback of ${BASH_SOURCE[0]:-$0} or of a condition on
 // BASH_SOURCE, BASH_VERSION or ZSH_VERSION, and files whose shebang runs
 // another shell than bash, which has no BASH_SOURCE.
-func dollarZeroPathCheck(in *Inspector) {
+func dollarZeroPathCheck(in *check.Inspector) {
 	if !in.On("dollar-zero-path") {
 		return
 	}
 	if len(in.Lines) > 0 {
-		if shell, _ := conventionsShebang(in.Lines[0]); shell != "" && shell != "bash" {
+		if shell, _ := check.ConventionsShebang(in.Lines[0]); shell != "" && shell != "bash" {
 			return
 		}
 	}
@@ -68,12 +70,12 @@ func dollarZeroPathCheck(in *Inspector) {
 				return false // ${BASH_SOURCE[0]:-$0} falls back on purpose
 			}
 			if dollarZeroPathParam(x) && x.Exp != nil && x.Exp.Op == syntax.RemSmallSuffix {
-				if pattern, ok := Static(x.Exp.Word); ok && pattern == "/*" {
+				if pattern, ok := check.Static(x.Exp.Word); ok && pattern == "/*" {
 					report(x, "${0%/*}", "directory", "${BASH_SOURCE[0]%/*}")
 				}
 			}
 		case *syntax.CallExpr:
-			name, args := Command(x)
+			name, args := check.Command(x)
 			if what, ok := dollarZeroPathCommands[name]; ok {
 				for _, w := range args {
 					if p := dollarZeroPathWord(w); p != nil {
@@ -119,7 +121,7 @@ func dollarZeroPathWord(w *syntax.Word) *syntax.ParamExp {
 // for the shell, or for the run, where it is right: a script run
 // directly ([[ ${BASH_SOURCE[0]} == "$0" ]] && cd "$(dirname "$0")"), or
 // another shell than bash.
-func dollarZeroPathGuarded(in *Inspector, stack []syntax.Node, p *syntax.ParamExp) bool {
+func dollarZeroPathGuarded(in *check.Inspector, stack []syntax.Node, p *syntax.ParamExp) bool {
 	for _, n := range stack {
 		switch x := n.(type) {
 		case *syntax.IfClause:
@@ -139,7 +141,7 @@ func dollarZeroPathGuarded(in *Inspector, stack []syntax.Node, p *syntax.ParamEx
 
 // dollarZeroPathTestsShell reports whether the source of a node names one
 // of the variables that tell the shell or the run apart.
-func dollarZeroPathTestsShell(in *Inspector, n syntax.Node) bool {
+func dollarZeroPathTestsShell(in *check.Inspector, n syntax.Node) bool {
 	start, end := n.Pos().Offset(), n.End().Offset()
 	if end > uint(len(in.Src)) || start > end {
 		return false
