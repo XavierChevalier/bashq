@@ -3,7 +3,6 @@ package check
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -93,27 +92,26 @@ func TestEveryRuleIsDocumented(t *testing.T) {
 	}
 }
 
-// TestEveryRuleIsProved checks that each rule has its proof: console
-// examples in its page, which cmd/bashq's TestRulePages runs, or a bashx
-// test file (proofs/README.md); and that no proof is left for a rule that is
-// gone.
+// TestEveryRuleIsProved checks that each rule's page proves it: it runs
+// the code the rule reports (console examples, which cmd/bashq's
+// TestRulePages runs), and has the sections of docs/rules/README.md.
 func TestEveryRuleIsProved(t *testing.T) {
-	names := map[string]bool{}
 	for _, r := range Catalog {
-		names[r.Name] = true
-		page, _ := os.ReadFile("../../docs/rules/" + r.Name + ".md")
-		_, err := os.Stat("../../proofs/" + r.Name + ".test.sh")
-		if err != nil && !strings.Contains(string(page), "\n```console") {
-			t.Errorf("rule %s has no proof: examples run in docs/rules/%s.md, or proofs/%s.test.sh", r.Name, r.Name, r.Name)
+		page, err := os.ReadFile("../../docs/rules/" + r.Name + ".md")
+		if err != nil {
+			continue // TestEveryRuleIsDocumented reports it
 		}
-	}
-	files, err := filepath.Glob("../../proofs/*.test.sh")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range files {
-		if rule := strings.TrimSuffix(filepath.Base(f), ".test.sh"); !names[rule] {
-			t.Errorf("proofs/%s.test.sh proves no rule of the catalog", rule)
+		for _, want := range []string{"\n## Why is this an issue?\n", "\n## How to fix it\n", "\n```console"} {
+			if !strings.Contains(string(page), want) {
+				t.Errorf("docs/rules/%s.md has no %q", r.Name, strings.TrimSpace(want))
+			}
+		}
+		shown := "[" + r.Name + "]"
+		if r.Name == "shellcheck" {
+			shown = "[SC" // its findings are named after ShellCheck's codes
+		}
+		if !strings.Contains(string(page), shown) {
+			t.Errorf("docs/rules/%s.md never shows bashq reporting it", r.Name)
 		}
 	}
 }

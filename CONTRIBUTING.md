@@ -14,10 +14,9 @@ CI runs the same checks, and more:
 | Job | Checks |
 | --- | --- |
 | `lint` | `gofmt`, `go vet`, `go.mod` tidy, the GoReleaser configuration |
-| `test` | the whole suite with the race detector, on Linux; coverage in the job summary |
+| `test` | the whole suite with the race detector, on Linux, the examples of every rule page included; coverage in the job summary |
 | `fuzz` | one minute of fuzzing of the analyzer: no panic, increments that add up |
 | `example` | `bashq check` with ShellCheck on `examples/deploy`: exactly its three known issues |
-| `proofs` | each rule's proof in `proofs/`: the code it reports does go wrong when bash runs it |
 | `PR title` | the title follows Conventional Commits (below) |
 
 ## Where things are
@@ -32,7 +31,6 @@ CI runs the same checks, and more:
 | `docs/rules/` | one page per rule: why, noncompliant code, compliant solution, scope; its examples run as tests ([format](docs/rules/README.md#a-rules-page)) |
 | `internal/report/` | every output format |
 | `cmd/bashq/` | the command line, and its golden tests in `testdata/` |
-| `proofs/` | one bashx test file per rule: it runs the code the rule reports, and shows it goes wrong ([proofs/README.md](proofs/README.md)) |
 | `examples/deploy/` | the example of the README and the docs; the CLI tests run on it |
 
 ## Tests

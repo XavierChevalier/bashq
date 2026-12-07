@@ -210,6 +210,3 @@ The commands of a page run in one bash session, in a temporary directory,
 in the order of the page, with `bashq` first on the `PATH`. After a change
 to a message, `go test ./cmd/bashq -update` rewrites the outputs: review the
 diff, it is the behaviour you changed.
-
-The pages not yet in this format have their proof in
-[`proofs/`](../../proofs/README.md).
