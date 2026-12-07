@@ -380,7 +380,8 @@ purpose and are not reported. Neither are:
 - names with no lowercase letter (`RESULT`, `IFS`): by convention (Google's
   shell style guide) they are globals and environment variables;
 - a prefix assignment, `IFS=, read -r a b`, which only lasts for its
-  command;
+  command (in sh, and in bash's POSIX mode, one before a special builtin
+  such as `:` or `eval` stays after it: bashq does not report it either);
 - assignments in a subshell, `( … )` or `$( … )`, which cannot leak.
 
 A function declared inside another one is a scope of its own.
@@ -403,8 +404,10 @@ backup.sh:1 warning script does not set nounset, pipefail: an error does not sto
 A script is a file with a shebang (`#!`). A file without one is a library,
 sourced by scripts whose options it inherits, and is not checked. The
 options count when the shebang passes them (`#!/bin/bash -eu`,
-`#!/usr/bin/env -S bash -euo pipefail`) or when a `set` at the top level of
-the file turns them on, in any spelling: `set -euo pipefail`,
+`#!/usr/bin/env -S bash -euo pipefail`; they apply only when the script
+runs as a program, `./backup.sh`: `bash backup.sh` reads the shebang as a
+comment) or when a `set` at the top level of the file turns them on, in
+any spelling: `set -euo pipefail`,
 `set -e -u -o pipefail`, `set -o errexit -o nounset`, over one or several
 lines. A later `set +u` turns one off again. A `set` inside a function
 (`main`) does not count: bashq cannot tell whether it runs first.
@@ -559,8 +562,10 @@ bash install.sh
 A path inside `/tmp`, `/var/tmp` or `/dev/shm` is written in the code:
 `/tmp/app.log`, `"/tmp/build-$$"`. Every user can write there: another one
 can create the file first, as a link to one of your files that the script
-then overwrites, or as a file of theirs that it then reads. Two runs at
-once also share it.
+then overwrites, or as a file of theirs that it then reads. (Linux's
+`fs.protected_symlinks` and `fs.protected_regular`, on in most
+distributions, refuse to follow such a link or to write to such a file:
+the script then fails instead.) Two runs at once also share it.
 
 ```text
 release.sh:5:9 warning /tmp/release.lock is a fixed path in /tmp, where any user can create it first: make it with mktemp [hardcoded-tmp]
