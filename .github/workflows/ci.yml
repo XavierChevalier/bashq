@@ -48,6 +48,7 @@ jobs:
           sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash
           pip install --user shellcheck-py==0.11.0.1
           go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
+          go install github.com/XavierChevalier/bashx/cmd/bashx@v0.7.0
           echo "$(go env GOPATH)/bin" >>"${GITHUB_PATH}"
       - run: go test -race -coverpkg=./... -coverprofile=coverage.out ./...
       - name: Coverage summary
