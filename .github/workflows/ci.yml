@@ -45,7 +45,7 @@ jobs:
       - name: The commands the rule pages run
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh
+          sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash
           pip install --user shellcheck-py==0.11.0.1
           go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
           echo "$(go env GOPATH)/bin" >>"${GITHUB_PATH}"
@@ -83,7 +83,7 @@ jobs:
       - name: shfmt, for the proofs of formatting and indentation
         run: go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
       - name: The commands the proofs run that the runner lacks
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash
       - name: ShellCheck, for the proof of the shellcheck rule
         run: pip install --user shellcheck-py==0.11.0.1
       - run: PATH="$(go env GOPATH)/bin:${PATH}" BASHQ="${PWD}/bashq" bashx test --annotate=github proofs
