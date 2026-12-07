@@ -808,9 +808,10 @@ lib/net.sh:42:1 warning fetch_retry is never called, in any file: remove it [unu
 
 Any word of the code that names the function counts as a use, not only a
 call: a callback passed as an argument (`with_retry ping_host`), a `trap '…'`
-string, `complete -F _comp`, `export -f f`, `xargs -n1 f`, `timeout 5 f`. A
-use inside the function itself (recursion) does not count, nor does a
-comment. `main "$@"` at the bottom of a script is a call like any other.
+string, `complete -F _comp`, `export -f f` for a `bash -c f`. Even a word
+that cannot call it counts: `xargs -n1 f` and `timeout 5 f` run a program
+named `f`, never the function. A use inside the function itself
+(recursion) does not count, nor does a comment. `main "$@"` at the bottom of a script is a call like any other.
 In a [bashx](https://github.com/XavierChevalier/bashx) test file
 (`*.test.sh`), the cases (`test_*`) and the hooks `before_all`,
 `before_each` and `after_each` are not reported: bashx runs them.
@@ -832,7 +833,7 @@ only from a file left out looks unused.
 
 A call passes more arguments than the function reads, or fewer than it
 needs. Bash checks neither: extra arguments are dropped, missing ones are
-empty strings.
+empty strings (only `set -u` stops at one, when the function reads it).
 
 ```text
 release.sh:31:3 warning copy reads $2 but is called with 1 arguments: pass them all, or give $2 a default [argument-count-mismatch]
@@ -848,7 +849,7 @@ Only what can be counted for sure is checked:
   file and the files it sources, transitively): a function defined in two
   branches of an `if`, or a command of the same name in an unrelated
   script, is not checked;
-- the call names the function directly (`copy a b`, not `timeout 5 copy a b`).
+- the call names the function directly (`copy a b`, not `with_retry copy a b`).
 
 Too many: the call passes more words that are surely one argument each (a
 literal, or a double-quoted word that is not `"$@"` nor `"${a[@]}"`) than
@@ -900,11 +901,17 @@ hooks.sh:3:1 warning pre_deploy does nothing: remove it, or say why in a comment
 ```
 
 A `:` with arguments does something (`: "${X:=default}"` sets `X`), and
-`return 1` is a behaviour: neither is reported.
+`return 1` is a behaviour: neither is reported. A comment in the body says
+the emptiness is deliberate, and the function is not reported:
+
+```bash
+pre_deploy() {
+  : # deploy.local.sh, when there is one, defines the real hook
+}
+```
 
 **Fix it.** Remove the function and its calls. A hook that callers may
-override on purpose can stay: accept it in the baseline, or turn the rule
-off for that file with `exclude`.
+override on purpose can stay: say so in a comment in its body.
 
 ## empty-block
 
@@ -942,7 +949,9 @@ lib.sh:18:3 note return at the end of a function changes nothing: remove it [red
 
 `return 1`, a `return` that is not the last command, `continue 2`, and a
 function whose only command is `return` (that is `empty-function`) are not
-reported.
+reported. Nor is the `return` of a function that a trap runs, directly or
+through other functions: there, bash returns the status from before the
+trap, not the status of the last command.
 
 **Fix it.** Remove the jump.
 

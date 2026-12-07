@@ -11,6 +11,8 @@ func TestEmptyFunction(t *testing.T) {
 		{"return 1 is a behaviour", "f() { return 1; }\n", ""},
 		{"subshell body", "f() ( : )\n", "1:f"},
 		{"colon with an argument does something", "f() { : \"${X:=1}\"; }\n", ""},
+		{"a comment in the body says why", "f() {\n  # plugins override it\n  :\n}\ng() {\n  : # plugins override it\n}\nh() {\n  :\n  # plugins override it\n}\n", ""},
+		{"a comment above is no reason", "# Runs before the deploy.\nf() {\n  :\n}\n", "2:f"},
 	})
 	fs, _ := findingsOf(t, "empty-function", "g() {\n  :\n}\n", "")
 	if f := fs[0]; f.Function != "g" || f.Message != "g does nothing: remove it, or say why in a comment" {
@@ -326,6 +328,9 @@ func TestRedundantJump(t *testing.T) {
 		{"return with a status", "f() {\n  echo hi\n  return 1\n}\n", ""},
 		{"return earlier", "f() {\n  [[ -n $1 ]] || return\n  echo hi\n}\n", ""},
 		{"return alone is an empty function", "f() { return; }\n", ""},
+		{"return in a function a trap runs", "cleanup() {\n  rm -f \"$tmp\"\n  return\n}\ntrap cleanup EXIT\n", ""},
+		{"return in a function a trap handler calls", "remove() {\n  rm -f \"$1\"\n  return\n}\non_exit() { remove \"$tmp\"; }\ntrap 'on_exit' EXIT\n", ""},
+		{"return in a function no trap runs", "f() {\n  echo hi\n  return\n}\ntrap cleanup EXIT\nf\n", "3:f"},
 		{"continue at the end of a loop", "for x in a b; do\n  echo \"$x\"\n  continue\ndone\n", "3:(top level)"},
 		{"continue in a branch", "while read -r l; do\n  if [[ -z $l ]]; then continue; fi\n  echo \"$l\"\ndone\n", ""},
 		{"continue to an outer loop", "for a in x; do\n  for b in y; do\n    echo\n    continue 2\n  done\ndone\n", ""},

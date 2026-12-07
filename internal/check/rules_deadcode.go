@@ -888,14 +888,17 @@ func deadcodeCall(s *syntax.Stmt) (string, []*syntax.Word) {
 
 // deadcodeRedundantJump reports a return with no status as the last command
 // of a function, and a continue as the last command of a loop body: both
-// do what the end of the body does anyway.
+// do what the end of the body does anyway. Not in a function that a trap
+// runs: there, a return with no status returns the status from before the
+// trap, not the status of the last command.
 func deadcodeRedundantJump(in *inspector) {
 	if !in.on("redundant-jump") {
 		return
 	}
+	handlers := deadcodeTrapHandlers(in.tree)
 	for _, fn := range funcDecls(in.tree) {
 		body := deadcodeBody(fn)
-		if len(body) == 0 {
+		if len(body) == 0 || (fn.Name != nil && handlers[fn.Name.Value]) {
 			continue
 		}
 		last := body[len(body)-1]
@@ -924,6 +927,41 @@ func deadcodeRedundantJump(in *inspector) {
 		}
 		return true
 	})
+}
+
+// deadcodeTrapHandlers returns the functions that a trap of the file runs,
+// and the functions they call, transitively.
+func deadcodeTrapHandlers(tree *syntax.File) map[string]bool {
+	decls := map[string][]*syntax.FuncDecl{}
+	for _, fn := range funcDecls(tree) {
+		if fn.Name != nil {
+			decls[fn.Name.Value] = append(decls[fn.Name.Value], fn)
+		}
+	}
+	out := map[string]bool{}
+	var queue []string
+	for name := range exitStatusLostTraps(tree) {
+		if decls[name] != nil {
+			out[name] = true
+			queue = append(queue, name)
+		}
+	}
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		for _, fn := range decls[name] {
+			syntax.Walk(fn.Body, func(n syntax.Node) bool {
+				if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
+					if callee, _ := static(c.Args[0]); decls[callee] != nil && !out[callee] {
+						out[callee] = true
+						queue = append(queue, callee)
+					}
+				}
+				return true
+			})
+		}
+	}
+	return out
 }
 
 // deadcodeLit returns the static value of the first word, if any.
@@ -999,6 +1037,27 @@ func deadcodeBody(fn *syntax.FuncDecl) []*syntax.Stmt {
 	return []*syntax.Stmt{fn.Body}
 }
 
+// deadcodeBodyComment reports whether the body of a function holds a
+// comment.
+func deadcodeBodyComment(fn *syntax.FuncDecl) bool {
+	switch c := fn.Body.Cmd.(type) {
+	case *syntax.Block:
+		if len(c.Last) > 0 {
+			return true
+		}
+	case *syntax.Subshell:
+		if len(c.Last) > 0 {
+			return true
+		}
+	}
+	for _, s := range deadcodeBody(fn) {
+		if len(s.Comments) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // deadcodeNoop reports whether a statement does nothing: `:` or `true`,
 // with no argument, redirection or assignment.
 func deadcodeNoop(s *syntax.Stmt) bool {
@@ -1032,13 +1091,15 @@ func deadcodeReturnsZero(s *syntax.Stmt) bool {
 	return true
 }
 
-// deadcodeEmptyFunction reports the functions that do nothing.
+// deadcodeEmptyFunction reports the functions that do nothing. A comment
+// in the body says why (a hook that callers override), as the message
+// asks: the function is not reported.
 func deadcodeEmptyFunction(in *inspector) {
 	if !in.on("empty-function") {
 		return
 	}
 	for _, fn := range funcDecls(in.tree) {
-		if fn.Name == nil {
+		if fn.Name == nil || deadcodeBodyComment(fn) {
 			continue
 		}
 		empty := true
