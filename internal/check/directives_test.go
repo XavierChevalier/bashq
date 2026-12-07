@@ -1,7 +1,7 @@
 package check_test
 
-// An external test package: magic-number, the rule these tests turn off,
-// is in package rules/magic-number, which imports check.
+// An external test package: the rules these tests turn off are in packages
+// rules/<rule>, which import check.
 import (
 	"strconv"
 	"strings"
@@ -9,7 +9,9 @@ import (
 
 	"github.com/XavierChevalier/bashq/internal/check"
 	"github.com/XavierChevalier/bashq/internal/check/checktest"
+	_ "github.com/XavierChevalier/bashq/rules/function-length"
 	_ "github.com/XavierChevalier/bashq/rules/magic-number"
+	_ "github.com/XavierChevalier/bashq/rules/todo-comment"
 )
 
 // ruleLines lists "rule@line" of findings, for short assertions.

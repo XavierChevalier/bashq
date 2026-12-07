@@ -8,7 +8,7 @@ import (
 
 // projectChecks are the checks that read several scripts at once (a
 // function defined in one file and called in another), registered by the
-// files rules_*.go in their init function.
+// packages rules/<rule> in their init function.
 var projectChecks []func(*Workspace)
 
 // RegisterProjectCheck adds a check that runs once on all the scripts.

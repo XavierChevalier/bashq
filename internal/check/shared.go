@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"path"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
+
+	"github.com/XavierChevalier/bashq/metrics"
 )
 
 // ExitStatusLostTraps returns the words of the commands that traps run:
@@ -858,4 +862,248 @@ func ConventionsDeclFlags(d *syntax.DeclClause) string {
 		}
 	}
 	return b.String()
+}
+
+// SetOptions applies the arguments of set (or of a shebang) to on:
+// -e, -u, -o name, and their + forms that turn them off.
+func SetOptions(args []string, on map[string]bool) {
+	letters := map[byte]string{'e': "errexit", 'u': "nounset"}
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if len(arg) < 2 || (arg[0] != '-' && arg[0] != '+') || arg == "--" {
+			continue
+		}
+		enable := arg[0] == '-'
+		for j := 1; j < len(arg); j++ {
+			if name, ok := letters[arg[j]]; ok {
+				on[name] = enable
+			}
+			if arg[j] == 'o' && i+1 < len(args) {
+				on[args[i+1]] = enable
+				i++
+				break
+			}
+		}
+	}
+}
+
+func IsArithmAssign(op syntax.BinAritOperator) bool {
+	switch op {
+	case syntax.Assgn, syntax.AddAssgn, syntax.SubAssgn, syntax.MulAssgn, syntax.QuoAssgn, syntax.RemAssgn,
+		syntax.AndAssgn, syntax.OrAssgn, syntax.XorAssgn, syntax.ShlAssgn, syntax.ShrAssgn,
+		syntax.AndBoolAssgn, syntax.OrBoolAssgn, syntax.XorBoolAssgn, syntax.PowAssgn:
+		return true
+	}
+	return false
+}
+
+// AssignedBy returns the arguments of a builtin that name the variables it
+// assigns: read a b, read -a arr, mapfile lines, printf -v out, getopts
+// spec opt.
+func AssignedBy(builtin string, args []*syntax.Word) []*syntax.Word {
+	switch builtin {
+	case "read":
+		return OptionNames(args, "adinNptu", "a", true)
+	case "mapfile", "readarray":
+		return OptionNames(args, "dnOsuCc", "", true)
+	case "printf":
+		return OptionNames(args, "v", "v", false)
+	case "getopts":
+		if len(args) >= 2 {
+			return args[1:2]
+		}
+	}
+	return nil
+}
+
+// OptionNames parses the options of a builtin. withValue lists the options
+// followed by a value; the value of the options in names is a variable
+// name. With operands, the arguments after the options are variable names
+// too (read a b).
+func OptionNames(args []*syntax.Word, withValue, names string, operands bool) []*syntax.Word {
+	var out []*syntax.Word
+	for i := 0; i < len(args); i++ {
+		arg, ok := Static(args[i])
+		if !ok {
+			continue
+		}
+		if arg == "--" {
+			if operands {
+				out = append(out, args[i+1:]...)
+			}
+			break
+		}
+		if !strings.HasPrefix(arg, "-") || len(arg) < 2 {
+			if operands {
+				out = append(out, args[i])
+			}
+			continue
+		}
+		for j := 1; j < len(arg); j++ {
+			opt := arg[j]
+			if !strings.ContainsRune(withValue, rune(opt)) {
+				continue
+			}
+			// The value is the rest of the argument, or the next one.
+			// A glued value (-vname) is not a word of its own: skip it.
+			if j == len(arg)-1 && i+1 < len(args) {
+				i++
+				if strings.ContainsRune(names, rune(opt)) {
+					out = append(out, args[i])
+				}
+			}
+			break
+		}
+	}
+	return out
+}
+
+// Shells read the code to run on their standard input.
+var Shells = map[string]bool{"sh": true, "bash": true, "zsh": true, "dash": true, "ksh": true, "mksh": true, "ash": true}
+
+// Downloaders fetch a URL.
+var Downloaders = map[string]bool{"curl": true, "wget": true, "fetch": true}
+
+// DashC returns the code a shell runs with -c, or nil.
+func DashC(args []*syntax.Word) *syntax.Word {
+	for i, w := range args {
+		v, ok := Static(w)
+		if !ok || !strings.HasPrefix(v, "-") || v == "-" || v == "--" {
+			return nil
+		}
+		if !strings.HasPrefix(v, "--") && strings.Contains(v, "c") && i+1 < len(args) {
+			return args[i+1]
+		}
+	}
+	return nil
+}
+
+// Pipeline returns the stages of a Pipeline, and marks its inner pipes.
+func Pipeline(c *syntax.BinaryCmd, inner map[*syntax.BinaryCmd]bool) []*syntax.Stmt {
+	var out []*syntax.Stmt
+	var visit func(s *syntax.Stmt)
+	visit = func(s *syntax.Stmt) {
+		if b, ok := s.Cmd.(*syntax.BinaryCmd); ok && (b.Op == syntax.Pipe || b.Op == syntax.PipeAll) {
+			inner[b] = true
+			visit(b.X)
+			visit(b.Y)
+			return
+		}
+		out = append(out, s)
+	}
+	visit(c.X)
+	visit(c.Y)
+	return out
+}
+
+func Downloads(s *syntax.Stmt) bool {
+	call, ok := s.Cmd.(*syntax.CallExpr)
+	if !ok {
+		return false
+	}
+	name, _ := Command(call)
+	return Downloaders[name]
+}
+
+// PublicDirs are writable by every user.
+var PublicDirs = []string{"/tmp/", "/var/tmp/", "/dev/shm/"}
+
+func FirstField(s string) string {
+	if i := strings.IndexAny(s, " \t\n"); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// SecretName matches the variables that hold a secret: DB_PASSWORD,
+// GITHUB_TOKEN, api_key… but not TOKEN_FILE or PASSWORD_URL, nor passwd,
+// which is /etc/passwd far more often than a password.
+var SecretName = regexp.MustCompile(`(?i)(^|_)(password|passphrase|secret|token|api_?key|access_?key|secret_?key|private_?key|client_?secret|credentials?)$`)
+
+// SecretOption matches an option given a secret: --password=…, --token=….
+var SecretOption = regexp.MustCompile(`(?i)^--?(password|passwd|passphrase|secret|token|api-?key|access-?key|secret-?key|client-?secret)=(.+)$`)
+
+// SecretValues match the formats of well-known credentials.
+var SecretValues = []struct {
+	Name string
+	Re   *regexp.Regexp
+}{
+	{"an AWS access key", regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)},
+	{"a GitHub token", regexp.MustCompile(`\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\b`)},
+	{"a GitLab token", regexp.MustCompile(`\bglpat-[A-Za-z0-9_-]{20,}`)},
+	{"a Slack token", regexp.MustCompile(`\bxox[abposr]-[A-Za-z0-9-]{10,}`)},
+	{"a Google API key", regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{35}`)},
+	{"a Stripe key", regexp.MustCompile(`\b[sr]k_live_[0-9A-Za-z]{20,}`)},
+	{"an Anthropic API key", regexp.MustCompile(`\bsk-ant-[A-Za-z0-9_-]{20,}`)},
+	{"a private key", regexp.MustCompile(`-----BEGIN ([A-Z]+ )*PRIVATE KEY-----`)},
+	{"a password in a URL", regexp.MustCompile(`\b[a-z][a-z0-9+.-]*://[^/\s:@$]+:[^/\s@$]+@`)},
+}
+
+// AllComments returns the comments of a tree, in source order.
+func AllComments(tree *syntax.File) []*syntax.Comment {
+	seen := map[uint]bool{}
+	var out []*syntax.Comment
+	keep := func(c *syntax.Comment) {
+		if !seen[c.Hash.Offset()] {
+			seen[c.Hash.Offset()] = true
+			out = append(out, c)
+		}
+	}
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		if c, ok := n.(*syntax.Comment); ok {
+			keep(c)
+		}
+		return true
+	})
+	// Comments after the last statement are not always reached by Walk.
+	for i := range tree.Last {
+		keep(&tree.Last[i])
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Hash.Offset() < out[j].Hash.Offset() })
+	return out
+}
+
+// Todo matches the markers of unfinished work in a comment.
+var Todo = regexp.MustCompile(`\b(TODO|FIXME|XXX|HACK)\b`)
+
+// IsDirective reports whether a comment is a directive, not prose:
+// # shellcheck disable=SC2086, # bashq…, # vim: …, # -*- … -*-.
+func IsDirective(text string) bool {
+	t := strings.TrimSpace(text)
+	for _, p := range []string{"shellcheck ", "bashq-", "bashx-", "no-mutate", "vim:", "vi:", "-*-", "noqa", "nolint"} {
+		if strings.HasPrefix(t, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// FunctionLocation is where a measure of a function is reported: its
+// range, or for the code outside functions, the line of its first
+// increment (line 1 when it has none). The path is left to AddFinding.
+func FunctionLocation(fn *metrics.Function) Location {
+	if fn.Name == metrics.TopLevel {
+		loc := Location{Line: 1}
+		if len(fn.Increments) > 0 {
+			loc.Line = fn.Increments[0].Line
+		}
+		return loc
+	}
+	return Location{Line: fn.Line, EndLine: fn.EndLine}
+}
+
+// OwnLineComments returns the comments alone on their line, by line, with
+// their text. The shebang is not one.
+func OwnLineComments(in *Inspector) map[int]string {
+	own := map[int]string{}
+	for _, c := range AllComments(in.Tree) {
+		line := int(c.Hash.Line())
+		if line == 1 && strings.HasPrefix(c.Text, "!") {
+			continue // the shebang
+		}
+		if line <= len(in.Lines) && strings.TrimSpace(in.Lines[line-1][:c.Hash.Col()-1]) == "" {
+			own[line] = c.Text
+		}
+	}
+	return own
 }

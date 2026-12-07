@@ -10,35 +10,27 @@ import (
 	"github.com/XavierChevalier/bashq/metrics"
 )
 
-// inspect reads on the syntax tree and the comments of a script what the
-// rules need beyond the measures of package metrics. It returns candidate
+// inspect runs the file checks of the rules on a script: its measures
+// (package metrics), its syntax tree and its comments. It returns candidate
 // findings: Findings drops those of the rules that are off, and for a rule
 // with a max, those at or under it, then adds the max to the message. The
 // settings are there for the options of a rule (rules.<rule>.options), and
-// to skip the work of rules that are off (in.on).
+// to skip the work of rules that are off (in.On).
 func inspect(file *metrics.File, src []byte, tree *syntax.File, s *Settings) []Finding {
 	in := &Inspector{File: file, Src: src, Tree: tree, s: s, Lines: Lines(src)}
-	in.scopes()
-	in.conditions()
-	in.strictMode()
-	in.dynamicCode()
-	in.remoteCode()
-	in.hardcodedTmp()
-	in.hardcodedSecrets()
-	in.comments()
 	for _, check := range fileChecks {
 		check(in)
 	}
 	return in.found
 }
 
-// fileChecks are the checks of one script that the files rules_*.go
-// register in their init function, one per rule or family of rules.
+// fileChecks are the checks of one script that the packages rules/<rule>
+// register in their init function, one per rule.
 var fileChecks []func(*Inspector)
 
 // RegisterFileCheck adds a check that runs on every script. It reads
-// in.tree, in.src, in.lines and in.file, and reports with in.add or
-// in.addAt.
+// in.Tree, in.Src, in.Lines and in.File, and reports with in.Add, in.AddAt,
+// in.AddFile, in.AddFunc or in.AddFinding.
 func RegisterFileCheck(check func(*Inspector)) { fileChecks = append(fileChecks, check) }
 
 type Inspector struct {
@@ -76,6 +68,23 @@ func (in *Inspector) AddFunc(rule string, fn *metrics.Function, value int, msg s
 		Rule: rule, Location: Location{Path: in.File.Path, Line: fn.Line, EndLine: fn.EndLine},
 		Function: fn.Name, Value: value, Message: msg,
 	})
+}
+
+// AddFinding records a candidate as it is given, for a location the other
+// Add methods do not make: a function other than the one that holds the
+// line, a line with no function. Its path is the file's.
+func (in *Inspector) AddFinding(f Finding) {
+	f.Path = in.File.Path
+	in.found = append(in.found, f)
+}
+
+// Max returns the max of a rule: the configuration's, or its default.
+func (in *Inspector) Max(rule string) int {
+	if in.s == nil {
+		r, _ := Lookup(rule)
+		return r.DefaultMax
+	}
+	return in.s.Max(rule)
 }
 
 // Option returns the value of an Option of a rule, or its default.

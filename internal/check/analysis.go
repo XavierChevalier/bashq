@@ -213,61 +213,6 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 		add(Finding{Rule: "parse-error", Location: Location{Path: e.Path, Line: max(e.Line, 1), Col: e.Col}, Message: e.Err.Error()})
 	}
 	for _, file := range a.Files {
-		if over("file-length", file.Lines) {
-			add(Finding{
-				Rule: "file-length", Location: Location{Path: file.Path, Line: 1},
-				Value: file.Lines, Max: s.Max("file-length"),
-				Message: fmt.Sprintf("file is %d lines long (max %d)", file.Lines, s.Max("file-length")),
-			})
-		}
-		if over("functions-per-file", len(file.Functions)) {
-			add(Finding{
-				Rule: "functions-per-file", Location: Location{Path: file.Path, Line: 1},
-				Value: len(file.Functions), Max: s.Max("functions-per-file"),
-				Message: fmt.Sprintf("file defines %d functions (max %d)", len(file.Functions), s.Max("functions-per-file")),
-			})
-		}
-		// The complexity of the code outside functions counts like a
-		// function's: a script with no function is not exempt.
-		for _, fn := range append(file.Functions, file.TopLevel) {
-			loc := Location{Path: file.Path, Line: fn.Line, EndLine: fn.EndLine}
-			if fn.Name == metrics.TopLevel {
-				loc = Location{Path: file.Path, Line: 1}
-				if len(fn.Increments) > 0 {
-					loc.Line = fn.Increments[0].Line
-				}
-			}
-			if over("cognitive-complexity", fn.Cognitive) {
-				add(Finding{
-					Rule: "cognitive-complexity", Location: loc, Function: fn.Name,
-					Value: fn.Cognitive, Max: s.Max("cognitive-complexity"),
-					Message: fmt.Sprintf("%s has a cognitive complexity of %d (max %d)", fn.Name, fn.Cognitive, s.Max("cognitive-complexity")),
-				})
-			}
-			if over("cyclomatic-complexity", fn.Cyclomatic) {
-				add(Finding{
-					Rule: "cyclomatic-complexity", Location: loc, Function: fn.Name,
-					Value: fn.Cyclomatic, Max: s.Max("cyclomatic-complexity"),
-					Message: fmt.Sprintf("%s has a cyclomatic complexity of %d (max %d)", fn.Name, fn.Cyclomatic, s.Max("cyclomatic-complexity")),
-				})
-			}
-			if fn.Name == metrics.TopLevel {
-				continue // its length is the file's: file-length
-			}
-			if over("function-length", fn.Lines) {
-				add(Finding{
-					Rule: "function-length", Location: loc, Function: fn.Name,
-					Value: fn.Lines, Max: s.Max("function-length"),
-					Message: fmt.Sprintf("%s is %d lines long (max %d)", fn.Name, fn.Lines, s.Max("function-length")),
-				})
-			}
-			if re := s.Pattern("function-naming"); s.Enabled("function-naming") && fn.Name != "" && !re.MatchString(fn.Name) {
-				add(Finding{
-					Rule: "function-naming", Location: loc, Function: fn.Name,
-					Message: fmt.Sprintf("function name %s does not match %s", fn.Name, re),
-				})
-			}
-		}
 		for _, f := range candidates[file.Path] {
 			if r, _ := Lookup(f.Rule); r.DefaultMax > 0 {
 				if !over(f.Rule, f.Value) {
@@ -277,32 +222,6 @@ func (a *Analysis) Findings(s *Settings) []Finding {
 				f.Message += fmt.Sprintf(" (max %d)", f.Max)
 			}
 			add(f)
-		}
-		if s.Enabled("line-length") {
-			for i, width := range file.LineWidths {
-				if over("line-length", width) {
-					add(Finding{
-						Rule: "line-length", Location: Location{Path: file.Path, Line: i + 1, Col: s.Max("line-length") + 1},
-						Function: file.FunctionAt(i + 1).Name, Value: width, Max: s.Max("line-length"),
-						Message: fmt.Sprintf("line is %d characters long (max %d)", width, s.Max("line-length")),
-					})
-				}
-			}
-		}
-		for _, fn := range append([]*metrics.Function{file.TopLevel}, file.Functions...) {
-			for _, loop := range fn.UnboundedLoops {
-				add(Finding{
-					Rule: "unbounded-loop", Location: Location{Path: file.Path, Line: loop.Line, Col: loop.Col}, Function: fn.Name,
-					Message: "loop with no upper bound: bound it (a max count or a deadline) or assert one inside",
-				})
-			}
-			if over("nesting-depth", fn.MaxNesting) {
-				add(Finding{
-					Rule: "nesting-depth", Location: Location{Path: file.Path, Line: fn.MaxNestingLine}, Function: fn.Name,
-					Value: fn.MaxNesting, Max: s.Max("nesting-depth"),
-					Message: fmt.Sprintf("%s nests control structures %d deep (max %d)", fn.Name, fn.MaxNesting, s.Max("nesting-depth")),
-				})
-			}
 		}
 	}
 	for _, b := range a.Blocks {

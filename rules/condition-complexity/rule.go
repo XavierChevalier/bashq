@@ -1,16 +1,22 @@
-package check
+package conditioncomplexity
 
 import (
 	"fmt"
-	"strings"
+
+	"github.com/XavierChevalier/bashq/internal/check"
 
 	"mvdan.cc/sh/v3/syntax"
 )
 
+func init() { check.RegisterFileCheck(conditions) }
+
 // conditions counts the logical operators of every condition: the
 // condition of an if, elif, while or until, with the && and || between its
 // commands and those inside its tests, and every other [[ … ]] and (( … )).
-func (in *Inspector) conditions() {
+func conditions(in *check.Inspector) {
+	if !in.On("condition-complexity") {
+		return
+	}
 	counted := map[syntax.Node]bool{}
 	var stmtOps func(s *syntax.Stmt) int
 	stmtOps = func(s *syntax.Stmt) int {
@@ -30,10 +36,10 @@ func (in *Inspector) conditions() {
 			if len(c.Args) < 3 {
 				return 0
 			}
-			if name, _ := Static(c.Args[0]); name == "[" || name == "test" {
+			if name, _ := check.Static(c.Args[0]); name == "[" || name == "test" {
 				n := 0
 				for _, w := range c.Args[2:] {
-					if v, _ := Static(w); v == "-a" || v == "-o" {
+					if v, _ := check.Static(w); v == "-a" || v == "-o" {
 						n++
 					}
 				}
@@ -112,81 +118,4 @@ func arithmOps(x syntax.ArithmExpr) int {
 		return arithmOps(a.X)
 	}
 	return 0
-}
-
-// strictMode reports a script that does not stop on errors: errexit
-// (set -e), nounset (set -u) and, in bash, ksh and zsh, pipefail. A script
-// is a file with a shebang; a library, sourced by scripts, has none and
-// inherits their options. The options count when the shebang passes them
-// (#!/bin/bash -eu) or when a top-level set turns them on.
-func (in *Inspector) strictMode() {
-	all := Lines(in.Src)
-	if len(all) == 0 || !strings.HasPrefix(all[0], "#!") {
-		return
-	}
-	shebang := strings.Fields(strings.TrimPrefix(all[0], "#!"))
-	want := []string{"errexit", "nounset"}
-	for _, f := range shebang {
-		switch strings.TrimSuffix(f[strings.LastIndex(f, "/")+1:], "\r") {
-		case "bash", "ksh", "zsh", "mksh":
-			want = append(want, "pipefail")
-		}
-	}
-	on := map[string]bool{}
-	SetOptions(shebang, on)
-	for _, s := range in.Tree.Stmts {
-		c, ok := s.Cmd.(*syntax.CallExpr)
-		if !ok || len(c.Args) == 0 {
-			continue
-		}
-		if name, _ := Static(c.Args[0]); name != "set" {
-			continue
-		}
-		var args []string
-		for _, w := range c.Args[1:] {
-			v, _ := Static(w)
-			args = append(args, v)
-		}
-		SetOptions(args, on)
-	}
-	var missing []string
-	for _, opt := range want {
-		if !on[opt] {
-			missing = append(missing, opt)
-		}
-	}
-	if len(missing) == 0 {
-		return
-	}
-	fix := "set -eu"
-	if len(want) == 3 {
-		fix = "set -euo pipefail"
-	}
-	in.found = append(in.found, Finding{
-		Rule: "strict-mode", Location: Location{Path: in.File.Path, Line: 1},
-		Message: fmt.Sprintf("script does not set %s: an error does not stop it; start it with %s", strings.Join(missing, ", "), fix),
-	})
-}
-
-// SetOptions applies the arguments of set (or of a shebang) to on:
-// -e, -u, -o name, and their + forms that turn them off.
-func SetOptions(args []string, on map[string]bool) {
-	letters := map[byte]string{'e': "errexit", 'u': "nounset"}
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if len(arg) < 2 || (arg[0] != '-' && arg[0] != '+') || arg == "--" {
-			continue
-		}
-		enable := arg[0] == '-'
-		for j := 1; j < len(arg); j++ {
-			if name, ok := letters[arg[j]]; ok {
-				on[name] = enable
-			}
-			if arg[j] == 'o' && i+1 < len(args) {
-				on[args[i+1]] = enable
-				i++
-				break
-			}
-		}
-	}
 }

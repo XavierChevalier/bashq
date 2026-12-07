@@ -1,78 +1,24 @@
-package check
+package commentedcode
 
 import (
-	"fmt"
 	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/XavierChevalier/bashq/internal/check"
+
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// AllComments returns the comments of a tree, in source order.
-func AllComments(tree *syntax.File) []*syntax.Comment {
-	seen := map[uint]bool{}
-	var out []*syntax.Comment
-	keep := func(c *syntax.Comment) {
-		if !seen[c.Hash.Offset()] {
-			seen[c.Hash.Offset()] = true
-			out = append(out, c)
-		}
-	}
-	syntax.Walk(tree, func(n syntax.Node) bool {
-		if c, ok := n.(*syntax.Comment); ok {
-			keep(c)
-		}
-		return true
-	})
-	// Comments after the last statement are not always reached by Walk.
-	for i := range tree.Last {
-		keep(&tree.Last[i])
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Hash.Offset() < out[j].Hash.Offset() })
-	return out
-}
-
-// Todo matches the markers of unfinished work in a comment.
-var Todo = regexp.MustCompile(`\b(TODO|FIXME|XXX|HACK)\b`)
-
-// comments applies the rules read on the comments: todo-comment,
-// commented-code and function-comment.
-func (in *Inspector) comments() {
-	src := Lines(in.Src)
-	// The comments alone on their line, by line, with their text.
-	own := map[int]string{}
-	for _, c := range AllComments(in.Tree) {
-		line := int(c.Hash.Line())
-		if m := Todo.FindString(c.Text); m != "" {
-			in.Add("todo-comment", c.Hash, 1, fmt.Sprintf("%s comment: finish the work, or track it in an issue", m))
-		}
-		if line == 1 && strings.HasPrefix(c.Text, "!") {
-			continue // the shebang
-		}
-		if line <= len(src) && strings.TrimSpace(src[line-1][:c.Hash.Col()-1]) == "" {
-			own[line] = c.Text
-		}
-	}
-	in.commentedCode(own)
-	in.functionComments(own)
-}
-
-// IsDirective reports whether a comment is a directive, not prose:
-// # shellcheck disable=SC2086, # bashq…, # vim: …, # -*- … -*-.
-func IsDirective(text string) bool {
-	t := strings.TrimSpace(text)
-	for _, p := range []string{"shellcheck ", "bashq-", "bashx-", "no-mutate", "vim:", "vi:", "-*-", "noqa", "nolint"} {
-		if strings.HasPrefix(t, p) {
-			return true
-		}
-	}
-	return false
-}
+func init() { check.RegisterFileCheck(commentedCode) }
 
 // commentedCode reports blocks of consecutive comment lines that hold
 // code, once per block, on the first line that looks like code.
-func (in *Inspector) commentedCode(own map[int]string) {
+func commentedCode(in *check.Inspector) {
+	if !in.On("commented-code") {
+		return
+	}
+	own := check.OwnLineComments(in)
 	defined := map[string]bool{}
 	for _, fn := range in.File.Functions {
 		defined[fn.Name] = true
@@ -87,15 +33,11 @@ func (in *Inspector) commentedCode(own map[int]string) {
 		if i == 0 || commentLines[i-1] != line-1 {
 			reported = false // a new block
 		}
-		if reported || IsDirective(own[line]) || !looksLikeCode(own[line], defined) {
+		if reported || check.IsDirective(own[line]) || !looksLikeCode(own[line], defined) {
 			continue
 		}
 		reported = true
-		in.found = append(in.found, Finding{
-			Rule: "commented-code", Location: Location{Path: in.File.Path, Line: line},
-			Function: in.File.FunctionAt(line).Name, Value: 1,
-			Message: "commented-out code: delete it, version control keeps it",
-		})
+		in.AddAt("commented-code", line, 0, 1, "commented-out code: delete it, version control keeps it")
 	}
 }
 
@@ -163,7 +105,7 @@ func stmtLooksLikeCode(s *syntax.Stmt, defined map[string]bool) bool {
 		if len(c.Args) == 0 {
 			return len(c.Assigns) > 0 // x=1
 		}
-		name, ok := Static(c.Args[0])
+		name, ok := check.Static(c.Args[0])
 		known := ok && (commonCommands[name] || defined[name])
 		if ok && !known {
 			return false
@@ -174,7 +116,7 @@ func stmtLooksLikeCode(s *syntax.Stmt, defined map[string]bool) bool {
 			return true
 		}
 		for _, w := range c.Args[1:] {
-			v, isStatic := Static(w)
+			v, isStatic := check.Static(w)
 			if !isStatic || strings.HasPrefix(v, "-") || (known && doubleQuoted(w)) {
 				return true // an expansion, an option, a "string"
 			}
@@ -211,7 +153,7 @@ func knownCommand(s *syntax.Stmt, defined map[string]bool) bool {
 	if !ok || len(c.Args) == 0 {
 		return false
 	}
-	name, ok := Static(c.Args[0])
+	name, ok := check.Static(c.Args[0])
 	return ok && (commonCommands[name] || defined[name])
 }
 
@@ -228,36 +170,6 @@ func doubleQuoted(w *syntax.Word) bool {
 func stmtsLookLikeCode(stmts []*syntax.Stmt, defined map[string]bool) bool {
 	for _, s := range stmts {
 		if stmtLooksLikeCode(s, defined) {
-			return true
-		}
-	}
-	return false
-}
-
-// functionComments emits, for every function with no comment right above
-// it, its length: function-comment reports those over the max.
-func (in *Inspector) functionComments(own map[int]string) {
-	for _, fn := range in.File.Functions {
-		if fn.Name == "" || documented(own, fn.Line) {
-			continue
-		}
-		in.found = append(in.found, Finding{
-			Rule: "function-comment", Location: Location{Path: in.File.Path, Line: fn.Line, EndLine: fn.EndLine},
-			Function: fn.Name, Value: fn.Lines,
-			Message: fmt.Sprintf("%s is %d lines long and has no comment above it: say what it does, its arguments and what it prints or returns", fn.Name, fn.Lines),
-		})
-	}
-}
-
-// documented reports whether the lines right above line hold a comment
-// that is not a directive.
-func documented(own map[int]string, line int) bool {
-	for l := line - 1; l > 0; l-- {
-		text, ok := own[l]
-		if !ok {
-			return false
-		}
-		if !IsDirective(text) {
 			return true
 		}
 	}

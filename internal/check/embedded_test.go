@@ -1,18 +1,27 @@
-package check
+package check_test
 
 import (
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/XavierChevalier/bashq/internal/check"
+	"github.com/XavierChevalier/bashq/internal/check/checktest"
+	_ "github.com/XavierChevalier/bashq/rules/dynamic-code"
+	_ "github.com/XavierChevalier/bashq/rules/functions-per-file"
+	_ "github.com/XavierChevalier/bashq/rules/hardcoded-secret"
+	_ "github.com/XavierChevalier/bashq/rules/line-length"
+	_ "github.com/XavierChevalier/bashq/rules/missing-local"
+	_ "github.com/XavierChevalier/bashq/rules/strict-mode"
 )
 
 // embeddedFindings runs only rule on a project and returns its findings as
 // "path:line:col:function", space-separated.
 func embeddedFindings(t *testing.T, rule string, files map[string]string, yaml string) string {
 	t.Helper()
-	project(t, files)
-	r, err := Run(Options{Config: cfgWith(t, yaml+"shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{rule}})
+	checktest.Project(t, files)
+	r, err := check.Run(check.Options{Config: checktest.Config(t, yaml+"shellcheck: {enabled: never}\n"), Paths: []string{"."}, Only: []string{rule}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,22 +202,22 @@ func TestEmbeddedFunctionsAndSkippedRules(t *testing.T) {
 
 func TestEmbeddedBaselineKeysAreStable(t *testing.T) {
 	step := "      - name: deploy\n        run: |\n          eval \"$x\"\n"
-	dir := project(t, map[string]string{".github/workflows/ci.yml": "on: push\njobs:\n  t:\n    steps:\n" + step})
-	cfg := cfgWith(t, "shellcheck: {enabled: never}\n")
+	dir := checktest.Project(t, map[string]string{".github/workflows/ci.yml": "on: push\njobs:\n  t:\n    steps:\n" + step})
+	cfg := checktest.Config(t, "shellcheck: {enabled: never}\n")
 	baseline := dir + "/b.tsv"
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"dynamic-code"}})
+	r, err := check.Run(check.Options{Config: cfg, Paths: []string{"."}, Only: []string{"dynamic-code"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf strings.Builder
-	NewBaseline(r.All).Write(&buf)
+	check.NewBaseline(r.All).Write(&buf)
 	if !strings.Contains(buf.String(), "dynamic-code\t.github/workflows/ci.yml\tjobs.t.steps[deploy]\t1\n") {
 		t.Fatalf("baseline =\n%s", buf.String())
 	}
 	writeFile(t, baseline, buf.String())
 	// A step added before it moves its lines, not its key.
 	writeFile(t, ".github/workflows/ci.yml", "on: push\njobs:\n  t:\n    steps:\n      - run: echo first\n"+step)
-	r, _ = Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"dynamic-code"}, Baseline: baseline, Ratchet: true})
+	r, _ = check.Run(check.Options{Config: cfg, Paths: []string{"."}, Only: []string{"dynamic-code"}, Baseline: baseline, Ratchet: true})
 	if len(r.New) != 0 || r.Baselined != 1 {
 		t.Errorf("after an edit elsewhere: new = %+v, baselined = %d", r.New, r.Baselined)
 	}
@@ -221,9 +230,9 @@ func TestEmbeddedDuplication(t *testing.T) {
 	}
 	workflow := "on: push\njobs:\n  t:\n    steps:\n      - id: one\n        run: |\n" + body.String() +
 		"      - id: two\n        run: |\n" + body.String()
-	project(t, map[string]string{".github/workflows/ci.yml": workflow})
-	cfg := cfgWith(t, "duplication: {min-units: 10, min-lines: 10}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"duplication"}})
+	checktest.Project(t, map[string]string{".github/workflows/ci.yml": workflow})
+	cfg := checktest.Config(t, "duplication: {min-units: 10, min-lines: 10}\nshellcheck: {enabled: never}\n")
+	r, err := check.Run(check.Options{Config: cfg, Paths: []string{"."}, Only: []string{"duplication"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,12 +270,12 @@ func TestEmbeddedDiscoveryAndSwitch(t *testing.T) {
 	}
 	// Turned off, directories yield scripts only; a host named on the
 	// command line is still analysed.
-	cfg := cfgWith(t, "embedded: {enabled: false}\nshellcheck: {enabled: never}\n")
-	r, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"dynamic-code"}})
+	cfg := checktest.Config(t, "embedded: {enabled: false}\nshellcheck: {enabled: never}\n")
+	r, err := check.Run(check.Options{Config: cfg, Paths: []string{"."}, Only: []string{"dynamic-code"}})
 	if err != nil || len(r.New) != 0 {
 		t.Errorf("embedded off: findings = %+v, err = %v", r.New, err)
 	}
-	r, _ = Run(Options{Config: cfg, Paths: []string{"Makefile"}, Only: []string{"dynamic-code"}})
+	r, _ = check.Run(check.Options{Config: cfg, Paths: []string{"Makefile"}, Only: []string{"dynamic-code"}})
 	if len(r.New) != 1 {
 		t.Errorf("a host named on the command line: findings = %+v", r.New)
 	}
@@ -292,7 +301,7 @@ func TestEmbeddedEdgeCases(t *testing.T) {
 }
 
 func TestEmbeddedShellCheck(t *testing.T) {
-	project(t, map[string]string{
+	checktest.Project(t, map[string]string{
 		".github/workflows/ci.yml": "on: push\njobs:\n  t:\n    steps:\n      - run: |\n          echo $1\n",
 		"a.sh":                     "echo $1\n",
 	})
@@ -313,7 +322,7 @@ printf '{"comments":[%s]}' "$out"
 exit 1
 `)
 	os.Chmod(fake, 0o755)
-	r, err := Run(Options{Config: cfgWith(t, "shellcheck: {enabled: always, path: "+fake+"}\n"), Paths: []string{"."}, Only: []string{"shellcheck"}})
+	r, err := check.Run(check.Options{Config: checktest.Config(t, "shellcheck: {enabled: always, path: "+fake+"}\n"), Paths: []string{"."}, Only: []string{"shellcheck"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,8 +337,8 @@ exit 1
 }
 
 func TestEmbeddedMetrics(t *testing.T) {
-	project(t, map[string]string{".github/workflows/ci.yml": "on: push\njobs:\n  t:\n    steps:\n      - name: b\n        run: |\n          echo a\n          echo b\n"})
-	a := Analyze([]string{".github/workflows/ci.yml"}, nil)
+	checktest.Project(t, map[string]string{".github/workflows/ci.yml": "on: push\njobs:\n  t:\n    steps:\n      - name: b\n        run: |\n          echo a\n          echo b\n"})
+	a := check.Analyze([]string{".github/workflows/ci.yml"}, nil)
 	if len(a.Files) != 1 {
 		t.Fatalf("files = %d, errors = %+v", len(a.Files), a.Errors)
 	}
