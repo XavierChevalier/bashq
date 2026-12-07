@@ -509,18 +509,6 @@ func deadcodeSourceCalls(files []*ProjectFile) map[*ProjectFile][]deadcodeSource
 	return out
 }
 
-// deadcodeSourced returns, for every file, the files of the project it
-// sources.
-func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
-	out := map[*ProjectFile][]*ProjectFile{}
-	for f, calls := range deadcodeSourceCalls(files) {
-		for _, c := range calls {
-			out[f] = append(out[f], c.file)
-		}
-	}
-	return out
-}
-
 // deadcodeLoadOrder returns the functions defined at the top level of a
 // file and of the files it sources, transitively, in the order bash
 // defines them when it runs the file: those of a sourced file where the

@@ -254,3 +254,44 @@ func ConventionsShebang(firstLine string) (shell, style string) {
 	}
 	return "", ""
 }
+
+// deadcodeSourced returns, for every file, the files of the project it
+// sources.
+func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
+	out := map[*ProjectFile][]*ProjectFile{}
+	for f, calls := range deadcodeSourceCalls(files) {
+		for _, c := range calls {
+			out[f] = append(out[f], c.file)
+		}
+	}
+	return out
+}
+
+// exitStatusLostText returns the literal text of words, an expansion
+// counting as a blank.
+func exitStatusLostText(words []*syntax.Word) []string {
+	var out []string
+	for _, w := range words {
+		var b strings.Builder
+		for _, part := range w.Parts {
+			switch p := part.(type) {
+			case *syntax.Lit:
+				b.WriteString(p.Value)
+			case *syntax.SglQuoted:
+				b.WriteString(p.Value)
+			case *syntax.DblQuoted:
+				for _, inner := range p.Parts {
+					if lit, ok := inner.(*syntax.Lit); ok {
+						b.WriteString(lit.Value)
+					} else {
+						b.WriteString(" ")
+					}
+				}
+			default:
+				b.WriteString(" ")
+			}
+		}
+		out = append(out, b.String())
+	}
+	return out
+}
