@@ -2544,8 +2544,9 @@ A loop is reported when all of these hold, one finding per loop, at its
 | the loop runs in the background (`{ until …; done; } &`), or in a function the file runs in the background (`wait_db &`) or under `timeout` (`timeout 60 bash -c wait_db`) | around the loop |
 
 A `break` in a nested loop only leaves that loop, and in a subshell
-`( … )` or a pipeline it leaves nothing: bash says "only meaningful in a
-`for', `while', or `until' loop" and goes on. Neither is a bound. A
+`( … )` or a pipeline it leaves nothing, and bash goes on: in a subshell
+after "only meaningful in a `for', `while', or `until' loop", in a pipeline
+(`… | break`) without a word. Neither is a bound. A
 `continue 2` with no loop around the one checked starts it again. A
 counter that only counts, `(( tries++ ))` or `tries=$((tries + 1))` with no
 test, bounds nothing.
@@ -2841,7 +2842,10 @@ One finding per command:
 
 `DEBIAN_FRONTEND=noninteractive` does not answer apt: it is for debconf's
 questions, not apt's. Neither does `< /dev/null`: apt reads no answer and
-aborts. Not reported:
+aborts. apt asks when it does more than it was told, when it installs a
+dependency or removes a package: `apt-get install curl` on a
+machine that has curl's dependencies goes on without asking, so the same
+line passes on one image and hangs on the next. Not reported:
 
 - input piped in or read from a file: `yes | apt-get install …`,
   `echo yes | terraform apply`, a function called with `yes | install`;
@@ -2967,8 +2971,10 @@ fi
 is not there: it was renamed, moved, or never committed. The script fails
 at that line. With `set -e` it stops; without, it goes on with none of the
 file's functions and variables, and fails further on, far from the cause.
-ShellCheck does not see it: it follows sourced files only with `-x`, and
-only to the paths it is given.
+ShellCheck does not tell it apart: it gives any file it does not follow
+SC1091, at info level, which `-S warning` hides, and with `-x` it resolves
+the path from the current directory: run from another directory that has a
+`lib/log.sh`, it finds nothing wrong.
 
 ```text
 deploy.sh:4:1 warning lib/log.sh is sourced from the script's directory but does not exist: the script fails at this line; fix the path [source-not-found]
@@ -3004,8 +3010,9 @@ Not reported:
 - shell code embedded in a workflow, a Dockerfile or a Makefile, which has
   no directory of its own, and a file analysed through a symlink, which may
   run from the directory of the link;
-- a source whose failure is handled: `source … || true`,
-  `source … 2>/dev/null`, `if source …`, `source … && …`. With
+- a source whose failure is handled or expected: `source … || true`,
+  `if source …`, `source … && …`, and `source … 2>/dev/null`, which only
+  hides the message (with `set -e` the script still stops). With
   `source … || exit 1` the script still stops: it is reported;
 - a file the script tests or writes: `[[ -f $f ]] && source "$f"`, a test
   of its directory, `curl -o "$DIR/log.sh"`, `./configure > env.sh`, or a
@@ -3094,7 +3101,7 @@ Reported:
 | curl | `curl -k`, grouped (`curl -sSkL`), `curl --insecure` |
 | wget | `wget --no-check-certificate` |
 | git | `git -c http.sslVerify=false …`, `git config [--global] http.sslVerify false` (also `0`, `no`, `off`) |
-| environment | `GIT_SSL_NO_VERIFY` set to anything (git turns checking off whatever the value, even `false`), `NODE_TLS_REJECT_UNAUTHORIZED=0`, `PYTHONHTTPSVERIFY=0`: assigned, exported, as a command prefix or through `env` |
+| environment | `GIT_SSL_NO_VERIFY` set to anything (git turns checking off whatever the value, even `false`), `NODE_TLS_REJECT_UNAUTHORIZED=0`, `PYTHONHTTPSVERIFY=0` (read by the Pythons that apply PEP 493, such as Red Hat's; python.org's and Ubuntu's ignore it): assigned, exported, as a command prefix or through `env` |
 | package managers | `pip install --trusted-host …`, `npm`/`yarn`/`pnpm config set strict-ssl false` |
 | Kubernetes | `kubectl`, `helm`, `oc` with `--insecure-skip-tls-verify` (or `=true`) |
 
@@ -3827,7 +3834,9 @@ Not reported:
   `wget --content-disposition`, `wget -r`).
 
 **Fix it.** Pin the version, and check the file against a digest written
-in the script, or check its signature:
+in the script, or check its signature. Stop when the check fails: without
+`set -e` or `|| exit 1`, the script prints that the digest did not match,
+and runs the file anyway.
 
 ```bash
 curl -fsSLo install.sh "https://example.com/install-${version}.sh"

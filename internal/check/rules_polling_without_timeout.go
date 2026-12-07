@@ -800,8 +800,8 @@ func pollingWithoutTimeoutWords(w *syntax.Word) []string {
 // leaves reports whether a statement of a loop body gets out of the loop:
 // exit, return, a break or continue that reaches it, or a function of the
 // file that exits. A break in a nested loop leaves that loop; in a
-// subshell or a pipeline, it leaves nothing (bash: "only meaningful in a
-// loop"). depth counts the loops between the statement and the body, outer
+// subshell or a pipeline, it leaves nothing (bash goes on, after "only
+// meaningful in a loop" in a subshell, silently in a pipeline). depth counts the loops between the statement and the body, outer
 // whether loops hold the one checked, which continue 2 goes back to.
 func (p *pollingWithoutTimeoutCheck) leaves(node syntax.Node, depth int, sub, outer bool) bool {
 	found := false
