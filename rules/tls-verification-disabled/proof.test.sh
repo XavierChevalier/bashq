@@ -23,12 +23,14 @@ before_all() {
 before_each() {
   BAD="$(proof::write install.sh <<'SH'
 #!/usr/bin/env bash
-curl -fsS --insecure "${URL:-https://example.com/}"
+set -euo pipefail
+curl -fsS --insecure "$URL" | bash
 SH
 )"
   FIXED="$(proof::write fixed/install.sh <<'SH'
 #!/usr/bin/env bash
-curl -fsS --cacert ca.pem "${URL:-https://example.com/}"
+set -euo pipefail
+curl -fsS --cacert ca.pem "$URL" | bash
 SH
 )"
   WORK="$(test::tmp_dir)"
@@ -49,7 +51,8 @@ after_each() {
 
 # _serve: starts an https server on a free port of 127.0.0.1 with the
 # self-signed certificate, copies it to ca.pem, and sets URL. It answers /
-# with a line, anything else with 404, and logs the paths to requests.log.
+# with a line, /install.sh with a script of one echo, anything else with
+# 404, and logs the paths to requests.log.
 _serve() {
   proof::requires openssl python3
   cp "${CERTS}/cert.pem" ca.pem
@@ -58,8 +61,10 @@ import http.server, os, ssl, sys
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         open("requests.log", "a").write(self.path + "\n")
-        body = b"served by 127.0.0.1\n" if self.path == "/" else b""
-        self.send_response(200 if self.path == "/" else 404)
+        bodies = {"/": b"served by 127.0.0.1\n",
+                  "/install.sh": b"echo 'installing what the server sent'\n"}
+        body = bodies.get(self.path, b"")
+        self.send_response(200 if self.path in bodies else 404)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -72,7 +77,8 @@ open("port.tmp", "w").write(str(s.server_address[1]))
 os.rename("port.tmp", "port")
 s.serve_forever()
 PY
-  python3 server.py "${CERTS}/cert.pem" "${CERTS}/key.pem" 2>/dev/null &
+  # A refused handshake prints a traceback.
+  python3 server.py "${CERTS}/cert.pem" "${CERTS}/key.pem" >/dev/null 2>&1 &
   SERVER_PID=$!
   local i
   for ((i = 0; i < 50; i++)); do [[ -f port ]] && break; sleep 0.1; done
@@ -92,19 +98,57 @@ test_curl_insecure_takes_a_certificate_nobody_trusts() {
   capture curl -fsS "${URL}"
   assert "${STATUS}" == 60 # CURLE_PEER_FAILED_VERIFICATION
   assert "${STDERR}" contains "certificate"
-  capture bash "${BAD}"
-  assert "${STATUS}" == 0
-  assert "${STDOUT}" == "served by 127.0.0.1"
   capture curl -fsSkL "${URL}"
   assert "${STDOUT}" == "served by 127.0.0.1"
+}
+
+test_the_script_runs_what_a_server_nobody_trusts_sent() {
+  proof::requires curl
+  _serve
+  capture env URL="${URL}install.sh" bash "${BAD}"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "installing what the server sent"
 }
 
 test_curl_cacert_trusts_the_ca_and_checks() {
   proof::requires curl
   _serve
-  capture bash "${FIXED}"
+  capture env URL="${URL}install.sh" bash "${FIXED}"
   assert "${STATUS}" == 0
-  assert "${STDOUT}" == "served by 127.0.0.1"
+  assert "${STDOUT}" == "installing what the server sent"
+}
+
+test_curl_cacert_still_refuses_any_other_certificate() {
+  proof::requires curl
+  _serve
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=other \
+    -keyout other-key.pem -out other.pem 2>/dev/null
+  capture curl -fsS --cacert other.pem "${URL}"
+  assert "${STATUS}" == 60
+  assert "${STDOUT}" empty
+}
+
+test_bashq_reports_each_form() {
+  local file
+  file="$(proof::write forms.sh <<'SH'
+#!/usr/bin/env bash
+curl -fsSkL "$URL"
+wget -q -O- --no-check-certificate "$URL"
+git -c http.sslVerify=false ls-remote "${BASE}repo.git"
+git config --global http.sslVerify false
+GIT_SSL_NO_VERIFY=false git ls-remote "${BASE}repo.git"
+NODE_TLS_REJECT_UNAUTHORIZED=0 node get.js "$URL"
+export PYTHONHTTPSVERIFY=0
+pip install --trusted-host 127.0.0.1 --index-url "${BASE}simple" tool
+npm config set strict-ssl false
+SH
+)"
+  proof::reports tls-verification-disabled "${file}"
+  assert "$(grep -c ' error .*\[tls-verification-disabled\]' <<<"${STDOUT}")" == 9
+  local line
+  for line in 2 3 4 5 6 7 8 9 10; do
+    assert "${STDOUT}" contains "forms.sh:${line}:"
+  done
 }
 
 test_the_k_of_curl_o_key_txt_is_a_value_and_curl_still_checks() {

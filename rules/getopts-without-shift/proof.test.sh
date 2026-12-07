@@ -71,6 +71,8 @@ test_for_without_a_list_loops_over_the_options_too() {
 test_the_last_argument_is_the_same_with_or_without_shift() {
   capture bash -c 'while getopts "n" opt; do :; done; echo "${!#}"' _ -n build
   assert "${STDOUT}" == "build"
+  capture bash -c 'while getopts "n" opt; do :; done; shift $((OPTIND - 1)); echo "${!#}"' _ -n build
+  assert "${STDOUT}" == "build"
 }
 
 test_a_loop_in_a_pipeline_loses_optind() {

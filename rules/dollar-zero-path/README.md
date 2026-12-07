@@ -17,7 +17,9 @@ the file the code is in, whether it is run or sourced.
 
 ### Noncompliant code example
 
-```bash file=project/release.sh
+`project/release.sh`:
+
+```bash
 #!/usr/bin/env bash
 # Releases the project.
 
@@ -25,42 +27,24 @@ source "$(dirname "$0")/lib/common.sh"
 common::hello
 ```
 
-```bash file=project/lib/common.sh
-common::hello() { echo "hello from common"; }
-```
+`project/lib/common.sh` defines `common::hello`, and
+`project/tests/release.test.sh` sources the script:
 
-```bash file=project/tests/release.test.sh
+```bash
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../release.sh"
 ```
 
-Run, the script works; sourced by its test, it loads `tests/lib/common.sh`,
-which does not exist:
+Run, the script works. Sourced by its test, `$0` is the test, so the script
+loads `tests/lib/common.sh`, which does not exist, then fails on
+`common::hello: command not found`, status 127.
 
-```console
-$ bashq check --rule dollar-zero-path project/release.sh
+```text
 project/release.sh:4:20 warning dirname "$0" gives the directory of the script bash runs, not of this file: it is wrong when this file is sourced, by a test or another script; use dirname "${BASH_SOURCE[0]}" [dollar-zero-path]
-
-✗ 1 issue: dollar-zero-path 1 (1 file, 0 functions)
-$ bash project/release.sh; echo "exit status: $?"
-hello from common
-exit status: 0
-$ bash project/tests/release.test.sh; echo "exit status: $?"
-project/tests/../release.sh: line 4: project/tests/lib/common.sh: No such file or directory
-project/tests/../release.sh: line 5: common::hello: command not found
-exit status: 127
 ```
 
-Sourced by `bash -c`, `$0` is `bash`, and its directory is the current one:
-
-```bash file=project/lib/dir.sh
-echo "$0 -> $(dirname "$0")"
-```
-
-```console
-$ bash -c 'source project/lib/dir.sh'
-bash -> .
-```
+Sourced by `bash -c`, `$0` is `bash`, and `dirname "$0"` is `.`, the
+current directory.
 
 ## How to fix it
 
@@ -69,7 +53,7 @@ function too, it is the file that defines the function.
 
 ### Compliant solution
 
-```bash file=project/release.sh
+```bash
 #!/usr/bin/env bash
 # Releases the project.
 
@@ -77,34 +61,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 common::hello
 ```
 
-```console
-$ bashq check --rule dollar-zero-path project/release.sh
-✓ No issues (1 file, 0 functions)
-$ bash project/release.sh; echo "exit status: $?"
-hello from common
-exit status: 0
-$ bash project/tests/release.test.sh; echo "exit status: $?"
-hello from common
-exit status: 0
-```
+Run or sourced by its test, the script loads `lib/common.sh` and says
+hello.
 
 In a function, `${BASH_SOURCE[0]}` is the file that defines it, and `$0`
-the script that runs:
-
-```bash file=project/lib/where.sh
-where() { echo "${BASH_SOURCE[0]##*/} \$0=${0##*/}"; }
-```
-
-```bash file=project/main.sh
-#!/usr/bin/env bash
-source "${BASH_SOURCE[0]%/*}/lib/where.sh"
-where
-```
-
-```console
-$ bash project/main.sh
-where.sh $0=main.sh
-```
+the script that runs: a function of `lib/where.sh` called by `main.sh`
+finds `where.sh` in `${BASH_SOURCE[0]}` and `main.sh` in `$0`.
 
 ## What bashq reports
 
@@ -134,9 +96,10 @@ One finding per `$0`, on the `$0`:
 
 A `$0` first copied into a variable (`self=$0`) is not followed.
 
-The test on `BASH_SOURCE` tells a run from a source:
+The test on `BASH_SOURCE` tells a run from a source: this script prints
+`run` when bash runs it, and `sourced` when it is sourced.
 
-```bash file=project/both.sh
+```bash
 #!/usr/bin/env bash
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   cd "$(dirname "$0")" && echo "run"
@@ -145,35 +108,16 @@ else
 fi
 ```
 
-```console
-$ bashq check --rule dollar-zero-path project/both.sh
-✓ No issues (1 file, 0 functions)
-$ bash project/both.sh
-run
-$ bash -c 'source project/both.sh'
-sourced
-```
+In single quotes, `$0` is the first argument after `bash -c`'s code: this
+prints `dir: /srv/app`.
 
-In single quotes, `$0` is the first argument after `bash -c`'s code:
-
-```bash file=project/each.sh
+```bash
 #!/usr/bin/env bash
 bash -c 'echo "dir: $(dirname "$0")"' /srv/app/run.sh
 ```
 
-```console
-$ bashq check --rule dollar-zero-path project/each.sh
-✓ No issues (1 file, 0 functions)
-$ bash project/each.sh
-dir: /srv/app
-```
-
 `dash`, which runs `#!/bin/sh` on Debian and Ubuntu, has no `BASH_SOURCE`:
-
-```console requires=dash
-$ dash -c 'echo "[${BASH_SOURCE}]"'
-[]
-```
+it expands to nothing there.
 
 ## Resources
 

@@ -18,52 +18,19 @@ nothing checks the file.
 
 ### Noncompliant code example
 
-<!--
-A stand-in for the compromised server: plain http on 127.0.0.1 (the claim
-is about what the bytes are, which TLS does not vouch for), serving the
-directory www, whose install script has been tampered with: it leaves a
-file named pwned.
-
-```bash run requires=curl,python3
-unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
-export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
-mkdir -p www
-printf '%s\n' 'touch pwned' 'echo "installed"' >www/install-1.2.0.sh
-cat >server.py <<'PY'
-import functools, http.server, os
-h = functools.partial(http.server.SimpleHTTPRequestHandler, directory="www")
-h.func.log_message = lambda *a: None
-s = http.server.HTTPServer(("127.0.0.1", 0), h)
-open("port.tmp", "w").write(str(s.server_address[1]))
-os.rename("port.tmp", "port")
-s.serve_forever()
-PY
-python3 server.py >/dev/null 2>&1 &
-for _ in $(seq 50); do [[ -f port ]] && break; sleep 0.1; done
-export BASE_URL="http://127.0.0.1:$(<port)"
-```
--->
-
-```bash file=get.sh
+```bash
 #!/usr/bin/env bash
 version=1.2.0
 curl -fsSLo install.sh "${BASE_URL:-https://example.com}/install-${version}.sh"
 bash install.sh
 ```
 
-The server at `$BASE_URL` sends a tampered `install.sh`; the script runs
-it, and it leaves its file:
+When the server at `$BASE_URL` sends a tampered `install.sh`, the script
+runs it all the same, and succeeds: whatever the tampered file does, it
+does with the script's rights.
 
-```console requires=curl,python3
-$ bashq check --rule download-without-checksum get.sh
+```text
 get.sh:4:1 warning install.sh is downloaded at line 3 and run without a checksum or signature check: a tampered download runs with the script's rights; check it first, sha256sum -c [download-without-checksum]
-
-✗ 1 issue: download-without-checksum 1 (1 file, 0 functions)
-$ bash get.sh; echo "exit status: $?"; ls pwned
-installed
-exit status: 0
-pwned
-$ rm pwned
 ```
 
 ## How to fix it
@@ -79,7 +46,7 @@ write the digest in the script.
 
 ### Compliant solution
 
-```bash file=get.sh
+```bash
 #!/usr/bin/env bash
 version=1.2.0
 install_sha256=0f4b4d1bbd4cc4ab7ac0c80e6e1f5fd8e5d29b1aa8e8f0c8d4cd8e1b2e1a3c11
@@ -88,63 +55,24 @@ echo "${install_sha256}  install.sh" | sha256sum -c - || exit 1
 bash install.sh
 ```
 
-The digest is that of the expected file: the tampered one fails the check,
-and the script stops before it runs. The `|| exit 1` stops it even without
-`set -e`.
-
-```console requires=curl,python3
-$ bashq check --rule download-without-checksum get.sh
-✓ No issues (1 file, 0 functions)
-$ bash get.sh 2>/dev/null; echo "exit status: $?"; ls pwned 2>/dev/null || echo "no pwned"
-install.sh: FAILED
-exit status: 1
-no pwned
-```
-
-With the digest of the file the server sends, it runs:
-
-```console requires=curl,python3
-$ printf '%s\n' 'echo "installed"' >www/install-1.2.0.sh
-$ sed "s/^install_sha256=.*/install_sha256=$(sha256sum <www/install-1.2.0.sh | cut -d' ' -f1)/" get.sh >good.sh
-$ bash good.sh; echo "exit status: $?"
-install.sh: OK
-installed
-exit status: 0
-$ printf '%s\n' 'touch pwned' 'echo "installed"' >www/install-1.2.0.sh
-```
+The digest is that of the expected file: the tampered one fails the check
+(`install.sh: FAILED`), and the script stops before it runs, with status 1.
+The `|| exit 1` stops it even without `set -e`. The expected file passes
+(`install.sh: OK`), and runs.
 
 Without the `|| exit 1`, the check prints its failure, and the script runs
-the file all the same:
+the file all the same, and exits with status 0.
 
-```console requires=curl,python3
-$ sed 's/ || exit 1$//' get.sh >no-exit.sh
-$ bash no-exit.sh 2>/dev/null; echo "exit status: $?"; ls pwned
-install.sh: FAILED
-installed
-exit status: 0
-pwned
-$ rm pwned
-```
+A checksum file from the same server vouches for the tampered file: here
+`sha256sum -c` says `install-1.2.0.sh: OK`, and the script runs it.
 
-A checksum file from the same server vouches for the tampered file:
-
-```bash file=sums.sh
+```bash
 #!/usr/bin/env bash
 set -e
 curl -fsSLO "${BASE_URL}/install-1.2.0.sh"
 curl -fsSLO "${BASE_URL}/SHA256SUMS"
 sha256sum -c SHA256SUMS
 bash install-1.2.0.sh
-```
-
-```console requires=curl,python3
-$ (cd www && sha256sum install-1.2.0.sh >SHA256SUMS)
-$ bash sums.sh; echo "exit status: $?"; ls pwned
-install-1.2.0.sh: OK
-installed
-exit status: 0
-pwned
-$ rm pwned
 ```
 
 ## What bashq reports
@@ -174,12 +102,7 @@ the check, whatever file it checks:
   `lib::checksum`), or a command given one (`retry sha256sum -c sums`).
 
 So bashq is silent on the two weak checks above, the check without
-`|| exit 1` and the checksum file from the same server:
-
-```console requires=curl,python3
-$ bashq check --rule download-without-checksum no-exit.sh sums.sh
-✓ No issues (2 files, 0 functions)
-```
+`|| exit 1` and the checksum file from the same server.
 
 ## What is not reported
 
@@ -197,17 +120,8 @@ $ bashq check --rule download-without-checksum no-exit.sh sums.sh
   `shift` changes (`"$1"`), or to a name the server picks (`curl -J`,
   `wget --content-disposition`, `wget -r`).
 
-`bash -n FILE` and `bash -c '…' FILE` run nothing of the file:
-
-```console
-$ printf '%s\n' 'touch pwned' >check.sh
-$ bash -n check.sh; echo "exit status: $?"
-exit status: 0
-$ bash -c 'echo "checking $0"' check.sh
-checking check.sh
-$ ls pwned 2>/dev/null || echo "no pwned"
-no pwned
-```
+`bash -n FILE` and `bash -c '…' FILE` run nothing of the file: the first
+only parses it, the second only names it in `$0`.
 
 ## Resources
 

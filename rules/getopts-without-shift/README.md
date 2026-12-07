@@ -16,7 +16,9 @@ for the directory to release.
 
 ### Noncompliant code example
 
-```bash file=release.sh
+In `release.sh`:
+
+```bash
 #!/usr/bin/env bash
 while getopts 'nt:' opt; do
   case $opt in
@@ -29,18 +31,11 @@ dir=${1:?usage: release.sh [-n] [-t tag] <dir>}
 echo "releasing ${dir} ($# arguments)"
 ```
 
-The script releases `-n`, and `$#` counts the options:
+`release.sh -n build` releases `-n`, and succeeds; `$#` counts the options
+too, so `release.sh -n -t v1 build` says it has 4 arguments, not 1.
 
-```console
-$ bashq check --rule getopts-without-shift release.sh
+```text
 release.sh:9:5 warning $1 is read after getopts without shift $((OPTIND - 1)): it is still the first option, not the first operand; shift the options away after the loop [getopts-without-shift]
-
-✗ 1 issue: getopts-without-shift 1 (1 file, 0 functions)
-$ bash release.sh -n build; echo "exit status: $?"
-releasing -n (2 arguments)
-exit status: 0
-$ bash release.sh -n -t v1 build
-releasing -n (4 arguments)
 ```
 
 ## How to fix it
@@ -50,7 +45,7 @@ Shift the options away right after the loop. In a function, also declare
 
 ### Compliant solution
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 while getopts 'nt:' opt; do
   case $opt in
@@ -64,13 +59,7 @@ dir=${1:?usage: release.sh [-n] [-t tag] <dir>}
 echo "releasing ${dir} ($# arguments)"
 ```
 
-```console
-$ bashq check --rule getopts-without-shift release.sh
-✓ No issues (1 file, 0 functions)
-$ bash release.sh -n -t v1 build; echo "exit status: $?"
-releasing build (1 arguments)
-exit status: 0
-```
+`release.sh -n -t v1 build` now releases `build`, its one operand.
 
 ## What bashq reports
 
@@ -85,16 +74,9 @@ nothing moves the parameters between the loop and the read. A read is:
 - `for f; do` and `select f; do`, which loop over `"$@"`;
 - `shift` and `shift 2`, which drop options rather than operands.
 
-`for f; do` loops over the options too, and a bare `shift` drops the first
-option:
-
-```console
-$ bash -c 'while getopts "n" opt; do :; done; for f; do printf "%s\n" "$f"; done' _ -n build
--n
-build
-$ bash -c 'while getopts "nt:" opt; do :; done; shift; echo "$*"' _ -n -t v1 build
--t v1 build
-```
+`for f; do` loops over the options too, `-n` then `build`, and a bare
+`shift` drops the first option: after `-n -t v1 build`, it leaves
+`-t v1 build`.
 
 The parameters are moved by any `shift` by an expansion, even under a
 condition: `shift $((OPTIND - 1))`, `shift "$((OPTIND-1))"`,
@@ -123,12 +105,8 @@ Reads that are not reported:
   command that runs the script again (`exec sudo "$0" "$@"`): the whole
   command line is wanted there.
 
-The last argument is the same with or without the shift:
-
-```console
-$ bash -c 'while getopts "n" opt; do :; done; echo "${!#}"' _ -n build
-build
-```
+The last argument is the same with or without the shift: `${!#}` is
+`build` in both, after `-n build`.
 
 Loops not checked:
 
@@ -140,16 +118,12 @@ Loops not checked:
   `return`, or a call to a function of the file that does. When such a
   loop ends, no option was given: only a `--` can be left in `$1`.
 
-A loop in a pipeline leaves `OPTIND` at 1:
+A loop in a pipeline leaves `OPTIND` at 1, in the shell that reads it
+after.
 
-```console
-$ bash -c 'true | while getopts "n" opt; do :; done; echo "OPTIND=$OPTIND"' _ -n build
-OPTIND=1
-```
+A loop whose every option exits, in `strict.sh`:
 
-A loop whose every option exits:
-
-```bash file=strict.sh
+```bash
 #!/usr/bin/env bash
 while getopts 'h' opt; do
   case $opt in
@@ -160,14 +134,8 @@ done
 echo "dir=$1"
 ```
 
-```console
-$ bashq check --rule getopts-without-shift strict.sh
-✓ No issues (1 file, 0 functions)
-$ bash strict.sh build
-dir=build
-$ bash strict.sh -- build
-dir=--
-```
+`strict.sh build` prints `dir=build`; only `strict.sh -- build` leaves an
+option behind, and prints `dir=--`.
 
 ## Resources
 

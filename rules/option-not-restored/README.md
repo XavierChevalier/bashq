@@ -17,15 +17,9 @@ whole directory.
 
 ### Noncompliant code example
 
-<!--
-The probe asks a closed port of 127.0.0.1, with no proxy in the way.
+`lib/net.sh`:
 
-```bash run
-unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
-```
--->
-
-```bash file=lib/net.sh
+```bash
 net::probe() {
   set +e
   curl -fsS --max-time 5 "$1" >/dev/null
@@ -33,7 +27,9 @@ net::probe() {
 }
 ```
 
-```bash file=main.sh
+`main.sh`:
+
+```bash
 #!/usr/bin/env bash
 set -e
 source lib/net.sh
@@ -42,51 +38,23 @@ false
 echo "carried on after false"
 ```
 
-The probe fails, as it may; then `false` fails, and the `set -e` script
-carries on:
+The probe of a closed port fails, as it may (curl exits with 7). But
+errexit stayed off after `net::probe` returned: `false` fails, and the
+`set -e` script carries on to its `echo`, and exits with status 0.
 
-```console requires=curl
-$ bashq check --rule option-not-restored lib/net.sh
+```text
 lib/net.sh:2:3 warning set +e in net::probe is not undone: errexit stays off for the callers and the rest of the script; add local - before it, restore it before returning, or use a subshell [option-not-restored]
-
-✗ 1 issue: option-not-restored 1 (1 file, 1 function)
-$ bash main.sh 2>/dev/null; echo "exit status: $?"
-probe: 7
-carried on after false
-exit status: 0
 ```
 
-The same holds for the rest of the strict mode, `nounset` and `pipefail`,
-and `set -x` turned on in a function traces the callers' secrets:
-
-```console
-$ bash -c 'set -euo pipefail; f() { set +e; }; f; false; echo "carried on"'; echo "exit status: $?"
-carried on
-exit status: 0
-$ bash -c 'set -euo pipefail; f() { set +u; }; f; echo "$undefined_var"; echo "carried on"' 2>/dev/null; echo "exit status: $?"
-
-carried on
-exit status: 0
-$ bash -c 'set -euo pipefail; f() { set +o pipefail; }; f; false | true; echo "carried on"'; echo "exit status: $?"
-carried on
-exit status: 0
-$ bash -c 'f() { set -x; }; token=s3cr3t; f; curl_token=$token'
-+ curl_token=s3cr3t
-```
+The same holds for the rest of the strict mode: after a function runs
+`set +u`, a script that reads an unset variable carries on; after
+`set +o pipefail`, it carries on after `false | true`. And `set -x` turned
+on in a function traces what its callers run after it, secrets included:
+`curl_token=$token` shows up as `+ curl_token=s3cr3t` on standard error.
 
 `nullglob` left on makes `ls *.txt` list the whole directory, where it
-would fail on the pattern:
-
-```console
-$ mkdir glob && cd glob && touch app.log notes.md
-$ bash -c 'f() { shopt -s nullglob; }; f; ls *.txt'; echo "exit status: $?"
-app.log
-notes.md
-exit status: 0
-$ bash -c 'ls *.txt' >/dev/null 2>&1 || echo "ls fails: no file *.txt"
-ls fails: no file *.txt
-$ cd ..
-```
+would fail on the pattern: with no `.txt` file, `*.txt` expands to nothing,
+and `ls` runs with no argument.
 
 ## How to fix it
 
@@ -97,7 +65,7 @@ state with `shopt -q` and restore it before returning.
 
 ### Compliant solution
 
-```bash file=lib/net.sh
+```bash
 net::probe() {
   local -
   set +e
@@ -106,38 +74,17 @@ net::probe() {
 }
 ```
 
-```console requires=curl
-$ bashq check --rule option-not-restored lib/net.sh
-✓ No issues (1 file, 1 function)
-$ bash main.sh 2>/dev/null; echo "exit status: $?"
-probe: 7
-exit status: 1
-```
+`main.sh` now stops at `false`, with status 1. With `local -`, each option
+of the strict mode is back on after the call, and `set -x` stops tracing
+when the function returns.
 
-With `local -`, each option of the strict mode is back on after the call,
-and `set -x` stops tracing:
-
-```console
-$ bash -c 'set -euo pipefail; f() { local -; set +e; }; f; false; echo "carried on"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -euo pipefail; f() { local -; set +u; }; f; echo "$undefined_var"; echo "carried on"' 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -euo pipefail; f() { local -; set +o pipefail; }; f; false | true; echo "carried on"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'f() { local -; set -x; }; token=s3cr3t; f; curl_token=$token'
-```
-
-`local -` does not restore the options of `shopt`:
-
-```console
-$ bash -c 'f() { local -; shopt -s nullglob; set -f; }; f; shopt -q nullglob && echo "nullglob on"; [[ $- == *f* ]] || echo "noglob off"'
-nullglob on
-noglob off
-```
+`local -` does not restore the options of `shopt`: after
+`f() { local -; shopt -s nullglob; set -f; }`, `noglob` is off again, but
+`nullglob` is still on.
 
 The two fixes for `shopt`:
 
-```bash file=logs.sh
+```bash
 #!/usr/bin/env bash
 count_logs() (
   shopt -s nullglob
@@ -154,21 +101,8 @@ compress_logs() {
 }
 ```
 
-Run on two logs of the current directory, both leave `nullglob` off:
-
-```console
-$ bashq check --rule option-not-restored logs.sh
-✓ No issues (1 file, 2 functions)
-$ mkdir logs && sed 's|/var/log/app/|./|' logs.sh >logs/logs.sh && cd logs && touch a.log b.log
-$ bash -c 'source ./logs.sh; count_logs; shopt -q nullglob || echo "off after count_logs"
-> compress_logs; shopt -q nullglob || echo "off after compress_logs"; ls *.gz'
-2
-off after count_logs
-off after compress_logs
-a.log.gz
-b.log.gz
-$ cd ..
-```
+Both do their work, and both leave `nullglob` as it was, off, for their
+callers.
 
 ## What bashq reports
 
@@ -224,9 +158,10 @@ on, and turning it off leaks.
   `before_all`, `before_each` and `after_each`: each case runs in a
   subshell of its own.
 
-A function the file only calls in a subshell:
+A function the file only calls in a subshell leaves `nullglob` off for the
+script:
 
-```bash file=list.sh
+```bash
 #!/usr/bin/env bash
 list_logs() {
   shopt -s nullglob
@@ -236,17 +171,10 @@ logs=$(list_logs)
 shopt -q nullglob || echo "nullglob still off"
 ```
 
-```console
-$ bashq check --rule option-not-restored list.sh
-✓ No issues (1 file, 1 function)
-$ bash list.sh
-nullglob still off
-```
-
 A bashx test file, whose second case finds the options of the first one
-undone:
+undone, and passes:
 
-```bash file=cases.test.sh
+```bash
 #!/usr/bin/env bash
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 test_turns_errexit_off() { set +e; shopt -s nullglob; }
@@ -254,14 +182,6 @@ test_finds_errexit_on() {
   [[ $- == *e* ]] || exit 1
   ! shopt -q nullglob || exit 1
 }
-```
-
-```console requires=bashx
-$ bashq check --rule option-not-restored cases.test.sh
-✓ No issues (1 file, 2 functions)
-$ bash cases.test.sh >out.txt; echo "exit status: $?"; grep -o 'All 2 tests passed' out.txt
-exit status: 0
-All 2 tests passed
 ```
 
 ## Resources

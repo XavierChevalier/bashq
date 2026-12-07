@@ -34,6 +34,8 @@ echo "carried on after false"
 SH
 )"
   cd "$(test::tmp_dir)"
+  # The probe asks a closed port of 127.0.0.1, with no proxy in the way.
+  unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
 }
 
 test_bashq_reports_set_plus_e_not_undone() {

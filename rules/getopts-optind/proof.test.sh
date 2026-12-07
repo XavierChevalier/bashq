@@ -138,4 +138,5 @@ SH
   proof::silent getopts-optind "${file}"
   capture bash "${file}"
   assert "${STDOUT}" == $'parse_own: $1=-v\nparse_shared: $1=file'
+  assert "${STDERR}" contains "shift" # own's OPTIND is still empty: shift -1 fails
 }

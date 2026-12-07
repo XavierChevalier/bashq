@@ -19,7 +19,9 @@ the path from the current directory: run from another directory that has a
 
 ### Noncompliant code example
 
-```bash file=project/deploy.sh
+`project/deploy.sh`:
+
+```bash
 #!/usr/bin/env bash
 set -e
 source "${BASH_SOURCE%/*}/lib/log.sh"
@@ -28,37 +30,17 @@ echo "deployed"
 ```
 
 `project/lib/log.sh` does not exist. With `set -e` the script stops at the
-`source`; without it, it goes on, fails at the call, and reports success:
+`source`, with `No such file or directory` and status 1; without it, it goes
+on, fails at the call of `log::info` with `command not found`, prints
+`deployed`, and reports success.
 
-```console
-$ bashq check --rule source-not-found project/deploy.sh
+```text
 project/deploy.sh:3:1 warning lib/log.sh is sourced from the script's directory but does not exist: the script fails at this line; fix the path [source-not-found]
-
-✗ 1 issue: source-not-found 1 (1 file, 0 functions)
-$ bash project/deploy.sh; echo "exit status: $?"
-project/deploy.sh: line 3: project/lib/log.sh: No such file or directory
-exit status: 1
-$ sed '/^set -e$/d' project/deploy.sh >project/no-errexit.sh
-$ bash project/no-errexit.sh; echo "exit status: $?"
-project/no-errexit.sh: line 2: project/lib/log.sh: No such file or directory
-project/no-errexit.sh: line 3: log::info: command not found
-deployed
-exit status: 0
 ```
 
 ShellCheck reports the missing file as it reports any file it does not
-follow, at info level, and `-S warning` hides it:
-
-```console requires=shellcheck
-$ cd project
-$ shellcheck -f gcc deploy.sh
-deploy.sh:3:…: note: Not following: ./lib/log.sh … [SC1091]
-$ shellcheck -f gcc -x deploy.sh
-deploy.sh:3:…: note: Not following: ./lib/log.sh…does not exist… [SC1091]
-$ shellcheck -x -S warning deploy.sh; echo "exit status: $?"
-exit status: 0
-$ cd ..
-```
+follow: SC1091 `Not following: ./lib/log.sh`, at info level, with or
+without `-x`, and `-S warning` hides it.
 
 ## How to fix it
 
@@ -67,7 +49,9 @@ purpose, test it first.
 
 ### Compliant solution
 
-```bash file=project/deploy.sh
+`project/deploy.sh`:
+
+```bash
 #!/usr/bin/env bash
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -79,18 +63,13 @@ log::info "deploying"
 echo "deployed"
 ```
 
-```bash file=project/lib/log.sh
+and `project/lib/log.sh`, committed:
+
+```bash
 log::info() { echo "info: $*"; }
 ```
 
-```console
-$ bashq check --rule source-not-found project/deploy.sh
-✓ No issues (1 file, 0 functions)
-$ bash project/deploy.sh; echo "exit status: $?"
-info: deploying
-deployed
-exit status: 0
-```
+The script logs and deploys; with no `config.sh`, it skips it.
 
 ## What bashq reports
 
@@ -109,39 +88,18 @@ that sources it: `$0` is followed only in a file with one. The finding is
 on the `source` command; the path it shows is relative to the script's
 directory.
 
-```bash file=project/lib/where.sh
-echo "\$0=${0##*/} BASH_SOURCE=${BASH_SOURCE[0]##*/}"
-```
+In `project/lib/where.sh`, sourced by `project/main.sh` with
+`source "${BASH_SOURCE%/*}/lib/where.sh"`, `$0` names `main.sh`, and
+only `BASH_SOURCE` names `where.sh`.
 
-```bash file=project/main.sh
-#!/usr/bin/env bash
-source "${BASH_SOURCE%/*}/lib/where.sh"
-```
+`source … || exit 1` still stops the script, with status 1: it is
+reported. `|| true` goes on, even with `set -e`, and is not. Here only
+`lib/a.sh` is reported:
 
-```console
-$ bash project/main.sh
-$0=main.sh BASH_SOURCE=where.sh
-```
-
-`source … || exit 1` still stops the script: it is reported. `|| true`
-goes on, and is not:
-
-```bash file=handled/deploy.sh
+```bash
 #!/usr/bin/env bash
 source "${BASH_SOURCE%/*}/lib/a.sh" || exit 1
 source "${BASH_SOURCE%/*}/lib/b.sh" || true
-```
-
-```console
-$ bashq check --rule source-not-found handled/deploy.sh
-handled/deploy.sh:2:1 warning lib/a.sh is sourced from the script's directory but does not exist: the script fails at this line; fix the path [source-not-found]
-
-✗ 1 issue: source-not-found 1 (1 file, 0 functions)
-$ bash -c 'source ./missing.sh || exit 1; echo "went on"' 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -e; source ./missing.sh || true; echo "went on"' 2>/dev/null; echo "exit status: $?"
-went on
-exit status: 0
 ```
 
 ## What is not reported
@@ -174,53 +132,19 @@ exit status: 0
   file in an empty directory (a submodule not checked out).
 
 `2>/dev/null` only hides the message: with `set -e`, the script stops,
-silently:
+silently, with status 1.
 
-```console
-$ bash -c 'set -e; source ./missing.sh 2>/dev/null; echo "went on"'; echo "exit status: $?"
-exit status: 1
-```
-
-A relative path is read from the current directory, not the script's:
-
-```bash file=project/run.sh
-#!/usr/bin/env bash
-source lib/log.sh
-```
-
-```console
-$ mkdir -p elsewhere/lib && echo 'echo "from the current directory"' >elsewhere/lib/log.sh
-$ cd elsewhere && bash ../project/run.sh; cd ..
-from the current directory
-```
+A relative path, `source lib/log.sh`, is read from the current directory,
+not the script's: run from `elsewhere/`, `project/run.sh` sources
+`elsewhere/lib/log.sh`.
 
 A script run through a symlink sources from the directory of the link:
-
-```bash file=project/tool.sh
-#!/usr/bin/env bash
-source "${BASH_SOURCE%/*}/lib/log.sh"
-log::info "from the project"
-```
-
-```console
-$ mkdir -p bin/lib && echo 'log::info() { echo "bin lib: $*"; }' >bin/lib/log.sh
-$ ln -s ../project/tool.sh bin/tool && bash bin/tool
-bin lib: from the project
-```
+with `bin/tool` a link to `project/tool.sh`, `bash bin/tool` sources
+`bin/lib/log.sh`, not `project/lib/log.sh`.
 
 ShellCheck `-x` resolves the path from the current directory: run from a
 directory with a `lib/log.sh`, it finds nothing wrong in a script whose
-own `lib/log.sh` is missing:
-
-```bash file=missing/run.sh
-#!/usr/bin/env bash
-source "${BASH_SOURCE%/*}/lib/log.sh"
-```
-
-```console requires=shellcheck
-$ cd elsewhere && shellcheck -x ../missing/run.sh; echo "exit status: $?"; cd ..
-exit status: 0
-```
+own `lib/log.sh` is missing.
 
 ## Resources
 

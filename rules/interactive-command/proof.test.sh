@@ -76,7 +76,9 @@ open("port.tmp", "w").write(str(s.server_address[1]))
 __import__("os").rename("port.tmp", "port")
 s.serve_forever()
 PY
-  python3 api.py &
+  unset DOCKER_HTTPS_PROXY DOCKER_CONFIG DOCKER_CONTEXT
+  unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
+  python3 api.py >/dev/null 2>&1 &
   API_PID=$!
   local i
   for ((i = 0; i < 50; i++)); do [[ -f port ]] && break; sleep 0.1; done
@@ -135,6 +137,7 @@ test_apt_get_asks_only_when_it_installs_more_than_the_packages_named() {
   proof::requires apt-get
   _apt_repo
   capture apt-get install beta # no dependency: straight to the download
+  assert "${STATUS}" == 100 # the download fails: no .deb here
   assert "${STDOUT}" !contains "Do you want to continue?"
   assert "${STDERR}" contains "Failed to fetch"
 }
@@ -147,6 +150,7 @@ test_y_qq_s_and_a_pipe_answer_apt_get() {
     # shellcheck disable=SC2086 # -q -q is two words
     capture apt-get install ${opt} alpha
     echo "option: ${opt}"
+    assert "${STATUS}" == 100
     assert "${STDOUT}" !contains "Do you want to continue?"
     assert "${STDERR}" contains "Failed to fetch" # past the question: no .deb here
   done
@@ -154,6 +158,7 @@ test_y_qq_s_and_a_pipe_answer_apt_get() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" contains "Inst alpha"
   capture bash -c 'yes | apt-get install alpha'
+  assert "${STATUS}" == 100
   assert "${STDOUT}" contains "Do you want to continue? [Y/n] "
   assert "${STDOUT}" !contains "Abort."
   assert "${STDERR}" contains "Failed to fetch"
@@ -165,11 +170,19 @@ test_docker_it_refuses_to_start_without_a_terminal() {
   capture docker exec -it db psql -U app -c 'select 1'
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "TTY"
+  assert api.log !has "POST" # it never asks the daemon to run the command
   echo 'select 1;' >dump.sql
   capture bash -c 'docker run -it postgres psql <dump.sql'
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "TTY"
-  assert api.log !has "containers/create"
+  assert api.log !has "POST"
+}
+
+test_docker_exec_without_it_asks_the_daemon_to_run_the_command() {
+  proof::requires docker python3
+  _docker_api
+  capture docker exec db psql -U app -c 'select 1'
+  assert api.log has "POST /v1.43/containers/db/exec"
 }
 
 test_docker_with_t_or_i_alone_starts() {
@@ -180,6 +193,12 @@ test_docker_with_t_or_i_alone_starts() {
   : >api.log
   capture docker run -t alpine true
   assert api.log has "POST /v1.43/containers/create"
+  : >api.log
+  capture docker exec -i db true
+  assert api.log has "POST /v1.43/containers/db/exec"
+  : >api.log
+  capture docker exec -t db true
+  assert api.log has "POST /v1.43/containers/db/exec"
 }
 
 test_git_commit_finds_no_editor_without_a_terminal() {

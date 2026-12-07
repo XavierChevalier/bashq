@@ -65,6 +65,7 @@ test_a_break_in_a_subshell_leaves_no_loop_and_bash_goes_on() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == $'after 1\nafter 2\nafter 3'
   assert "${STDERR}" contains "break: only meaningful in a \`for', \`while', or \`until' loop"
+  assert "$(grep -c 'only meaningful in a' <<<"${STDERR}")" == 3 # once a turn
 }
 
 test_a_break_in_a_pipeline_leaves_no_loop_without_a_word() {

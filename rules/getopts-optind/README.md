@@ -16,7 +16,9 @@ reads its operands as options: after `f -v`, `f -v` sees no `-v`, and after
 
 ### Noncompliant code example
 
-```bash file=lib/log.sh
+In `lib/log.sh`:
+
+```bash
 log::say() {
   local opt newline=1
   while getopts 'n' opt; do
@@ -31,35 +33,17 @@ log::say() {
 }
 ```
 
-Both calls ask for no newline; the second one does not see its `-n`, and
-prints one:
+In `log::say -n hello; log::say -n world`, both calls ask for no newline.
+The first leaves `OPTIND` at 2, past its `-n`; the second starts there, at
+`world`, so it never sees its own `-n`, and prints a newline after `world`.
 
-```console
-$ bashq check --rule getopts-optind lib/log.sh
+```text
 lib/log.sh:3:9 warning getopts in log::say without local OPTIND: the next call of log::say starts where this one stopped, and ignores its options; add local OPTIND at the top of log::say [getopts-optind]
-
-✗ 1 issue: getopts-optind 1 (1 file, 1 function)
-$ bash -c 'source lib/log.sh; log::say -n hello; log::say -n world; echo "|" >&2'
-helloworld
-|
 ```
 
-An operand after the options of one call shifts the next call too: it
-takes `-b` for an option of `f file -b`.
-
-```console
-$ bash -c '
-> f() {
->   local opt
->   while getopts "ab" opt; do echo "option -$opt"; done
-> }
-> f -a file
-> echo "--- f file -b"
-> f file -b'
-option -a
---- f file -b
-option -b
-```
+An operand after the options of one call shifts the next call too: in a
+function `f` that runs `while getopts "ab" opt`, after `f -a file`, the call
+`f file -b` starts at its second argument and takes `-b` for an option.
 
 ## How to fix it
 
@@ -69,7 +53,7 @@ function returns.
 
 ### Compliant solution
 
-```bash file=lib/log.sh
+```bash
 log::say() {
   local OPTIND opt newline=1
   while getopts 'n' opt; do
@@ -84,26 +68,9 @@ log::say() {
 }
 ```
 
-Neither call prints a newline now:
-
-```console
-$ bashq check --rule getopts-optind lib/log.sh
-✓ No issues (1 file, 1 function)
-$ bash -c 'source lib/log.sh; log::say -n hello; log::say -n world; echo "|" >&2'
-helloworld|
-```
-
-The caller's `OPTIND` is back when the function returns:
-
-```console
-$ bash -c '
-> f() { local OPTIND opt; while getopts "v" opt; do :; done; echo "inside: $OPTIND"; }
-> OPTIND=5
-> f -v x
-> echo "after: $OPTIND"'
-inside: 2
-after: 5
-```
+Each call parses its own options now, and neither prints a newline. The
+caller's `OPTIND` is back when the function returns: a caller at `OPTIND=5`
+still reads 5 after a call that moved the function's own `OPTIND` to 2.
 
 ## What bashq reports
 
@@ -115,21 +82,9 @@ resets `OPTIND`, before or after the `getopts`:
   `declare OPTIND`, `typeset OPTIND`;
 - an assignment, `OPTIND=1` or `(( OPTIND = 1 ))`, or `unset OPTIND`. One
   after the loop counts too, though a `return` before it skips it, and
-  leaves `OPTIND` moved:
-
-```console
-$ bash -c '
-> f() {
->   local opt
->   while getopts "v" opt; do
->     case $opt in v) return 0 ;; esac
->   done
->   OPTIND=1
-> }
-> f -v
-> echo "OPTIND=$OPTIND"'
-OPTIND=2
-```
+  leaves `OPTIND` moved: with `case $opt in v) return 0 ;; esac` in the
+  loop, `f -v` returns with `OPTIND` at 2, before the `OPTIND=1` after the
+  loop runs.
 
 ## What is not reported
 
@@ -146,9 +101,10 @@ OPTIND=2
   defined for [`library-side-effects`](../library-side-effects/README.md), a call from
   the top level does not count: other files call its functions too.
 
-A function whose body is a subshell parses every call:
+A function whose body is a subshell parses every call: each `f -v` here
+sees its `-v`.
 
-```bash file=sub.sh
+```bash
 #!/usr/bin/env bash
 f() (
   while getopts 'v' opt; do echo "option -$opt"; done
@@ -157,21 +113,14 @@ f -v
 f -v
 ```
 
-```console
-$ bashq check --rule getopts-optind sub.sh
-✓ No issues (1 file, 1 function)
-$ bash sub.sh
-option -v
-option -v
-```
-
 A parser called once from a function that declares `local OPTIND`, to read
 it after (`shift $((OPTIND - 1))`), must not declare it itself: that is why
 it is not reported. With a `local OPTIND` of its own, the parser leaves the
 caller's alone: still empty, so `shift $((OPTIND - 1))` shifts by -1, which
-fails, and `$1` is still the option.
+fails, and `$1` is still the option. Below, `own -v file` prints
+`parse_own: $1=-v`, and `shared -v file` prints `parse_shared: $1=file`.
 
-```bash file=parse.sh
+```bash
 #!/usr/bin/env bash
 parse_own() {
   local OPTIND opt
@@ -195,14 +144,6 @@ shared() {
 }
 own -v file
 shared -v file
-```
-
-```console
-$ bashq check --rule getopts-optind parse.sh
-✓ No issues (1 file, 4 functions)
-$ bash parse.sh 2>/dev/null
-parse_own: $1=-v
-parse_shared: $1=file
 ```
 
 ## Resources

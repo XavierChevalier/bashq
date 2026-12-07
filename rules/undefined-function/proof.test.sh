@@ -64,6 +64,7 @@ test_the_script_runs_until_the_branch_that_calls_it() {
 
 test_the_call_fails_with_command_not_found_status_127() {
   capture bash "${BAD}" --switch
+  assert "${STATUS}" == 0 # the script goes on as if it had switched
   assert "${STDOUT}" == $'uploaded\ndone'
   assert "${STDERR}" contains "deploy::swtich: command not found"
   capture bash -c 'source "$1"; deploy::swtich v2' _ "${LIB}"
@@ -76,7 +77,7 @@ test_the_corrected_name_runs_and_the_tested_hook_is_skipped() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == $'uploaded\nswitched to v2\ndone'
   capture bash -c 'deploy::post_hook() { echo "hook ran"; }; source "$1" --switch' _ "${FIXED}"
-  assert "${STDOUT}" contains "hook ran"
+  assert "${STDOUT}" == $'uploaded\nswitched to v2\nhook ran\ndone'
 }
 
 test_no_program_on_the_path_has_a_double_colon() {

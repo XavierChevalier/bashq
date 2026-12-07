@@ -45,11 +45,12 @@ h.func.log_message = lambda *a: None
 s = http.server.HTTPServer(("127.0.0.1", 0), h)
 open("port.tmp", "w").write(str(s.server_address[1]))
 os.rename("port.tmp", "port")
-s.serve_forever()' &
+s.serve_forever()' >/dev/null 2>&1 &
   SERVER_PID=$!
   local i
   for ((i = 0; i < 50; i++)); do [[ -f port ]] && break; sleep 0.1; done
   export BASE_URL="http://127.0.0.1:$(<port)"
+  unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
   export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
   cd run
 }
@@ -72,7 +73,7 @@ test_the_digest_in_the_script_stops_the_tampered_download() {
   _serve
   capture bash "${FIXED}"
   assert "${STATUS}" == 1
-  assert "${STDERR}" contains "WARNING: 1 computed checksum did NOT match"
+  assert "${STDOUT}" == "install.sh: FAILED"
   assert pwned !exists
 }
 
@@ -91,7 +92,8 @@ test_a_failed_check_without_exit_does_not_stop_the_script() {
   sed 's/ || exit 1$//' "${FIXED}" >get.sh
   proof::silent download-without-checksum get.sh
   capture bash get.sh
-  assert "${STDERR}" contains "did NOT match"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == $'install.sh: FAILED\ninstalled'
   assert pwned exists
 }
 
@@ -108,6 +110,7 @@ sha256sum -c SHA256SUMS
 bash install-1.2.0.sh
 SH
 )"
+  proof::silent download-without-checksum "${file}"
   capture bash "${file}"
   assert "${STATUS}" == 0
   assert "${STDOUT}" == $'install-1.2.0.sh: OK\ninstalled'
