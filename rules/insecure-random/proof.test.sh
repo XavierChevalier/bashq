@@ -58,6 +58,20 @@ token="$(echo $RANDOM | md5sum | cut -c1-32)"
 EOF
 }
 
+test_bashq_tells_a_secret_a_temporary_name_and_a_hash_apart() {
+  local file
+  file="$(printf '%s\n' 'session_id=$RANDOM' 'echo data >"/tmp/build.$RANDOM"' 'work="/var/tmp/job-${RANDOM}"' \
+    'token="$(echo $RANDOM | md5sum | cut -c1-32)"' | proof::write forms.sh)"
+  proof::check insecure-random "${file}"
+  assert "$(grep -c '\[insecure-random\]' <<<"${STDOUT}")" -eq 5
+  assert "${STDOUT}" contains "forms.sh:1:1 warning \$RANDOM makes session_id: 32768 values, guessable; read /dev/urandom (openssl rand -hex 32)"
+  assert "${STDOUT}" contains "forms.sh:2:12 warning \$RANDOM names a temporary file another user can guess and create first: make it with mktemp"
+  assert "${STDOUT}" contains "forms.sh:3:6 warning \$RANDOM names a temporary file another user can guess and create first"
+  # The hashed token: one finding for the secret, one for the hash.
+  assert "${STDOUT}" contains "forms.sh:4:1 warning \$RANDOM makes token: 32768 values"
+  assert "${STDOUT}" contains "forms.sh:4:10 warning hashing \$RANDOM does not make it less guessable: 32768 values; read /dev/urandom (openssl rand -hex 32)"
+}
+
 test_bashq_does_not_report_jitter_or_srandom() {
   local file
   file="$(printf '%s\n' 'sleep $((RANDOM % 5))' 'port=$((20000 + RANDOM % 1000))' 'token="$SRANDOM$SRANDOM"' | proof::write silent.sh)"
@@ -126,8 +140,10 @@ print(sum(hashlib.md5(b"%d\n" % i).hexdigest() == sys.argv[1] for i in range(327
 
 test_srandom_reads_the_kernels_generator() {
   proof::requires strace
-  capture strace -f -e trace=getrandom bash -c 'echo "${SRANDOM}"'
-  assert "${STDERR}" contains "getrandom("
+  local without with
+  without="$(strace -f -e trace=getrandom bash -c ':' 2>&1 >/dev/null | grep -c '^getrandom(' || true)"
+  with="$(strace -f -e trace=getrandom bash -c ': "${SRANDOM}"' 2>&1 >/dev/null | grep -c '^getrandom(' || true)"
+  assert "${with}" -gt "${without}"
 }
 
 test_srandom_goes_past_32767_and_a_seed_does_not_replay_it() {

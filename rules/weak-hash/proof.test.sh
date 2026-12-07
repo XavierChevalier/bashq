@@ -86,6 +86,29 @@ curl -fsSLO https://example.com/app && openssl md5 app
 EOF
 }
 
+test_bashq_reports_the_command_that_hashes_once_each() {
+  local file
+  file="$(printf '%s\n' 'sha1sum --check app.sha1' 'shasum -c app.sha1' 'shasum -a 1 -c app.sha1' \
+    'curl -fsSLO https://example.com/app && md5 app' 'wget https://example.com/app && openssl dgst -sha1 app' \
+    'curl -fsSLO https://example.com/app && openssl md5 app' | proof::write forms.sh)"
+  proof::check weak-hash "${file}"
+  assert "$(grep -c '\[weak-hash\]' <<<"${STDOUT}")" -eq 6
+  assert "${STDOUT}" contains "forms.sh:2:1 warning sha1 is broken"
+  assert "${STDOUT}" contains "forms.sh:4:40 warning md5 is broken"
+  assert "${STDOUT}" contains "forms.sh:5:33 warning sha1 is broken"
+  assert "${STDOUT}" contains "forms.sh:6:40 warning md5 is broken"
+}
+
+test_bashq_reports_the_local_md5_in_a_file_that_downloads() {
+  local file
+  file="$(printf '%s\n' 'curl -fsSLO https://example.com/app' 'sha256sum -c app.sha256' 'shasum -a 256 -c app.sha256' \
+    'openssl dgst -sha256 app' '[[ "$(md5sum <app.conf)" == "$(cat app.conf.md5)" ]] || echo "app.conf was edited"' \
+    | proof::write both.sh)"
+  proof::check weak-hash "${file}"
+  assert "$(grep -c '\[weak-hash\]' <<<"${STDOUT}")" -eq 1
+  assert "${STDOUT}" contains "both.sh:5:7 warning md5 is broken"
+}
+
 test_bashq_does_not_report_a_local_change_or_sha256() {
   local file
   file="$(printf '%s\n' '[[ "$(md5sum <app.conf)" == "$(cat app.conf.md5)" ]] || echo "app.conf was edited"' \
@@ -97,8 +120,10 @@ test_bashq_does_not_report_a_local_change_or_sha256() {
 }
 
 test_two_different_files_have_the_same_md5() {
-  assert "$(cmp published/tool.bin attacker/tool.bin || true)" contains "differ"
+  capture cmp -s published/tool.bin attacker/tool.bin
+  assert "${STATUS}" == 1
   assert "$(md5sum <published/tool.bin)" == "$(md5sum <attacker/tool.bin)"
+  assert "$(md5sum <attacker/tool.bin | cut -d' ' -f1)" == "fd3e0a7ffabc79d0c9c01fb54ba37aad"
 }
 
 test_md5sum_c_passes_on_the_attackers_file() {
@@ -106,7 +131,8 @@ test_md5sum_c_passes_on_the_attackers_file() {
   capture bash "${BAD}"
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "tool.bin: OK"
-  assert "$(cmp tool.bin published/tool.bin || true)" contains "differ"
+  capture cmp -s tool.bin published/tool.bin
+  assert "${STATUS}" == 1
 }
 
 test_sha256sum_c_fails_on_the_attackers_file() {

@@ -108,6 +108,16 @@ sudo ssh -o StrictHostKeyChecking=no host true
 EOF
 }
 
+test_bashq_reports_one_finding_per_command() {
+  local file
+  file="$(printf '%s\n' 'ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null host true' \
+    'scp -o StrictHostKeyChecking=off app.tar.gz deploy@host:/srv' | proof::write one.sh)"
+  proof::check host-key-verification-disabled "${file}"
+  assert "$(grep -c '\[host-key-verification-disabled\]' <<<"${STDOUT}")" -eq 2
+  assert "${STDOUT}" contains "one.sh:1:8 error StrictHostKeyChecking=no"
+  assert "${STDOUT}" contains "one.sh:2:8 error StrictHostKeyChecking=off"
+}
+
 test_bashq_does_not_report_accept_new_or_yes() {
   local file
   file="$(printf '%s\n' 'ssh -o StrictHostKeyChecking=accept-new host true' \
@@ -137,7 +147,7 @@ test_known_hosts_in_dev_null_with_accept_new_trusts_every_new_key() {
   local run
   for run in 1 2; do
     rm "${SSH_DIR}/impostor_key"*
-    ssh-keygen -q -t ed25519 -N '' -f "${SSH_DIR}/impostor_key"
+  ssh-keygen -q -t ed25519 -N '' -f "${SSH_DIR}/impostor_key"
     capture ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null deploy.example.com "connection ${run}"
     assert "${STATUS}" == 0
     assert "${STDOUT}" == "impostor ran: connection ${run}"
@@ -162,6 +172,15 @@ test_checking_on_refuses_an_unknown_host() {
   assert "${SSH_DIR}/impostor.log" !exists
 }
 
+test_checking_on_refuses_a_changed_key() {
+  _hostkey::setup
+  _hostkey::known real_key
+  capture bash "${FIXED}"
+  assert "${STATUS}" == 255
+  assert "${STDERR}" contains "REMOTE HOST IDENTIFICATION HAS CHANGED"
+  assert "${SSH_DIR}/impostor.log" !exists
+}
+
 test_strict_host_key_checking_yes_refuses_an_unknown_host() {
   _hostkey::setup
   capture ssh -o StrictHostKeyChecking=yes deploy.example.com 'echo release started'
@@ -176,7 +195,7 @@ test_accept_new_trusts_the_first_key_then_rejects_a_changed_one() {
   assert "${STATUS}" == 0
   assert "${SSH_DIR}/known_hosts" has "deploy.example.com ssh-ed25519"
   rm "${SSH_DIR}/impostor_key"*
-    ssh-keygen -q -t ed25519 -N '' -f "${SSH_DIR}/impostor_key"
+  ssh-keygen -q -t ed25519 -N '' -f "${SSH_DIR}/impostor_key"
   capture ssh -o StrictHostKeyChecking=accept-new deploy.example.com second
   assert "${STATUS}" == 255
   assert "${STDERR}" contains "REMOTE HOST IDENTIFICATION HAS CHANGED"
@@ -188,7 +207,7 @@ test_a_key_recorded_with_ssh_keyscan_lets_the_host_in_and_keeps_the_impostor_out
   proof::requires ssh-keyscan python3
   local port
   port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-  bash "${SSH_DIR}/serve.sh" "${SSH_DIR}/real.conf" -D -p "${port}" -o ListenAddress=127.0.0.1 -E "${SSH_DIR}/real.log" &
+  bash "${SSH_DIR}/serve.sh" "${SSH_DIR}/real.conf" -D -p "${port}" -o ListenAddress=127.0.0.1 -E "${SSH_DIR}/real.log" >/dev/null 2>&1 &
   SSHD_PID=$!
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     ssh-keyscan -t ed25519 -p "${port}" 127.0.0.1 >"${SSH_DIR}/known_hosts" 2>/dev/null || true

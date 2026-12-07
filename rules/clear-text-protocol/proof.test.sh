@@ -84,7 +84,7 @@ while True:
         pass
     c.close()
 PY
-  python3 server.py "$1" &
+  python3 server.py "$1" >/dev/null 2>&1 &
   SERVER_PID=$!
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     [[ -s port ]] && break
@@ -119,6 +119,18 @@ curl -fsS "http://${host}:8080/health"
 telnet switch.example.com
 rcp backup.tar.gz host:/srv
 EOF
+}
+
+test_bashq_names_the_encrypted_protocol_to_use_instead() {
+  local file
+  file="$(printf '%s\n' 'wget ftp://mirror.example.com/pub/tool.tar.gz' 'git clone http://git.example.com/app.git' \
+    'telnet switch.example.com' 'rcp backup.tar.gz host:/srv' | proof::write names.sh)"
+  proof::check clear-text-protocol "${file}"
+  assert "$(grep -c '\[clear-text-protocol\]' <<<"${STDOUT}")" -eq 4
+  assert "${STDOUT}" contains "names.sh:1:6 warning ftp:// sends and receives in clear text: anyone on the network can read or change it; use sftp or https"
+  assert "${STDOUT}" contains "names.sh:2:11 warning http:// sends and receives in clear text: anyone on the network can read or change it; use https"
+  assert "${STDOUT}" contains "names.sh:3:1 warning telnet sends and receives in clear text, passwords included: use ssh"
+  assert "${STDOUT}" contains "names.sh:4:1 warning rcp sends and receives in clear text, passwords included: use scp"
 }
 
 test_bashq_does_not_report_this_machine_or_text() {
@@ -157,7 +169,7 @@ test_over_https_it_reads_neither_and_cannot_answer() {
   capture bash "${FIXED}"
   assert "${STATUS}" != 0
   assert install.sh !exists
-  assert wire.log exists
+  assert "$(wc -c <wire.log)" -gt 0
   assert wire.log !has "install.sh"
   assert wire.log !has "$(printf deploy:hunter2 | base64)"
   assert wire.log !has "hunter2"
@@ -174,6 +186,7 @@ test_telnet_sends_what_is_typed_as_it_is() {
   proof::requires telnet
   _clear::server raw
   capture bash -c '{ printf "deploy\nhunter2\n"; sleep 0.3; } | telnet 127.0.0.1 "$1"' _ "${PORT}"
+  assert wire.log has "deploy"
   assert wire.log has "hunter2"
 }
 

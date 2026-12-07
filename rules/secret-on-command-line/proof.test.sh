@@ -70,7 +70,7 @@ while True:
         pass
     c.close()
 PY
-  python3 server.py &
+  python3 server.py >/dev/null 2>&1 &
   SERVER_PID=$!
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     [[ -s port ]] && break
@@ -121,6 +121,33 @@ openssl enc -aes-256-cbc -pbkdf2 -pass "pass:${PASSPHRASE}" -in a -out b
 git clone "https://bot:${TOKEN}@github.com/acme/app.git"
 psql "postgresql://app:${PGPASS}@db/app"
 EOF
+}
+
+test_bashq_names_the_safe_way_of_each_tool() {
+  local file
+  file="$(proof::write forms.sh <<'SH'
+mysqldump --password="${DB_PASSWORD}" app >backup.sql
+mysql -p"${DB_PASSWORD}" app
+curl -u "deploy:${PASSWORD}" https://api.example.com
+sshpass -p "${PASSWORD}" ssh host
+wget --http-password="${PASSWORD}" https://example.com/file
+docker login -p "${TOKEN}" registry.example.com
+htpasswd -b .htpasswd admin "${PASSWORD}"
+openssl enc -aes-256-cbc -pbkdf2 -pass "pass:${PASSPHRASE}" -in a -out b
+psql "postgresql://app:${PGPASS}@db/app"
+SH
+)"
+  proof::check secret-on-command-line "${file}"
+  assert "$(grep -c '\[secret-on-command-line\]' <<<"${STDOUT}")" -eq 9
+  assert "${STDOUT}" contains "forms.sh:1:11 error mysqldump --password puts a secret on the command line, where any user can read it with ps: set MYSQL_PWD or use --defaults-extra-file"
+  assert "${STDOUT}" contains "forms.sh:2:7 error mysql -p puts a secret on the command line, where any user can read it with ps: set MYSQL_PWD or use --defaults-extra-file"
+  assert "${STDOUT}" contains "forms.sh:3:6 error curl -u user:password puts a secret on the command line, where any user can read it with ps: put it in a .netrc file (--netrc-file) or a config file (-K)"
+  assert "${STDOUT}" contains "forms.sh:4:9 error sshpass -p puts a secret on the command line, where any user can read it with ps: use sshpass -e (SSHPASS) or -f file"
+  assert "${STDOUT}" contains "forms.sh:5:6 error wget --http-password puts a secret on the command line, where any user can read it with ps: put it in a .netrc or .wgetrc file, or use --ask-password"
+  assert "${STDOUT}" contains "forms.sh:6:14 error docker login -p puts a secret on the command line, where any user can read it with ps: pipe it to --password-stdin"
+  assert "${STDOUT}" contains "forms.sh:7:10 error htpasswd -b puts a secret on the command line, where any user can read it with ps: use htpasswd -i, which reads it on standard input"
+  assert "${STDOUT}" contains "forms.sh:8:40 error openssl pass: puts a secret on the command line, where any user can read it with ps: use -pass env:VAR or -pass file:path"
+  assert "${STDOUT}" contains "forms.sh:9:6 error a URL with a password puts a secret on the command line, where any user can read it with ps: give the password through the tool's own variable or file (.netrc, .pgpass, a git credential helper)"
 }
 
 test_bashq_does_not_report_prompts_ports_or_literal_secrets() {

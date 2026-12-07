@@ -114,6 +114,30 @@ printf '%s\n' *.log | xargs -I{} sh -c 'gzip "{}"'
 EOF
 }
 
+test_bashq_reports_one_finding_per_command_at_the_command_that_runs_the_code() {
+  local file
+  file="$(proof::write forms.sh <<'SH'
+ssh -p 2222 -i key -o BatchMode=yes -l app "$host" "rm -rf $dir"
+su app -c "deploy $version"
+su app --command="deploy $version"
+docker exec web sh -c "rm -rf $dir"
+kubectl exec web -- bash -c "rm -rf $dir"
+printf '%s\n' "$@" | xargs sh -c "gzip $level"
+find . -name '*.log' -exec sh -c 'gzip "{}"' \;
+printf '%s\n' *.log | xargs -I{} sh -c 'gzip "{}"'
+SH
+)"
+  proof::check remote-dynamic-code "${file}"
+  assert "$(grep -c '\[remote-dynamic-code\]' <<<"${STDOUT}")" -eq 8
+  assert "${STDOUT}" contains "forms.sh:2:1 warning su -c runs a string built at run time as another user"
+  assert "${STDOUT}" contains "forms.sh:3:1 warning su -c runs a string built at run time as another user"
+  assert "${STDOUT}" contains "forms.sh:4:1 warning docker runs sh -c on a string built at run time"
+  assert "${STDOUT}" contains "forms.sh:5:1 warning kubectl runs bash -c on a string built at run time"
+  assert "${STDOUT}" contains "forms.sh:6:22 warning xargs runs sh -c on a string built at run time"
+  assert "${STDOUT}" contains "forms.sh:7:1 warning find puts each file name inside the code of sh -c"
+  assert "${STDOUT}" contains "forms.sh:8:23 warning xargs puts each file name inside the code of sh -c"
+}
+
 test_bashq_does_not_report_static_code_or_arguments() {
   local file
   file="$(proof::write silent.sh <<'SH'

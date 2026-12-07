@@ -14,16 +14,7 @@ printed, and lands in the CI log.
 
 ### Noncompliant code example
 
-<!--
-npm is a stand-in that does nothing: the page shows what bash prints.
-
-```bash run
-mkdir bin && printf '#!/bin/sh\n' >bin/npm && chmod +x bin/npm
-export PATH="${PWD}/bin:${PATH}" NPM_TOKEN="npm_example4b1e9f"
-```
--->
-
-```bash file=publish.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 set -x
@@ -31,26 +22,14 @@ npm config set //registry.npmjs.org/:_authToken "${NPM_TOKEN}"
 npm publish
 ```
 
-bashq reports the `set -x`, and bash shows why: the token is printed, its
-value expanded, on standard error.
+bashq reports the `set -x`. Bash prints the first `npm` command on
+standard error with its value expanded:
+`+ npm config set //registry.npmjs.org/:_authToken npm_example4b1e9f`.
+An assignment is printed too: `NPM_TOKEN="$(cat token)"` traces
+`+ NPM_TOKEN=npm_example4b1e9f`.
 
-```console
-$ bashq check --rule xtrace-with-secrets publish.sh
+```text
 publish.sh:3:1 warning set -x prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
-
-✗ 1 issue: xtrace-with-secrets 1 (1 file, 0 functions)
-$ bash publish.sh 2>&1 >/dev/null
-+ npm config set //registry.npmjs.org/:_authToken npm_example4b1e9f
-+ npm publish
-```
-
-An assignment is printed too:
-
-```console
-$ echo "npm_example4b1e9f" >token
-$ bash -c 'set -x; NPM_TOKEN="$(cat token)"'
-++ cat token
-+ NPM_TOKEN=npm_example4b1e9f
 ```
 
 ## How to fix it
@@ -60,7 +39,7 @@ Trace only what needs it, and turn tracing off around the secrets with
 
 ### Compliant solution
 
-```bash file=publish.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 set -x
@@ -70,13 +49,7 @@ set -x
 npm publish
 ```
 
-```console
-$ bashq check --rule xtrace-with-secrets publish.sh
-✓ No issues (1 file, 0 functions)
-$ bash publish.sh 2>&1 >/dev/null
-+ set +x
-+ npm publish
-```
+The trace shows `+ set +x` and `+ npm publish`, and not the token.
 
 ## What bashq reports
 
@@ -86,73 +59,57 @@ The file is read in source order. `set -x`, `set -o xtrace` (also grouped:
 variable (named like one, see [`hardcoded-secret`](../hardcoded-secret/README.md)) is
 read or assigned while it is on.
 
-```bash file=xtrace.sh
+```bash
+# xtrace.sh
 set -o xtrace
 npm publish --token "${NPM_TOKEN}"
 ```
 
-```bash file=eux.sh
+```bash
+# eux.sh
 set -eux
 NPM_TOKEN="$(cat token)"
 ```
 
-```bash file=shebang.sh
+`shebang.sh`:
+
+```bash
 #!/bin/bash -x
 npm publish --token "${NPM_TOKEN}"
 ```
 
-```bash file=again.sh
+```bash
+# again.sh: the second set -x is reported
 set -x
 set +x
 set -x
 npm publish --token "${NPM_TOKEN}"
 ```
 
-```console
-$ bashq check --rule xtrace-with-secrets xtrace.sh eux.sh shebang.sh again.sh
-again.sh:3:1 warning set -x prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
-eux.sh:1:1 warning set -x prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
-shebang.sh:1 warning the -x of the shebang prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
-xtrace.sh:1:1 warning set -x prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
-
-✗ 4 issues: xtrace-with-secrets 4 (4 files, 0 functions)
-```
-
 All of them trace the token. `-x` in the shebang counts when the script
 runs as a program, `./shebang.sh`: `bash shebang.sh` reads the shebang as a
-comment.
+comment, and traces nothing. Its finding has a line and no column:
 
-```console
-$ bash xtrace.sh
-+ npm publish --token npm_example4b1e9f
-$ bash -c 'set -eux; : "${NPM_TOKEN}"'
-+ : npm_example4b1e9f
-$ chmod +x shebang.sh && ./shebang.sh
-+ npm publish --token npm_example4b1e9f
-$ bash shebang.sh
+```text
+shebang.sh:1 warning the -x of the shebang prints the commands it runs, NPM_TOKEN included: turn it off (set +x) around the secrets [xtrace-with-secrets]
 ```
 
 ## What is not reported
 
 A secret used between `set +x` (or `set +o xtrace`) and the next `set -x`:
 
-```bash file=off.sh
+```bash
 set -x
 set +o xtrace
 npm publish --token "${NPM_TOKEN}"
 ```
 
-```console
-$ bashq check --rule xtrace-with-secrets off.sh
-✓ No issues (1 file, 0 functions)
-$ bash off.sh
-+ set +o xtrace
-```
+Bash traces `+ set +o xtrace`, then nothing.
 
 Source order is an approximation: a function defined before `set -x` but
 called after it is traced too, and is not reported.
 
-```bash file=late.sh
+```bash
 #!/usr/bin/env bash
 login() {
   npm config set //registry.npmjs.org/:_authToken "${NPM_TOKEN}"
@@ -161,13 +118,8 @@ set -x
 login
 ```
 
-```console
-$ bashq check --rule xtrace-with-secrets late.sh
-✓ No issues (1 file, 1 function)
-$ bash late.sh
-+ login
-+ npm config set //registry.npmjs.org/:_authToken npm_example4b1e9f
-```
+Running it traces `+ login`, then the `npm config set` line with the
+token.
 
 ## Resources
 

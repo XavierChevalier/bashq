@@ -14,37 +14,7 @@ recording of the session.
 
 ### Noncompliant code example
 
-<!--
-screen.py runs a script on a terminal (a pseudo-terminal), types hunter2
-and Enter once the prompt is shown, and prints the screen.
-
-```bash run requires=python3
-cat >screen.py <<'PY'
-import os, pty, select, sys, time
-pid, fd = pty.fork()
-if pid == 0:
-    os.execvp("bash", ["bash", sys.argv[1]])
-screen, typed, deadline = b"", False, time.time() + 5
-while time.time() < deadline:
-    if select.select([fd], [], [], 0.1)[0]:
-        try:
-            data = os.read(fd, 1024)
-        except OSError:
-            break
-        if not data:
-            break
-        screen += data
-    if not typed and screen.endswith(b": "):
-        time.sleep(0.2)
-        os.write(fd, b"hunter2\n")
-        typed = True
-os.waitpid(pid, 0)
-sys.stdout.write(screen.decode().replace("\r", ""))
-PY
-```
--->
-
-```bash file=setup.sh
+```bash
 #!/usr/bin/env bash
 # Writes the database configuration.
 set -euo pipefail
@@ -54,17 +24,11 @@ fi
 echo "connecting"
 ```
 
-bashq reports the `read`, and the screen shows why: the user types
-`hunter2`, and the screen shows it.
+bashq reports the `read`. On a terminal, when the user types `hunter2`,
+the screen shows `Database password: hunter2`.
 
-```console requires=python3
-$ bashq check --rule secret-read-visible setup.sh
+```text
 setup.sh:5:3 warning read shows DB_PASSWORD on the screen as it is typed: use read -s [secret-read-visible]
-
-✗ 1 issue: secret-read-visible 1 (1 file, 0 functions)
-$ python3 screen.py setup.sh
-Database password: hunter2
-connecting
 ```
 
 ## How to fix it
@@ -74,7 +38,7 @@ connecting
 
 ### Compliant solution
 
-```bash file=setup.sh
+```bash
 #!/usr/bin/env bash
 # Writes the database configuration.
 set -euo pipefail
@@ -84,20 +48,9 @@ fi
 echo "connecting"
 ```
 
-```console requires=python3
-$ bashq check --rule secret-read-visible setup.sh
-✓ No issues (1 file, 0 functions)
-$ python3 screen.py setup.sh
-Database password:
-connecting
-```
-
-Without the `echo`, the next output goes on the line of the prompt:
-
-```console requires=python3
-$ sed 's/; echo$//' setup.sh >no-echo.sh && python3 screen.py no-echo.sh
-Database password: connecting
-```
+The screen shows `Database password:`, then `connecting` on the next
+line; the password does not appear. Without the `echo`, the next output
+goes on the line of the prompt: `Database password: connecting`.
 
 ## What bashq reports
 
@@ -105,34 +58,27 @@ Database password: connecting
 named like a secret, or after a prompt that asks for one
 (`-p 'Password: '`, also passphrase, token, secret, API key, PIN).
 
-```bash file=prompts.sh
+```bash
 read -rp 'Password: ' answer
 read -r -p 'API key: ' value
 read -r api_token
 ```
 
-```console
-$ bashq check --rule secret-read-visible prompts.sh
-prompts.sh:1:1 warning read shows the answer to "Password: " on the screen as it is typed: use read -s [secret-read-visible]
-prompts.sh:2:1 warning read shows the answer to "API key: " on the screen as it is typed: use read -s [secret-read-visible]
-prompts.sh:3:1 warning read shows api_token on the screen as it is typed: use read -s [secret-read-visible]
+The finding names the prompt, or the variable:
 
-✗ 3 issues: secret-read-visible 3 (1 file, 0 functions)
+```text
+prompts.sh:1:1 warning read shows the answer to "Password: " on the screen as it is typed: use read -s [secret-read-visible]
+prompts.sh:3:1 warning read shows api_token on the screen as it is typed: use read -s [secret-read-visible]
 ```
 
 ## What is not reported
 
 `read -s`, alone or grouped, and a `read` of a value that is not a secret:
 
-```bash file=silent.sh
+```bash
 read -rsp 'Password: ' answer
 read -srp 'PIN: ' pin
 read -r name
-```
-
-```console
-$ bashq check --rule secret-read-visible silent.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

@@ -76,6 +76,18 @@ sudo chmod 777 /srv/app
 EOF
 }
 
+test_bashq_names_the_command_and_the_mode_and_tells_umask_apart() {
+  local file
+  file="$(printf '%s\n' 'install -m 777 app /usr/local/bin/app' 'mkdir -m 0777 /srv/drop' 'umask 000' \
+    'sudo chmod 777 /srv/app' | proof::write names.sh)"
+  proof::check permissive-permissions "${file}"
+  assert "$(grep -c '\[permissive-permissions\]' <<<"${STDOUT}")" -eq 4
+  assert "${STDOUT}" contains "names.sh:1:1 warning install -m 777 lets any user write: give write to the owner only (755, 644, u+w)"
+  assert "${STDOUT}" contains "names.sh:2:1 warning mkdir -m 0777 lets any user write"
+  assert "${STDOUT}" contains "names.sh:3:1 warning umask 000 lets any user write the files the script creates: use umask 022, or 077 for private files"
+  assert "${STDOUT}" contains "names.sh:4:1 warning chmod 777 lets any user write"
+}
+
 test_bashq_does_not_report_the_owner_the_group_or_a_sticky_directory() {
   local file
   file="$(printf '%s\n' 'chmod 775 dir' 'chmod g+w dir' 'umask 002' 'chmod +w file' \

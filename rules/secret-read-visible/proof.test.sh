@@ -67,6 +67,15 @@ test_bashq_reports_read_without_s() {
   proof::silent secret-read-visible "${FIXED}"
 }
 
+test_bashq_names_the_prompt_or_the_variable() {
+  local file
+  file="$(printf '%s\n' "read -rp 'Password: ' answer" "read -r -p 'API key: ' value" "read -r api_token" | proof::write prompts.sh)"
+  proof::check secret-read-visible "${file}"
+  assert "${STDOUT}" contains 'prompts.sh:1:1 warning read shows the answer to "Password: " on the screen as it is typed: use read -s'
+  assert "${STDOUT}" contains 'prompts.sh:2:1 warning read shows the answer to "API key: " on the screen as it is typed'
+  assert "${STDOUT}" contains 'prompts.sh:3:1 warning read shows api_token on the screen as it is typed'
+}
+
 test_bashq_reports_a_prompt_that_asks_for_a_secret() {
   local file
   file="$(printf '%s\n' "read -rp 'Password: ' answer" "read -r -p 'API key: ' value" "read -r api_token" | proof::write prompts.sh)"
