@@ -285,5 +285,7 @@ func TestCurlWithoutFail(t *testing.T) {
 		{"status checked by hand", "code=$(curl -s -o /dev/null -w '%{http_code}' \"$u\")\n", ""},
 		{"to the terminal", "curl https://example.com\n", ""},
 		{"through sudo", "sudo curl -s -o /usr/local/bin/x \"$u\"\n", "1:(top level)"},
+		{"a bashx mock is not curl", "test_x() {\n  mock curl --stdout ok\n  out=\"$(curl -s https://a)\"\n}\n", ""},
+		{"nor a function of the file", "curl() { echo stub; }\nv=$(curl -s https://a)\n", ""},
 	})
 }

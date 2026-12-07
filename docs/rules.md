@@ -1420,6 +1420,9 @@ not read as options. Not reported: `curl` whose
 status is checked by hand with `-w '%{http_code}'`, and `curl` printing to
 the terminal.
 
+Neither is a `curl` the file replaces: a function of the same name, or a
+bashx mock (`mock curl`, `test::mock_command curl`) in a test file.
+
 **Fix it.** `curl -fsSL "$url" -o app.tgz`.
 
 ## exit-status-lost
@@ -1848,6 +1851,10 @@ Through `sudo`, `env` and the other wrappers it is checked like any other.
 Settings in `~/.curlrc`, `~/.wgetrc` or `~/.ssh/config` cannot be seen
 from the script: they depend on the machine, so bashq asks for the option
 on the command line, where every run gets it.
+
+A command the file replaces, by a function of the same name or a bashx
+mock (`mock ssh`, `test::mock_command curl`), is not the real one and is
+not reported.
 
 **Fix it.** `curl --max-time 30`, `wget --timeout=30`,
 `ssh -o ConnectTimeout=10`, `nc -w 5`, or wrap the command:

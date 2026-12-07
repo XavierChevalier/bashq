@@ -23,6 +23,7 @@ func TestNetworkTimeout(t *testing.T) {
 		{"nc listening waits on purpose", "nc -l 8080\n", ""},
 		{"timeout wrapper", "timeout 10 curl https://x\ntimeout -k 5 30 ssh host true\n", ""},
 		{"through sudo", "sudo curl https://x\n", "1:(top level)"},
+		{"a bashx mock is not the real command", "test_x() {\n  bin=\"$(test::mock_command curl 'echo hi')\"\n  PATH=\"$bin:$PATH\" curl -s url\n  mock ssh --exit 3\n  ssh host true\n}\n", ""},
 		{"rsync to a host", "rsync -a src/ host:dst/\nrsync -a rsync://host/m dst\n", "1:(top level) 2:(top level)"},
 		{"local rsync", "rsync -a src/ dst/\n", ""},
 		{"rsync timeouts", "rsync --timeout=30 -a src/ host:dst/\nrsync -e 'ssh -o ConnectTimeout=5' a host:b\n", ""},

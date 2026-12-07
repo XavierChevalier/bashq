@@ -215,6 +215,31 @@ func command(c *syntax.CallExpr) (string, []*syntax.Word) {
 	return "", nil
 }
 
+// replacedCommands returns the commands a script does not run for real:
+// those it defines as functions (curl() { …; } shadows curl), and in a bashx
+// test file, those it replaces with a mock (mock curl, test::mock_command
+// curl). A rule about how a real command behaves skips them.
+func replacedCommands(tree *syntax.File) map[string]bool {
+	replaced := map[string]bool{}
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.FuncDecl:
+			replaced[n.Name.Value] = true
+		case *syntax.CallExpr:
+			switch name, args := command(n); name {
+			case "mock", "test::mock", "test::mock_command":
+				if len(args) > 0 {
+					if v, ok := static(args[0]); ok {
+						replaced[v] = true
+					}
+				}
+			}
+		}
+		return true
+	})
+	return replaced
+}
+
 var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // lines returns the lines of src, without their line feed.

@@ -1577,6 +1577,7 @@ func logicCurlWithoutFail(in *inspector) {
 	if !in.on("curl-without-fail") {
 		return
 	}
+	replaced := replacedCommands(in.tree)
 	used := map[*syntax.CallExpr]bool{}
 	markAll := func(node syntax.Node) {
 		syntax.Walk(node, func(n syntax.Node) bool {
@@ -1609,7 +1610,7 @@ func logicCurlWithoutFail(in *inspector) {
 			return true
 		}
 		name, args := command(c)
-		if name != "curl" {
+		if name != "curl" || replaced["curl"] {
 			return true
 		}
 		fail, output, statusChecked := logicCurlOptions(args)

@@ -66,6 +66,7 @@ func reliabilityNetworkTimeout(in *inspector) {
 		return
 	}
 	values := reliabilityOptionValues(in.tree)
+	replaced := replacedCommands(in.tree)
 	syntax.Walk(in.tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
@@ -73,7 +74,7 @@ func reliabilityNetworkTimeout(in *inspector) {
 		}
 		name, args := command(c)
 		spec, ok := reliabilityTimeouts[name]
-		if !ok || reliabilityHasTimeout(spec, reliabilityExpand(args, values)) || (spec.remote && !reliabilityRemote(args)) {
+		if !ok || replaced[name] || reliabilityHasTimeout(spec, reliabilityExpand(args, values)) || (spec.remote && !reliabilityRemote(args)) {
 			return true
 		}
 		in.add("network-timeout", c.Pos(), 1, name+" has no timeout: it hangs the script when the other end does not answer; add "+spec.fix)
