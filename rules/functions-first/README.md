@@ -15,7 +15,7 @@ definition cannot call it.
 
 ### Noncompliant code example
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Syncs the build to the server.
 readonly TARGET=/srv/www
@@ -29,19 +29,16 @@ notify() {
 }
 ```
 
-```console
-$ bashq check --rule functions-first sync.sh
+bashq reports both functions, here in `sync.sh`:
+
+```text
 sync.sh:6 note upload is defined after code that runs (line 4): define the functions first, after the constants [functions-first]
 sync.sh:9 note notify is defined after code that runs (line 4): define the functions first, after the constants [functions-first]
-
-✗ 2 issues: functions-first 2 (1 file, 2 functions)
-$ bash sync.sh; echo "exit status: $?"
-syncing to /srv/www
-…upload: command not found
-exit status: 0
 ```
 
-The upload never happens, and the script still exits with 0.
+When bash reaches `upload` on line 5, the function is not defined yet: it
+prints `upload: command not found`, and goes on. The upload never happens,
+and the script still exits with 0.
 
 ## How to fix it
 
@@ -50,7 +47,7 @@ end of the file, ideally in a [`main`](../main-function/README.md) function.
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Syncs the build to the server.
 readonly TARGET=/srv/www
@@ -61,14 +58,7 @@ echo "syncing to ${TARGET}"
 upload
 ```
 
-```console
-$ bashq check --rule functions-first sync.sh
-✓ No issues (1 file, 1 function)
-$ bash sync.sh; echo "exit status: $?"
-syncing to /srv/www
-uploaded
-exit status: 0
-```
+The script prints `syncing to /srv/www`, then `uploaded`, and exits with 0.
 
 ## What bashq reports
 
@@ -80,9 +70,10 @@ runs code, with the line of that statement.
 Assignments, declarations, `set`, `shopt`, `trap`, `umask`, `source`, `.`
 and `:` do not count as code that runs: constants and setup may come
 first. They call no function of the file, so the functions after them
-are defined before any step needs them:
+are defined before any step needs them. The script below is not reported,
+and runs `upload`:
 
-```bash file=setup.sh
+```bash
 #!/usr/bin/env bash
 # Syncs the build to the server.
 set -euo pipefail
@@ -101,18 +92,10 @@ upload() {
 upload
 ```
 
-```console
-$ bashq check --rule functions-first setup.sh
-✓ No issues (1 file, 1 function)
-$ bash setup.sh; echo "exit status: $?"
-uploaded
-bye
-exit status: 0
-```
+Functions defined inside other functions are not checked. The script
+below is not reported, and prints `syncing`, then `uploaded`:
 
-Functions defined inside other functions are not checked:
-
-```bash file=nested.sh
+```bash
 #!/usr/bin/env bash
 # Syncs the build to the server.
 main() {
@@ -123,14 +106,6 @@ main() {
   upload
 }
 main "$@"
-```
-
-```console
-$ bashq check --rule functions-first nested.sh
-✓ No issues (1 file, 2 functions)
-$ bash nested.sh
-syncing
-uploaded
 ```
 
 ## Resources

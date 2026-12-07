@@ -48,7 +48,7 @@ function second { :; }
 SH
 )"
   proof::reports function-keyword "${one}"
-  assert "${STDOUT}" contains "second is declared as function f, the project declares functions as f() (1 of 2)"
+  assert "${STDOUT}" contains "tie/a.sh:3:1 note second is declared as function f, the project declares functions as f() (1 of 2): use one style [function-keyword]"
   assert "${STDOUT}" !contains "first is declared"
 }
 
@@ -62,7 +62,21 @@ third() { :; }
 SH
 )"
   proof::reports function-keyword "${one}"
-  assert "${STDOUT}" contains "third is declared as f(), the project declares functions as function f() (2 of 3)"
+  assert "${STDOUT}" contains "keyword/a.sh:4:1 note third is declared as f(), the project declares functions as function f() (2 of 3): use one style [function-keyword]"
+}
+
+test_a_file_checked_alone_is_its_own_project() {
+  mkdir "${PROJECT}/alone"
+  cat >"${PROJECT}/alone/net.sh" <<'SH'
+# Helpers on the network.
+function fetch {
+  echo "fetched $1"
+}
+SH
+  proof::silent function-keyword alone/net.sh
+  printf '# Helpers on the network.\nfetch() {\n  echo "fetched $1"\n}\n' >"${PROJECT}/lib/net.sh"
+  proof::reports function-keyword lib alone
+  assert "${STDOUT}" contains "alone/net.sh:2:1 note fetch is declared as function f, the project declares functions as f() (4 of 5): use one style [function-keyword]"
 }
 
 test_bash_accepts_the_three_styles_alike() {

@@ -18,7 +18,7 @@ lowercase words separated by `_`, as in
 
 ### Noncompliant code example
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Syncs a host.
 sync_host() {
@@ -28,23 +28,20 @@ sync_host() {
 sync_host "$@"
 ```
 
-```console
-$ bashq check --rule variable-naming sync.sh
-sync.sh:4:9 warning variable name hostName does not match ^[a-z_][a-z0-9_]*$ [variable-naming]
+bashq reports the camelCase local, here in `sync.sh`:
 
-✗ 1 issue: variable-naming 1 (1 file, 1 function)
-$ bash sync.sh web1
-syncing web1
+```text
+sync.sh:4:9 warning variable name hostName does not match ^[a-z_][a-z0-9_]*$ [variable-naming]
 ```
 
 ## How to fix it
 
 Rename the variable, everywhere the function uses it: `local host_name`.
-The script runs the same.
+The script runs the same: given `web1`, both versions print `syncing web1`.
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Syncs a host.
 sync_host() {
@@ -54,21 +51,15 @@ sync_host() {
 sync_host "$@"
 ```
 
-```console
-$ bashq check --rule variable-naming sync.sh
-✓ No issues (1 file, 1 function)
-$ bash sync.sh web1
-syncing web1
-```
-
 ## What bashq reports
 
 The names declared in a function by `local`, `declare` or `typeset` that do
 not match the pattern, by default `^[a-z_][a-z0-9_]*$`. An exported or
 read-only local is reported too when its name follows neither convention,
-this rule's nor [`constant-naming`](../constant-naming/README.md)'s:
+this rule's nor [`constant-naming`](../constant-naming/README.md)'s, as
+`hostName` on line 4 here:
 
-```bash file=exported.sh
+```bash
 #!/usr/bin/env bash
 # Runs a tool with a local exported to it.
 f() {
@@ -77,29 +68,20 @@ f() {
 }
 ```
 
-```console
-$ bashq check --rule variable-naming exported.sh
-exported.sh:4:14 warning variable name hostName does not match ^[a-z_][a-z0-9_]*$ [variable-naming]
+Set your own convention with `pattern`. With camelCase, the noncompliant
+example above passes:
 
-✗ 1 issue: variable-naming 1 (1 file, 1 function)
-```
-
-Set your own convention with `pattern`, here camelCase:
-
-```bash file=camel.yaml
+```yaml
 rules:
   variable-naming:
     pattern: '^[a-z][a-zA-Z0-9]*$'
 ```
 
-```console
-$ sed -i 's/host_name/hostName/g' sync.sh && bashq check --config camel.yaml --rule variable-naming sync.sh
-✓ No issues (1 file, 1 function)
-```
-
 ## What is not reported
 
-```bash file=shell.sh
+None of the functions below is reported:
+
+```bash
 #!/usr/bin/env bash
 # The variables the rule leaves alone.
 join() {
@@ -123,54 +105,29 @@ remember() {
 }
 ```
 
-```console
-$ bashq check --rule variable-naming shell.sh
-✓ No issues (1 file, 5 functions)
-```
-
 The variables of the shell and of the environment that a function makes
 local to change its behaviour for a while: `local IFS=,`, `local LC_ALL=C`,
 `PATH`, `OPTIND`, `OPTARG`, `REPLY`, `TMOUT`, `TMPDIR`, `TZ`, `LANG`,
 `HOME`, `PS4`… and every `LC_*` and `BASH_*`. Their names are bash's, not
 the script's, and the local changes how bash runs for the time of the
-call only:
-
-```console
-$ bash -c 'source shell.sh; join a b c; set -- a b c; echo "$*"'
-a,b,c
-a b c
-$ mkdir -p tools && printf '#!/bin/sh\necho "tool from tools"\n' >tools/tool && chmod +x tools/tool
-$ bash -c 'source shell.sh; run_from "$PWD/tools"; command -v tool || echo "no tool after the call"'
-tool from tools
-no tool after the call
-```
+call only: `join a b c` prints `a,b,c`, while `"$*"` outside the function
+still joins with spaces; `run_from` runs the `tool` of the directory it is
+given, and once it returns, that `tool` is no longer found.
 
 A local constant (`local -r MAX_TRIES=3`, `declare -r`) or a local
 exported to the commands the function runs (`local -x LOG_LEVEL=debug`,
 `declare -x`) named like a constant (`constant-naming`'s pattern):
-either convention fits. `local -r` is a constant of the call only, and
-`local -x` reaches the commands of the function only:
-
-```console
-$ bash -c 'source shell.sh; tries; echo "after: ${MAX_TRIES-unset}"'
-3
-after: unset
-$ bash -c 'f() { local -r MAX_TRIES=3; MAX_TRIES=4; }; f'; echo "exit status: $?"
-…MAX_TRIES: readonly variable
-exit status: 1
-$ bash -c 'source shell.sh; child_sees; bash -c "echo after: \${LOG_LEVEL-unset}"'
-child LOG_LEVEL=debug
-after: unset
-```
+either convention fits. `local -r` is a constant of the call only: bash
+refuses to assign it again in the function (`MAX_TRIES: readonly
+variable`, status 1), and it is unset once the function returns.
+`local -x` reaches the commands of the function only: the `bash` that
+`child_sees` runs prints `child LOG_LEVEL=debug`, and a command run after
+the call does not see the variable.
 
 Globals: `declare -g`, `export`, `readonly`, and every variable outside
 functions, whose names `constant-naming` checks when they are constants.
-`declare -g` in a function sets a global:
-
-```console
-$ bash -c 'source shell.sh; remember web1; echo "${Last_host}"'
-web1
-```
+`declare -g` in a function sets a global: after `remember web1`, the
+caller reads `web1` in `Last_host`.
 
 ## Resources
 

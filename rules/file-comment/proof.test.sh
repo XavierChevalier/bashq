@@ -51,6 +51,7 @@ set -euo pipefail
 SH
 )"
   proof::reports file-comment "${script}"
+  assert "${STDOUT}" contains "only-directives.sh:1 warning file does not start with a comment: say what it does, and how to use it [file-comment]"
 }
 
 test_a_comment_after_the_first_command_does_not_count() {
@@ -63,12 +64,14 @@ echo "releasing"
 SH
 )"
   proof::reports file-comment "${script}"
+  assert "${STDOUT}" contains "late.sh:1 warning file does not start with a comment: say what it does, and how to use it [file-comment]"
 }
 
 test_libraries_are_checked_too() {
   local lib
   lib="$(printf 'log() { echo "$*" >&2; }\n' | proof::write lib.sh)"
   proof::reports file-comment "${lib}"
+  assert "${STDOUT}" contains "lib.sh:1 warning file does not start with a comment: say what it does, and how to use it [file-comment]"
 }
 
 test_the_comment_changes_nothing_bash_runs() {

@@ -19,7 +19,7 @@ depending on the editor.
 
 The function is indented with 3 spaces, and line 10 with a tab:
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Backs up the database.
 backup() {
@@ -33,26 +33,23 @@ if true; then
 fi
 ```
 
-```console
-$ bashq check --rule indentation backup.sh
+bashq reports the function and the code outside it, here in `backup.sh`:
+
+```text
 backup.sh:4:1 note 3 lines are not indented with 2 spaces [indentation]
 backup.sh:10:1 note 1 line is not indented with 2 spaces [indentation]
-
-✗ 2 issues: indentation 2 (1 file, 1 function)
-$ bash backup.sh
-dumping
-compressing
-$ cp backup.sh reindent.sh
 ```
 
 ## How to fix it
 
 Let [`formatting`](../formatting/README.md)'s shfmt reindent the file with the same
-width: `shfmt -i 2 -w <file>`.
+width: `shfmt -i 2 -w <file>`. Run on the noncompliant example, it writes
+exactly the compliant solution below, which prints the same `dumping` and
+`compressing`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Backs up the database.
 backup() {
@@ -66,21 +63,6 @@ if true; then
 fi
 ```
 
-```console
-$ bashq check --rule indentation backup.sh
-✓ No issues (1 file, 1 function)
-$ bash backup.sh
-dumping
-compressing
-```
-
-shfmt, run on a copy of the first file, writes exactly that file:
-
-```console requires=shfmt
-$ shfmt -i 2 -w reindent.sh && diff reindent.sh backup.sh && bashq check --rule indentation reindent.sh
-✓ No issues (1 file, 1 function)
-```
-
 ## What bashq reports
 
 A line is wrong when its indentation holds a tab (in space mode) or a space
@@ -91,18 +73,17 @@ line, with the number of wrong lines.
 The `indent` option takes a number of spaces (default `2`) or `tab` (or
 `0`). Any other value turns the rule off.
 
-```bash file=tabs.yaml
+```yaml
 rules:
   indentation:
     options: {indent: tab}
 ```
 
-```console
-$ bashq check --config tabs.yaml --rule indentation backup.sh
+With tabs, the compliant solution above is reported:
+
+```text
 backup.sh:4:1 note 4 lines are not indented with tabs [indentation]
 backup.sh:10:1 note 1 line is not indented with tabs [indentation]
-
-✗ 2 issues: indentation 2 (1 file, 1 function)
 ```
 
 ## What is not reported
@@ -113,7 +94,10 @@ backup.sh:10:1 note 1 line is not indented with tabs [indentation]
 - continuation lines, after a line that ends with `\`, `|`, `&&` or `||`,
   which are often aligned with what they continue.
 
-```bash file=data.sh
+Nothing is reported in the script below, even when its blank line 13 holds
+3 spaces:
+
+```bash
 #!/usr/bin/env bash
 # Prints a report whose lines start with blanks.
 report() {
@@ -132,37 +116,11 @@ EOF
 report
 ```
 
-Line 13 is made a blank line of 3 spaces, which `sed -n l` shows:
-
-```console
-$ sed -i '13s/^$/   /' data.sh && sed -n 13l data.sh
-   $
-$ bashq check --rule indentation data.sh
-✓ No issues (1 file, 1 function)
-```
-
-Bash prints the leading blanks of a heredoc body and of a quoted string, so
-reindenting them would change what the script prints:
-
-```console
-$ bash data.sh
-   three spaces
-	a tab
-first line
-   three spaces
-end
-```
-
-shfmt reindents the code and leaves the data alone:
-
-```console requires=shfmt
-$ shfmt -i 2 -w data.sh && bash data.sh
-   three spaces
-	a tab
-first line
-   three spaces
-end
-```
+Bash prints the leading blanks of a heredoc body and of a quoted string:
+the script prints `   three spaces`, a tab and `a tab`, `first line`,
+`   three spaces` and `end`, so reindenting those lines would change what
+it prints. shfmt reindents the code and leaves the data alone: the script
+it writes prints the same.
 
 ## Resources
 

@@ -99,14 +99,33 @@ test_a_value_with_an_expansion_differs_from_one_run_to_the_next() {
 #!/usr/bin/env bash
 # Prints where it runs.
 DIR=$(pwd)
-echo "${DIR}"
+if [[ -t 1 ]]; then
+  COLOR=1
+fi
+PORTS=(80 443)
+echo "${DIR##*/}"
 SH
 )"
   proof::silent missing-readonly "${script}"
   mkdir a b
   capture bash -c 'cd a && bash "$1"; cd ../b && bash "$1"' _ "${script}"
-  assert "${STDOUT}" == "${PWD}/a
-${PWD}/b"
+  assert "${STDOUT}" == "a
+b"
+}
+
+test_bashq_leaves_an_assignment_in_an_if_and_an_array_alone() {
+  local script
+  script="$(proof::write branch.sh <<'SH'
+#!/usr/bin/env bash
+# Prints its ports.
+if [[ -t 1 ]]; then
+  COLOR=1
+fi
+PORTS=(80 443)
+echo "${PORTS[*]}"
+SH
+)"
+  proof::silent missing-readonly "${script}"
 }
 
 test_a_library_with_a_readonly_fails_when_sourced_twice() {

@@ -59,7 +59,7 @@ test_a_missing_final_line_feed_alone_is_not_reported() {
 test_the_tab_option_asks_for_tabs() {
   printf '%s\n' 'rules:' '  formatting:' '    options: {indent: tab}' >.bashq.yaml
   proof::reports formatting "${FIXED}"
-  assert "${STDOUT}" contains "run shfmt -w ${FIXED}"
+  assert "${STDOUT}" contains "backup.sh:5 note file is not formatted like shfmt formats it (1 line differs from here): run shfmt -w ${FIXED} [formatting]"
   local tabbed
   tabbed="$(printf '#!/usr/bin/env bash\n# Backs up the database.\nif true; then\n\techo "backing up"\nfi\n' | proof::write tabbed.sh)"
   proof::silent formatting "${tabbed}"

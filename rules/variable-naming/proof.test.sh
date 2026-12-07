@@ -46,8 +46,8 @@ tries() {
   echo "${MAX_TRIES}"
 }
 child_sees() {
-  local -x NO_COLOR=1
-  bash -c 'echo "child NO_COLOR=${NO_COLOR-unset}"'
+  local -x LOG_LEVEL=debug
+  bash -c 'echo "child LOG_LEVEL=${LOG_LEVEL-unset}"'
 }
 remember() {
   declare -g Last_host="$1"
@@ -75,7 +75,7 @@ f() {
 SH
 )"
   proof::reports variable-naming "${script}"
-  assert "${STDOUT}" contains "variable name hostName does not match"
+  assert "${STDOUT}" contains "exported.sh:4:14 warning variable name hostName does not match ^[a-z_][a-z0-9_]*\$ [variable-naming]"
 }
 
 test_bashq_leaves_shell_variables_constants_and_globals_alone() {
@@ -119,8 +119,8 @@ after: unset"
 }
 
 test_local_x_is_seen_by_the_commands_of_the_function_only() {
-  capture bash -c 'source "$1"; child_sees; bash -c "echo after: \${NO_COLOR-unset}"' _ "${NOT_REPORTED}"
-  assert "${STDOUT}" == "child NO_COLOR=1
+  capture bash -c 'source "$1"; child_sees; bash -c "echo after: \${LOG_LEVEL-unset}"' _ "${NOT_REPORTED}"
+  assert "${STDOUT}" == "child LOG_LEVEL=debug
 after: unset"
 }
 

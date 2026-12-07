@@ -79,6 +79,8 @@ test_the_tab_option_asks_for_tabs() {
   printf '%s\n' 'rules:' '  indentation:' '    options: {indent: tab}' >.bashq.yaml
   proof::check indentation "${FIXED}"
   assert "${STDOUT}" contains "fixed/backup.sh:4:1 note 4 lines are not indented with tabs [indentation]"
+  assert "${STDOUT}" contains "fixed/backup.sh:10:1 note 1 line is not indented with tabs [indentation]"
+  assert "$(grep -c '\[indentation\]' <<<"${STDOUT}")" == 2
 }
 
 test_bash_runs_any_indentation_alike() {

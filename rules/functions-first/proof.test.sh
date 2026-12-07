@@ -44,6 +44,7 @@ test_bashq_reports_the_function_defined_after_the_steps() {
 
 test_a_step_before_the_definition_cannot_call_it() {
   capture bash "${BAD}"
+  assert "${STATUS}" == 0
   assert "${STDOUT}" == "syncing to /srv/www"
   assert "${STDERR}" contains "upload: command not found"
   assert "${STDOUT}" !contains "uploaded"
@@ -63,7 +64,7 @@ test_bashq_lets_constants_and_setup_come_first() {
 # Syncs the build to the server.
 set -euo pipefail
 shopt -s nullglob
-trap 'echo bye' EXIT
+trap 'echo "bye"' EXIT
 umask 077
 readonly TARGET=/srv/www
 export MODE=fast
@@ -100,4 +101,7 @@ main "$@"
 SH
 )"
   proof::silent functions-first "${script}"
+  capture bash "${script}"
+  assert "${STDOUT}" == "syncing
+uploaded"
 }

@@ -67,14 +67,21 @@ setup() {
 SH
 )"
   proof::check constant-naming "${script}"
-  assert "${STDOUT}" contains "constant name app_env does not match"
-  assert "${STDOUT}" contains "constant name max_jobs does not match"
-  assert "${STDOUT}" contains "constant name log_level does not match"
-  assert "${STDOUT}" contains "constant name cache_dir does not match"
+  assert "${STDOUT}" contains "globals.sh:3:8 warning constant name app_env does not match ^[A-Z_][A-Z0-9_]*\$ [constant-naming]"
+  assert "${STDOUT}" contains "globals.sh:4:12 warning constant name max_jobs does not match ^[A-Z_][A-Z0-9_]*\$ [constant-naming]"
+  assert "${STDOUT}" contains "globals.sh:5:12 warning constant name log_level does not match ^[A-Z_][A-Z0-9_]*\$ [constant-naming]"
+  assert "${STDOUT}" contains "globals.sh:7:15 warning constant name cache_dir does not match ^[A-Z_][A-Z0-9_]*\$ [constant-naming]"
 }
 
 test_bashq_does_not_check_functions_references_and_locals() {
   proof::silent constant-naming "${NOT_CHECKED}"
+}
+
+test_the_renamed_constant_prints_the_same() {
+  capture bash "${BAD}"
+  assert "${STDOUT}" == "/srv/app/releases"
+  capture bash "${FIXED}"
+  assert "${STDOUT}" == "/srv/app/releases"
 }
 
 test_readonly_turns_a_change_into_an_error() {

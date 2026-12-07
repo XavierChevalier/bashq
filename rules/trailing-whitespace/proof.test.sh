@@ -33,6 +33,8 @@ test_bash_runs_the_code_alike_with_or_without_the_blanks() {
   local bad="${STDOUT}"
   capture bash "${FIXED}"
   assert "${STDOUT}" == "${bad}"
+  assert "${STDOUT}" == "backup done
+bye"
 }
 
 test_the_blanks_of_heredocs_and_strings_are_printed_and_not_reported() {
