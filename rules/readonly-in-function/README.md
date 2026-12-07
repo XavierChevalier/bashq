@@ -19,7 +19,7 @@ not even as a `local`.
 
 ### Noncompliant code example
 
-```bash file=lib/config.sh
+```bash
 #!/usr/bin/env bash
 set -e
 config::load() {
@@ -32,55 +32,38 @@ config::load
 echo "reloaded: ${PORT}"
 ```
 
-The second call fails, and `set -e` stops the script:
+With an `app.conf` that sets `PORT=8080`, the script prints
+`loaded: 8080`; the second call fails with `CONFIG_DIR: readonly
+variable`, and `set -e` stops the script with status 1. bashq reports the
+`readonly`:
 
-```console
-$ export XDG_CONFIG_HOME="$PWD/conf"; mkdir -p conf/app; echo 'PORT=8080' >conf/app/app.conf
-$ bashq check --rule readonly-in-function lib/config.sh
+```text
 lib/config.sh:4:3 warning readonly in a function makes CONFIG_DIR a global constant: the second call fails with "readonly variable"; use local -r, or move it to the top level [readonly-in-function]
-
-✗ 1 issue: readonly-in-function 1 (1 file, 1 function)
-$ bash lib/config.sh; echo "exit status: $?"
-loaded: 8080
-…: CONFIG_DIR: readonly variable
-exit status: 1
 ```
 
-After the call, the name is a global constant:
+After the call, the name is a global constant: `declare -p NAME` prints
+`declare -r NAME="1"` outside the function.
 
-```console
-$ bash -c 'f() { readonly NAME=1; }; f; echo "global: $NAME"; declare -p NAME'
-global: 1
-declare -r NAME="1"
+Without `set -e`, the second call fails and the script goes on. For an
+array, bash drops the rest of the top-level command: in
+
+```bash
+f() { readonly -a NAMES=(a b); echo "call"; }
+main() {
+  f
+  f
+  echo "end of main"
+}
+main
+echo "next line"
 ```
 
-Without `set -e`, the second call fails and the script goes on; for an
-array, bash drops the rest of the top-level command, here `main`:
+the second `f` fails, and bash skips the rest of `main`: the script prints
+`call`, then `next line`, never `end of main`.
 
-```console
-$ bash -c 'f() { readonly NAME=1; echo "call"; }; f; f; echo "status: $?"' 2>/dev/null
-call
-call
-status: 0
-$ bash -c 'f() { readonly -a NAMES=(a b); echo "call"; }
-> main() {
->   f
->   f
->   echo "end of main"
-> }
-> main
-> echo "next line"' 2>/dev/null
-call
-next line
-```
-
-No other function can use the name, not even as a `local`:
-
-```console
-$ bash -c 'f() { readonly NAME=1; }; g() { local NAME=2; echo "g: $NAME"; }; f; g'
-…local: NAME: readonly variable
-g: 1
-```
+No other function can use the name, not even as a `local`: after `f`,
+`local NAME=2` in another function fails with `local: NAME: readonly
+variable`, and `NAME` stays 1 there.
 
 ## How to fix it
 
@@ -89,7 +72,7 @@ function `local -r`.
 
 ### Compliant solution
 
-```bash file=lib/config.sh
+```bash
 #!/usr/bin/env bash
 set -e
 readonly CONFIG_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/app"
@@ -102,14 +85,8 @@ config::load
 echo "reloaded: ${PORT}"
 ```
 
-```console
-$ bashq check --rule readonly-in-function lib/config.sh
-✓ No issues (1 file, 1 function)
-$ bash lib/config.sh; echo "exit status: $?"
-loaded: 8080
-reloaded: 8080
-exit status: 0
-```
+Both calls work: the script prints `loaded: 8080`, then `reloaded: 8080`,
+and exits 0.
 
 ## What bashq reports
 
@@ -120,7 +97,7 @@ even an empty one) by:
 - `declare`, `typeset` or `local` with both `-g` and `-r`, in any order:
   `declare -gr`, `declare -r -g`, `typeset -gra`.
 
-```bash file=gr.sh
+```bash
 #!/usr/bin/env bash
 set -e
 f() { declare -gr NAME="$1"; echo "call $1"; }
@@ -128,15 +105,11 @@ f 1
 f 2
 ```
 
-```console
-$ bashq check --rule readonly-in-function gr.sh
-gr.sh:3:7 warning declare -gr in a function makes NAME a global constant: the second call fails with "readonly variable"; use local -r, or move it to the top level [readonly-in-function]
+The script prints `call 1`, then `f 2` fails with `declare: NAME:
+readonly variable` and the script exits 1. bashq reports:
 
-✗ 1 issue: readonly-in-function 1 (1 file, 1 function)
-$ bash gr.sh; echo "exit status: $?"
-call 1
-…declare: NAME: readonly variable
-exit status: 1
+```text
+gr.sh:3:7 warning declare -gr in a function makes NAME a global constant: the second call fails with "readonly variable"; use local -r, or move it to the top level [readonly-in-function]
 ```
 
 A readonly at the top level is where a constant belongs, and is not
@@ -164,7 +137,10 @@ test or the change that calls it twice fails.
   `before_all`, `before_each` and `after_each` hooks: bashx runs each case
   in a subshell of its own, and `before_all` once.
 
-```bash file=ok.sh
+Each of these functions can be called twice under `set -e`, and bashq
+reports none of them:
+
+```bash
 #!/usr/bin/env bash
 set -e
 a() { local -r NAME="$1"; echo "a $NAME"; }
@@ -189,29 +165,11 @@ USER_ID=2
 echo "global USER_ID: $USER_ID"
 ```
 
-Each of them can be called twice, under `set -e`:
-
-```console
-$ bashq check --rule readonly-in-function ok.sh
-✓ No issues (1 file, 7 functions)
-$ bash ok.sh; echo "exit status: $?"
-a 1
-a 2
-b 1
-b 2
-outside: unset
-readonly NAME twice: ok
-d 1
-d 2
-global LEVEL: 3
-e 1
-e 1
-g loaded
-h 1
-h 1
-global USER_ID: 2
-exit status: 0
-```
+`a` and `b` see their new value at each call, and `NAME` stays unset
+outside them; `readonly NAME` twice does not fail; after `d`, `LEVEL` can
+still be set at the top level; `e` keeps its first `PORT`; `g` loads once;
+and `h` leaves `USER_ID` free outside. The script runs to its end, and
+exits 0.
 
 ## Resources
 

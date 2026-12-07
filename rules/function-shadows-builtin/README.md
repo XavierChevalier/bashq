@@ -19,7 +19,7 @@ allowed, but a call to `time` always runs the keyword, never the function.
 
 ### Noncompliant code example
 
-```bash file=run.sh
+```bash
 #!/usr/bin/env bash
 test() { echo "running the tests"; }
 if test -f /nonexistent; then
@@ -27,46 +27,24 @@ if test -f /nonexistent; then
 fi
 ```
 
-The `test -f` runs the function, which succeeds:
+The `test -f` runs the function, which prints `running the tests` and
+succeeds: the script then says `/nonexistent is a file`. bashq reports
+the definition:
 
-```console
-$ bashq check --rule function-shadows-builtin run.sh
+```text
 run.sh:2 warning function test replaces the builtin test for the whole script and the libraries it sources: every test call runs the function; rename it, e.g. app::test [function-shadows-builtin]
-
-✗ 1 issue: function-shadows-builtin 1 (1 file, 1 function)
-$ bash run.sh
-running the tests
-/nonexistent is a file
 ```
 
-A library the script sources runs it too, and a library that defines one
-changes the script that sources it:
+A library the script sources runs it too: with a function `[` defined,
+`fs::exists() { [ -e "$1" ]; }` from `lib/fs.sh` calls that function, and
+answers that `/nonexistent` exists. And a library that defines one, such
+as `echo() { printf 'log: %s\n' "$*"; }` in `lib/log.sh`, changes every
+`echo` of the script that sources it: `echo "hello"` prints `log: hello`.
 
-```bash file=lib/fs.sh
-fs::exists() { [ -e "$1" ]; }
-```
-
-```bash file=lib/log.sh
-echo() { printf 'log: %s\n' "$*"; }
-```
-
-```console
-$ bash -c 'source lib/fs.sh; [() { echo "my ["; }; fs::exists /nonexistent && echo "exists"'
-my [
-exists
-$ bash -c 'source lib/log.sh; echo "hello"'
-log: hello
-```
-
-A function named like a keyword never runs: `time` stays the keyword, and
-prints its timings instead. With `()`, the definition is a syntax error:
-
-```console
-$ bash -c 'function time { echo "my time"; }; time true' 2>&1 | grep -c '^real'
-1
-$ bash -c 'time() { echo "my time"; }' 2>/dev/null; echo "exit status: $?"
-exit status: 2
-```
+A function named like a keyword never runs: after
+`function time { echo "my time"; }`, `time true` is still the keyword, and
+prints its timings instead. With `()`, `time() { … }`, the definition is a
+syntax error, and bash exits 2.
 
 ## How to fix it
 
@@ -76,7 +54,7 @@ library. To change a builtin on purpose, call it from the function with
 
 ### Compliant solution
 
-```bash file=run.sh
+```bash
 #!/usr/bin/env bash
 app::test() { echo "running the tests"; }
 cd() { builtin cd "$@" && echo "now in ${PWD}"; }   # a wrapper, on purpose
@@ -85,26 +63,10 @@ if test -f /nonexistent; then
 fi
 ```
 
-```console
-$ bashq check --rule function-shadows-builtin run.sh
-✓ No issues (1 file, 2 functions)
-$ bash run.sh; echo "exit status: $?"
-exit status: 0
-```
-
-`builtin cd`, `command cd` and `command -p cd` all call the builtin;
-`command -v cd` does not call it:
-
-```console
-$ bash -c 'cd() { builtin cd "$@" && echo "now in ${PWD}"; }; cd /'
-now in /
-$ bash -c 'cd() { command cd "$@" && echo "now in ${PWD}"; }; cd /'
-now in /
-$ bash -c 'cd() { command -p cd "$@" && echo "now in ${PWD}"; }; cd /'
-now in /
-$ bash -c 'cd() { echo "called"; }; command -v cd'
-cd
-```
+`test -f` is the builtin again: the script prints nothing and exits 0.
+`builtin cd`, `command cd` and `command -p cd` all call the builtin, so
+`cd /` in the wrapper changes the directory and prints `now in /`;
+`command -v cd` does not call it, it only prints `cd`.
 
 ## What bashq reports
 
@@ -116,19 +78,12 @@ Once per definition, on the whole function:
 - a reserved word (`compgen -k`): `time`, `coproc`, `select`, `if`… Only
   the `function` keyword defines one; `time() { … }` is a syntax error.
 
-```bash file=time.sh
+```bash
 function time { echo "my time"; }
 ```
 
-```console
-$ bashq check --rule function-shadows-builtin time.sh
+```text
 time.sh:1 warning function time is named like the keyword time: a call to time runs the keyword, never the function; rename it, e.g. app::time [function-shadows-builtin]
-
-✗ 1 issue: function-shadows-builtin 1 (1 file, 1 function)
-$ for n in . : [ cd echo printf read set exit kill wait; do compgen -b | grep -Fxq -- "$n" && printf '%s ' "$n"; done; echo
-. : [ cd echo printf read set exit kill wait
-$ for n in time coproc select if; do compgen -k | grep -Fxq -- "$n" && printf '%s ' "$n"; done; echo
-time coproc select if
 ```
 
 ## What is not reported
@@ -157,7 +112,9 @@ time coproc select if
   `readarray`, `shopt`, `source`, `typeset`. A sh script that defines
   `pushd` adds what dash lacks.
 
-```bash file=ok.sh
+bashq reports none of these definitions:
+
+```bash
 cd() { command cd "$@" && ls; }
 help() { echo "usage: ok.sh <command>"; }
 date() { echo 2024-01-01; }
@@ -165,43 +122,17 @@ date() { echo 2024-01-01; }
 command -v mapfile >/dev/null || mapfile() { :; }
 ```
 
-```console
-$ bashq check --rule function-shadows-builtin ok.sh
-✓ No issues (1 file, 5 functions)
-```
-
-The interactive ones are builtins too. A function stubs an external
-command; a definition in a subshell ends with it; a polyfill is not
-defined where bash has the builtin:
-
-```console
-$ for n in help history fc bind bg fg logout suspend; do compgen -b | grep -Fxq -- "$n" && printf '%s ' "$n"; done; echo
-help history fc bind bg fg logout suspend
-$ bash -c 'date() { echo 2024-01-01; }; date'
-2024-01-01
-$ bash -c '( echo() { printf "mine\n"; }; echo x ); echo y'
-mine
-y
-$ bash -c 'command -v mapfile >/dev/null || mapfile() { :; }; type -t mapfile'
-builtin
-```
+The interactive ones are builtins too, but a script never calls them. The
+`date` function stubs the external command; the `read` defined in
+`( … )` is gone after it; and the `mapfile` polyfill is not defined where
+bash has the builtin, which stays a builtin.
 
 dash, the `/bin/sh` of Debian and Ubuntu, has none of the bash-only
-builtins:
+builtins, and bashq does not report this sh script:
 
-```bash file=sh-only.sh
+```bash
 #!/bin/sh
 pushd() { cd "$1"; }
-```
-
-```console
-$ bashq check --rule function-shadows-builtin sh-only.sh
-✓ No issues (1 file, 1 function)
-```
-
-```console requires=dash
-$ for n in builtin caller compgen complete compopt declare dirs disown enable let mapfile popd pushd readarray shopt source typeset; do dash -c "command -v $n" >/dev/null && echo "dash has $n"; done; echo "done"
-done
 ```
 
 ## Resources

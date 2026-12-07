@@ -15,48 +15,19 @@ the script: a deploy or a CI job hangs until someone kills it.
 
 ### Noncompliant code example
 
-<!--
-A stand-in for a server that stopped answering: it accepts every
-connection on 127.0.0.1, then never sends a byte.
-
-```bash run requires=python3
-unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy
-export NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
-cat >silent.py <<'PY'
-import os, socket
-s = socket.socket()
-s.bind(("127.0.0.1", 0))
-s.listen(64)
-open("port.tmp", "w").write(str(s.getsockname()[1]))
-os.rename("port.tmp", "port")
-conns = []
-while True:
-    conns.append(s.accept()[0])
-PY
-python3 silent.py >/dev/null 2>&1 &
-for _ in $(seq 50); do [[ -f port ]] && break; sleep 0.1; done
-export PORT="$(<port)" URL="http://127.0.0.1:$(<port)/app.tgz"
-```
--->
-
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 curl -fsS "$1" -o app.tgz
 echo "deployed"
 ```
 
-The server at `$URL` accepts the connection, then says nothing, as a
-server that hangs does. "Forever" is shown here as "still waiting when
-`timeout` kills it", with status 124, a third of a second later:
+Against a server that accepts the connection, then never sends a byte, as
+a server that hangs does, curl waits, and the script with it, until
+something outside kills it. bashq reports the call:
 
-```console requires=python3,curl
-$ bashq check --rule network-timeout sync.sh
+```text
 sync.sh:3:1 warning curl has no timeout: it hangs the script when the other end does not answer; add --max-time [network-timeout]
-
-✗ 1 issue: network-timeout 1 (1 file, 0 functions)
-$ timeout 0.3 bash sync.sh "$URL"; echo "exit status: $?"
-exit status: 124
 ```
 
 ## How to fix it
@@ -66,26 +37,17 @@ exit status: 124
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
-curl -fsS --max-time 0.3 "$1" -o app.tgz
+curl -fsS --max-time 30 "$1" -o app.tgz
 echo "deployed"
 ```
 
-curl gives up with 28, its status for a timeout, and `set -e` stops the
-script, which can now report the failure:
-
-```console requires=python3,curl
-$ bashq check --rule network-timeout sync.sh
-✓ No issues (1 file, 0 functions)
-$ timeout 5 bash sync.sh "$URL" 2>/dev/null; echo "exit status: $?"
-exit status: 28
-$ timeout 5 curl -sS -m 0.3 "$URL" 2>/dev/null; echo "exit status: $?"
-exit status: 28
-$ timeout 0.3 curl -sS "$URL"; echo "exit status: $?"
-exit status: 124
-```
+When the time is up, curl gives up with 28, its status for a timeout, and
+`set -e` stops the script with that status, which a caller or a CI job
+can now report. `-m` is the short form of `--max-time`; `timeout` around
+the command ends it too, with 124.
 
 ## What bashq reports
 
@@ -101,74 +63,24 @@ A timeout on the connection alone does not count: curl's and wget's
 `--connect-timeout`, wget's `--dns-timeout`, rsync's `--contimeout`. A
 server that accepts the connection, then does not answer, still hangs the
 command. ssh's `ConnectTimeout` counts: it covers the SSH handshake too.
+bashq reports this line:
 
-```bash file=connect.sh
+```bash
 curl -fsS --connect-timeout 1 "$1" -o app.tgz
 ```
 
-```console requires=python3,curl
-$ bashq check --rule network-timeout connect.sh
-connect.sh:1:1 warning curl has no timeout: it hangs the script when the other end does not answer; add --max-time [network-timeout]
+Against the silent server, each command waits without its timeout:
 
-✗ 1 issue: network-timeout 1 (1 file, 0 functions)
-$ timeout 0.3 curl -sS --connect-timeout 0.1 "$URL"; echo "exit status: $?"
-exit status: 124
-```
-
-wget waits too, with a timeout on the connection or the name lookup; its
-timeout options end it:
-
-```console requires=python3,wget
-$ timeout 0.3 wget -q -O /dev/null "$URL"; echo "exit status: $?"
-exit status: 124
-$ timeout 0.3 wget -q -O /dev/null --tries=1 --connect-timeout=0.1 "$URL"; echo "exit status: $?"
-exit status: 124
-$ timeout 0.3 wget -q -O /dev/null --tries=1 --dns-timeout=0.1 "$URL"; echo "exit status: $?"
-exit status: 124
-$ timeout 5 wget -q -O /dev/null --tries=1 --timeout=0.2 "$URL"; echo "exit status: $?"
-exit status: 4
-$ timeout 5 wget -q -O /dev/null --tries=1 -T 0.2 "$URL"; echo "exit status: $?"
-exit status: 4
-$ timeout 5 wget -q -O /dev/null --tries=1 --read-timeout=0.2 "$URL"; echo "exit status: $?"
-exit status: 4
-```
-
-So does `nc`, until `-w` ends it:
-
-```console requires=python3,nc
-$ timeout 0.3 nc 127.0.0.1 "$PORT"; echo "exit status: $?"
-exit status: 124
-$ timeout 5 nc -w 1 127.0.0.1 "$PORT"; echo "exit status: $?"
-exit status: 0
-```
-
-ssh waits for the server's greeting; `ConnectTimeout`, in any case, ends
-it with ssh's error status, 255. `-F /dev/null` keeps any configuration
-out:
-
-```console requires=python3,ssh
-$ timeout 0.3 ssh -F /dev/null -o BatchMode=yes -p "$PORT" 127.0.0.1 true; echo "exit status: $?"
-exit status: 124
-$ timeout 5 ssh -F /dev/null -o BatchMode=yes -o ConnectTimeout=1 -p "$PORT" 127.0.0.1 true 2>err.txt; echo "exit status: $?"; grep -q "timed out" err.txt && echo "ssh: timed out"
-exit status: 255
-ssh: timed out
-$ timeout 5 ssh -F /dev/null -o BatchMode=yes -oconnecttimeout=1 -p "$PORT" 127.0.0.1 true 2>/dev/null; echo "exit status: $?"
-exit status: 255
-```
-
-rsync to a daemon waits, `--contimeout` or not; `--timeout` ends it, and
-so does `ConnectTimeout` given to its ssh:
-
-```console requires=python3,rsync,ssh
-$ timeout 0.3 rsync -a "rsync://127.0.0.1:$PORT/module/" dst/ 2>/dev/null; echo "exit status: $?"
-exit status: 124
-$ timeout 1.5 rsync -a --contimeout=1 "rsync://127.0.0.1:$PORT/module/" dst/ 2>/dev/null; echo "exit status: $?"
-exit status: 124
-$ timeout 5 rsync -a --timeout=1 "rsync://127.0.0.1:$PORT/module/" dst/ >/dev/null 2>&1; echo "exit status: $?"
-exit status: 30
-$ timeout 5 rsync -a -e "ssh -F /dev/null -o BatchMode=yes -o ConnectTimeout=1 -p $PORT" 127.0.0.1:x dst/ >/dev/null 2>&1; echo "exit status: $?"
-exit status: 255
-```
+- wget waits, with `--connect-timeout` or `--dns-timeout` too; `--timeout`,
+  `-T` and `--read-timeout` end it, with 4, its status for a network
+  failure;
+- `nc` waits until `-w` ends it;
+- ssh waits for the server's greeting; `ConnectTimeout`, in any case
+  (`-oconnecttimeout=1`), ends it with ssh's error status, 255, and a
+  message that the connection timed out;
+- rsync to a daemon waits, `--contimeout` or not; `--timeout` ends it,
+  with 30, its status for a timeout, and so does `ConnectTimeout` given to
+  its ssh with `-e`, with 255.
 
 ## What is not reported
 
@@ -182,16 +94,13 @@ A command the file replaces, by a function of the same name or a bashx
 mock (`mock ssh`, `test::mock_command curl`), is not the real one and is
 not reported.
 
-```bash file=fixes.sh
+bashq reports none of these lines:
+
+```bash
 wget --timeout=30 "$1"
 ssh -o ConnectTimeout=10 host true
 nc -w 5 host 22
 timeout 60 rsync -a src/ host:dst/
-```
-
-```console
-$ bashq check --rule network-timeout fixes.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

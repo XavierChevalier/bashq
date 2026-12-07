@@ -58,7 +58,7 @@ SH
   proof::reports readonly-in-function "${file}"
 }
 
-test_bashq_does_not_report_the_local_forms_nor_the_guard() {
+test_bashq_does_not_report_the_local_forms_the_guards_nor_a_subshell() {
   local file
   file="$(proof::write ok.sh <<'SH'
 a() { local -r NAME="$1"; }
@@ -67,6 +67,7 @@ c() { readonly NAME; }
 d() { local NAME; readonly NAME="$1"; }
 e() { [[ -v NAME ]] || readonly NAME=1; }
 f() ( readonly NAME=1 )
+g() { [[ -n ${loaded:-} ]] && return; loaded=1; readonly MODE=1; }
 SH
 )"
   proof::silent readonly-in-function "${file}"
@@ -203,4 +204,51 @@ test_the_top_level_constant_works_for_every_call() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "loaded: 8080
 reloaded: 8080"
+}
+
+test_each_unreported_function_can_be_called_twice_under_set_e() {
+  local file
+  file="$(proof::write ok.sh <<'SH'
+#!/usr/bin/env bash
+set -e
+a() { local -r NAME="$1"; echo "a $NAME"; }
+b() { declare -r NAME="$1"; echo "b $NAME"; }
+a 1; a 2; b 1; b 2
+echo "outside: ${NAME:-unset}"
+NAME=1
+c() { readonly NAME; }
+c; c
+echo "readonly NAME twice: ok"
+d() { local LEVEL; readonly LEVEL="$1"; echo "d $LEVEL"; }
+d 1; d 2
+LEVEL=3
+echo "global LEVEL: $LEVEL"
+e() { [[ -v PORT ]] || readonly PORT=1; echo "e $PORT"; }
+e; e
+g() { [[ -n ${loaded:-} ]] && return; loaded=1; readonly MODE=1; echo "g loaded"; }
+g; g
+h() ( readonly USER_ID=1; echo "h $USER_ID" )
+h; h
+USER_ID=2
+echo "global USER_ID: $USER_ID"
+SH
+)"
+  proof::silent readonly-in-function "${file}"
+  capture bash "${file}"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "a 1
+a 2
+b 1
+b 2
+outside: unset
+readonly NAME twice: ok
+d 1
+d 2
+global LEVEL: 3
+e 1
+e 1
+g loaded
+h 1
+h 1
+global USER_ID: 2"
 }

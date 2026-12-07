@@ -16,7 +16,7 @@ script may end, and report success, while it still runs.
 
 `fetch` takes a moment, writes its file, then fails with 3:
 
-```bash file=fetch.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 fetch() { sleep 0.3; touch fetched; return 3; }
@@ -24,19 +24,12 @@ fetch &
 echo "started"
 ```
 
-The script exits 0 before `fetch` is done, and its failure is lost:
+The script prints `started` and exits 0 before `fetch` is done: the file
+`fetched` shows up a moment later, and the failure of `fetch` is lost.
+bashq reports the command:
 
-```console
-$ bashq check --rule background-not-waited fetch.sh
+```text
 fetch.sh:4:1 warning command runs in the background and nothing waits for it: its failure goes unnoticed; wait for it, or disown it on purpose [background-not-waited]
-
-✗ 1 issue: background-not-waited 1 (1 file, 1 function)
-$ bash fetch.sh; echo "exit status: $?"; ls fetched 2>/dev/null || echo "not fetched yet"
-started
-exit status: 0
-not fetched yet
-$ sleep 0.6; ls fetched
-fetched
 ```
 
 ## How to fix it
@@ -47,7 +40,7 @@ the script leaves running, say so: `disown`, or `nohup`.
 
 ### Compliant solution
 
-```bash file=fetch.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 fetch() { sleep 0.3; touch fetched; return 3; }
@@ -56,15 +49,8 @@ echo "started"
 wait "${pid}"
 ```
 
-```console
-$ rm -f fetched
-$ bashq check --rule background-not-waited fetch.sh
-✓ No issues (1 file, 1 function)
-$ bash fetch.sh; echo "exit status: $?"; ls fetched
-started
-exit status: 3
-fetched
-```
+The script prints `started`, waits for `fetch`, which writes its file,
+and exits with its status, 3.
 
 ## What bashq reports
 
@@ -75,30 +61,18 @@ follows in the file.
 
 The command is handled when a `wait`, a `disown` or a `kill` comes after
 it in the file. A command started with `nohup`, `setsid`, `daemonize` or
-`start-stop-daemon` detaches on purpose and is not reported.
+`start-stop-daemon` detaches on purpose and is not reported. bashq
+reports neither command here:
 
-```bash file=daemon.sh
+```bash
 server &
 disown
 nohup worker &
 ```
 
-```console
-$ bashq check --rule background-not-waited daemon.sh
-✓ No issues (1 file, 0 functions)
-```
-
 A hangup, the SIGHUP a closing terminal sends, kills a command with 129
-(bash may also print a `Hangup` line); under `nohup`, it lives on:
-
-```console
-$ bash -c 'kill -HUP $$; echo "survived"'; echo "exit status: $?"
-…
-exit status: 129
-$ nohup bash -c 'kill -HUP $$; echo "survived"' 2>/dev/null; echo "exit status: $?"
-survived
-exit status: 0
-```
+(bash may also print a `Hangup` line); under `nohup`, the command ignores
+it, lives on, and exits 0.
 
 ## Resources
 

@@ -128,11 +128,14 @@ test_wget_hangs() {
   _hangs wget -q -O /dev/null "${URL}"
 }
 
-test_wget_timeout_ends_wget() {
+test_wget_timeout_ends_wget_with_its_network_failure_status_4() {
   proof::requires wget
   _gives_up wget -q -O /dev/null --timeout=0.3 --tries=1 "${URL}"
+  assert "${STATUS}" == 4
   _gives_up wget -q -O /dev/null -T 0.3 --tries=1 "${URL}"
+  assert "${STATUS}" == 4
   _gives_up wget -q -O /dev/null --read-timeout=0.3 --tries=1 "${URL}"
+  assert "${STATUS}" == 4
 }
 
 test_wget_connect_and_dns_timeouts_do_not_end_a_silent_server() {
@@ -171,12 +174,14 @@ test_ssh_hangs() {
   _hangs ssh -F /dev/null -o BatchMode=yes -p "${PORT}" 127.0.0.1 true
 }
 
-test_ssh_connect_timeout_in_any_case_ends_ssh() {
+test_ssh_connect_timeout_in_any_case_ends_ssh_with_255() {
   proof::requires ssh
   _ssh_home
   _gives_up ssh -F /dev/null -o BatchMode=yes -o ConnectTimeout=1 -p "${PORT}" 127.0.0.1 true
+  assert "${STATUS}" == 255
   assert "${STDERR}" contains "timed out"
   _gives_up ssh -F /dev/null -o BatchMode=yes -oconnecttimeout=1 -p "${PORT}" 127.0.0.1 true
+  assert "${STATUS}" == 255
 }
 
 test_rsync_to_a_host_hangs() {
@@ -184,9 +189,10 @@ test_rsync_to_a_host_hangs() {
   _hangs rsync -a "rsync://127.0.0.1:${PORT}/module/" dst/
 }
 
-test_rsync_timeout_ends_rsync() {
+test_rsync_timeout_ends_rsync_with_its_timeout_status_30() {
   proof::requires rsync
   _gives_up rsync -a --timeout=1 "rsync://127.0.0.1:${PORT}/module/" dst/
+  assert "${STATUS}" == 30
 }
 
 test_rsync_contimeout_does_not_end_a_silent_server() {
@@ -199,4 +205,5 @@ test_rsync_over_ssh_with_connect_timeout_ends_rsync() {
   proof::requires rsync ssh
   _ssh_home
   _gives_up rsync -a -e "ssh -F /dev/null -o BatchMode=yes -o ConnectTimeout=1 -p ${PORT}" 127.0.0.1:x dst/
+  assert "${STATUS}" == 255
 }

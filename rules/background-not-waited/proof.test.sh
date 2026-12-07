@@ -58,6 +58,7 @@ test_the_script_ends_while_it_still_runs() {
 test_wait_pid_gets_its_status_and_waits_for_it() {
   capture bash "${FIXED}"
   assert "${STATUS}" == 3
+  assert "${STDOUT}" == started
   assert fetched exists
 }
 
@@ -67,4 +68,5 @@ test_nohup_detaches_it_from_the_hangup_on_purpose() {
   assert "${STDOUT}" == survived
   capture bash -c 'kill -HUP $$; echo "survived"'
   assert "${STATUS}" == 129
+  assert "${STDOUT}" empty
 }

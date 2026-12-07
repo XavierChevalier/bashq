@@ -16,7 +16,7 @@ goes on. `exit 0` after an error message does the same in plain words.
 
 ### Noncompliant code example
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 if ! false; then
   echo "error: the build failed" >&2
@@ -25,20 +25,12 @@ fi
 echo "built"
 ```
 
-bashq reports the bare `exit`, and bash shows why: the build failed, yet
-the script exits with 0, so `&&` runs the deploy step.
+The build failed, yet the script exits with the status of the `echo`, 0:
+`bash build.sh && echo "deploying"` prints the error, then runs the deploy
+step. bashq reports the bare `exit`:
 
-```console
-$ bashq check --rule exit-status-lost build.sh
+```text
 build.sh:4:3 error exit after an error message exits with the message's status, 0: the failure reports success; exit 1 [exit-status-lost]
-
-✗ 1 issue: exit-status-lost 1 (1 file, 0 functions)
-$ bash build.sh && echo "deploying"
-error: the build failed
-deploying
-$ bash build.sh; echo "exit status: $?"
-error: the build failed
-exit status: 0
 ```
 
 ## How to fix it
@@ -49,7 +41,7 @@ message that is not an error.
 
 ### Compliant solution
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 if ! false; then
   echo "error: the build failed" >&2
@@ -58,35 +50,22 @@ fi
 echo "built"
 ```
 
-```console
-$ bashq check --rule exit-status-lost build.sh
-✓ No issues (1 file, 0 functions)
-$ bash build.sh && echo "deploying"
-error: the build failed
-$ bash build.sh; echo "exit status: $?"
-error: the build failed
-exit status: 1
-```
+The script prints the error and exits 1: `&&` no longer runs the deploy
+step.
 
 The same holds for `return` in a function, and for a `die` helper:
 
-```bash file=die.sh
+```bash
 #!/usr/bin/env bash
 die() { echo "$*" >&2; exit; }
 die "error: no config file"
 ```
 
-```console
-$ bashq check --rule exit-status-lost die.sh
-die.sh:2:24 error exit after an error message exits with the message's status, 0: the failure reports success; exit 1 [exit-status-lost]
+This script exits 0 after its error; bashq reports the `exit` in `die`,
+and with `exit 1` there, it exits 1:
 
-✗ 1 issue: exit-status-lost 1 (1 file, 1 function)
-$ bash die.sh; echo "exit status: $?"
-error: no config file
-exit status: 0
-$ sed -i 's/exit; }/exit 1; }/' die.sh && bash die.sh; echo "exit status: $?"
-error: no config file
-exit status: 1
+```text
+die.sh:2:24 error exit after an error message exits with the message's status, 0: the failure reports success; exit 1 [exit-status-lost]
 ```
 
 ## What bashq reports
@@ -121,7 +100,8 @@ message.
 
 ## What is not reported
 
-- `cmd || exit`, `cmd || return`: the status is `cmd`'s failure;
+- `cmd || exit`, `cmd || return`: the status is `cmd`'s failure, so
+  `false || exit` exits 1;
 - `exit $?`: ShellCheck's SC2320 reports `$?` read after an `echo`;
 - a jump after another command, or after a message on standard output:
   `usage; exit` after `-h` is a success on purpose;
@@ -137,14 +117,6 @@ message.
   `--help` holds;
 - a function that a trap runs: in an `EXIT` trap, a bare `exit` keeps the
   status the script was exiting with.
-
-A failing command before the jump keeps its status, which is why
-`cmd || exit` is not reported:
-
-```console
-$ bash -c 'false || exit'; echo "exit status: $?"
-exit status: 1
-```
 
 ## Resources
 

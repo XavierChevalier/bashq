@@ -17,7 +17,7 @@ returned.
 
 `sync_host` fails for the host `down`:
 
-```bash file=fetch.sh
+```bash
 #!/usr/bin/env bash
 sync_host() { [[ $1 != down ]]; }
 for host in up down; do
@@ -27,32 +27,16 @@ wait
 echo "synced"
 ```
 
-```console
-$ bashq check --rule wait-without-status fetch.sh
-fetch.sh:6:1 warning wait without a pid always returns 0: the failures of the background commands are lost; wait for each pid and check it [wait-without-status]
+The `wait` returns 0 all the same: the script prints `synced` and exits 0.
+bashq reports it:
 
-✗ 1 issue: wait-without-status 1 (1 file, 1 function)
-$ bash fetch.sh; echo "exit status: $?"
-synced
-exit status: 0
+```text
+fetch.sh:6:1 warning wait without a pid always returns 0: the failures of the background commands are lost; wait for each pid and check it [wait-without-status]
 ```
 
 `wait` without a pid returns 0 when every command failed, under `set -e`
-and in a condition too:
-
-```console
-$ bash -c 'false & (exit 3) &
-> wait; echo "wait: $?"'
-wait: 0
-$ bash -c 'set -e
-> (exit 3) &
-> wait
-> if wait; then echo "condition: true"; fi
-> echo "went on"'; echo "exit status: $?"
-condition: true
-went on
-exit status: 0
-```
+and in a condition too: a `set -e` script goes on past it, and
+`if wait; then` takes the `then` branch.
 
 ## How to fix it
 
@@ -60,7 +44,7 @@ Keep the pid of each command, wait for each, and check each status.
 
 ### Compliant solution
 
-```bash file=fetch.sh
+```bash
 #!/usr/bin/env bash
 sync_host() { [[ $1 != down ]]; }
 pids=()
@@ -75,13 +59,7 @@ echo "failed=${failed}"
 exit "${failed}"
 ```
 
-```console
-$ bashq check --rule wait-without-status fetch.sh
-✓ No issues (1 file, 1 function)
-$ bash fetch.sh; echo "exit status: $?"
-failed=1
-exit status: 1
-```
+The `wait` for `down` fails: the script prints `failed=1` and exits 1.
 
 ## What bashq reports
 
@@ -92,23 +70,18 @@ when the file starts background commands, as in the noncompliant example.
 `while` or `until`, nor an operand of `&&` or `||`, and the next command
 does not read `$?`. Its failure then goes unnoticed:
 
-```bash file=unchecked.sh
+```bash
 #!/usr/bin/env bash
 false & pid=$!
 wait "$pid"
 echo "done"
 ```
 
-```console
-$ bashq check --rule wait-without-status unchecked.sh
-unchecked.sh:3:1 warning the status of wait is not checked: a failed background command goes unnoticed; use wait "$pid" || …, or set -e [wait-without-status]
+This script prints `done` and exits 0, though `wait "$pid"` returned the
+status of `false`, 1 (it returns 3 for `(exit 3) &`). bashq reports:
 
-✗ 1 issue: wait-without-status 1 (1 file, 0 functions)
-$ bash unchecked.sh; echo "exit status: $?"
-done
-exit status: 0
-$ bash -c '(exit 3) & pid=$!; wait "$pid"; echo "wait: $?"'
-wait: 3
+```text
+unchecked.sh:3:1 warning the status of wait is not checked: a failed background command goes unnoticed; use wait "$pid" || …, or set -e [wait-without-status]
 ```
 
 ## What is not reported
@@ -117,9 +90,12 @@ A `wait "$pid"` whose status is read, as above, or in a file with `errexit`
 (`set -e`, or `-e` in the shebang): there a failed `wait` stops the
 script, and the status counts as checked. (The `-e` of a shebang only
 holds when the file runs as a command, `./checked.sh`, not as
-`bash checked.sh`.)
+`bash checked.sh`.) bashq reports neither of these files.
 
-```bash file=checked.sh mode=755
+`checked.sh`, run as `./checked.sh`, stops at the second `wait` and exits
+3, without printing `done`:
+
+```bash
 #!/bin/bash -e
 (exit 0) & pid=$!
 wait "$pid"
@@ -128,23 +104,15 @@ wait "$pid"
 echo "done"
 ```
 
-```bash file=read.sh
+`read.sh` prints `status: 3`, then `failed: 4`:
+
+```bash
 #!/usr/bin/env bash
 (exit 3) & pid=$!
 wait "$pid"
 echo "status: $?"
 (exit 4) & pid=$!
 wait "$pid" || echo "failed: $?"
-```
-
-```console
-$ bashq check --rule wait-without-status checked.sh read.sh
-✓ No issues (2 files, 0 functions)
-$ ./checked.sh; echo "exit status: $?"
-exit status: 3
-$ bash read.sh
-status: 3
-failed: 4
 ```
 
 ## Resources

@@ -45,10 +45,50 @@ test_bashq_does_not_report_a_predicate_a_return_nor_a_leading_action() {
 is_ready() { [[ -f ready ]] && grep -q yes ready; }
 quit_if_done() { [[ -f done ]] && return 0; }
 build() { cd "$1" && [[ -f Makefile ]] && make; }
+show() { [[ -n ${x:-} ]] && echo "$x" || true; }
 branch() { [[ -n ${b:-} ]] && echo "(${b})"; }
 SH
 )"
   proof::silent short-circuit-at-end "${file}"
+}
+
+test_bashq_reports_a_cleanup_function_run_by_trap_exit() {
+  local file
+  file="$(proof::write cleanup.sh <<'SH'
+#!/usr/bin/env bash
+set -e
+cleanup() {
+  [[ -n ${tmp:-} ]] && rm -f "${tmp}"
+}
+trap cleanup EXIT
+echo "built"
+SH
+)"
+  proof::reports short-circuit-at-end "${file}"
+}
+
+test_bashq_reports_the_last_line_of_a_script_without_functions() {
+  local file
+  file="$(proof::write run.sh <<'SH'
+#!/usr/bin/env bash
+echo "done"
+[[ -n ${VERBOSE:-} ]] && echo "verbose"
+SH
+)"
+  proof::reports short-circuit-at-end "${file}"
+  assert "${STDOUT}" contains "the script ends with a test && command"
+}
+
+test_bashq_reports_the_last_line_of_a_library() {
+  local file
+  file="$(proof::write lib/defaults.sh <<'SH'
+defaults::level() { echo "${LEVEL}"; }
+LEVEL=info
+[[ -n ${VERBOSE:-} ]] && LEVEL=debug
+SH
+)"
+  proof::reports short-circuit-at-end "${file}"
+  assert "${STDOUT}" contains "the library ends with a test && command"
 }
 
 test_the_function_returns_1_when_the_test_is_false() {

@@ -60,6 +60,7 @@ SH
   lib="$(proof::write lib/ok.sh <<'SH'
 [[ -n ${OK_LOADED:-} ]] && return 0
 readonly OK_LOADED=1
+COUNT=$(( ${COUNT:-0} + 1 ))
 source "${BASH_SOURCE[0]%/*}/other.sh"
 : "${LEVEL:=info}"
 export LEVEL
@@ -67,6 +68,34 @@ ok::f() { :; }
 SH
 )"
   proof::silent library-side-effects "${lib}"
+}
+
+test_bashq_reports_shopt_cd_trap_and_umask_with_their_effects() {
+  local lib
+  lib="$(proof::write lib/effects.sh <<'SH'
+lib::f() { :; }
+shopt -s nullglob
+cd /
+trap 'echo "trap: the library"' EXIT
+umask 077
+SH
+)"
+  proof::check library-side-effects "${lib}"
+  assert "${STDOUT}" contains "effects.sh:2:1 warning shopt runs when a script sources this library: it changes the shell options"
+  assert "${STDOUT}" contains "effects.sh:3:1 warning cd runs when a script sources this library: it changes the directory"
+  assert "${STDOUT}" contains "effects.sh:4:1 warning trap runs when a script sources this library: it replaces the traps"
+  assert "${STDOUT}" contains "effects.sh:5:1 warning umask runs when a script sources this library: it changes the file mode mask"
+}
+
+test_bashq_reports_an_exit_in_a_library() {
+  local lib
+  lib="$(proof::write lib/jq.sh <<'SH'
+lib::f() { :; }
+command -v jq >/dev/null || exit 0
+SH
+)"
+  proof::check library-side-effects "${lib}"
+  assert "${STDOUT}" contains "jq.sh:2:1 warning exit runs when a script sources this library: it ends the run of every script that does"
 }
 
 test_set_changes_the_shell_options_of_the_script() {

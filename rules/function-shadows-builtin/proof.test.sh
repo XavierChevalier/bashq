@@ -41,16 +41,33 @@ SH
   proof::reports function-shadows-builtin "${file}"
 }
 
-test_bashq_does_not_report_wrappers_stubs_subshells_nor_polyfills() {
+test_bashq_does_not_report_wrappers_help_stubs_subshells_nor_polyfills() {
   local file
   file="$(proof::write ok.sh <<'SH'
 cd() { command cd "$@" && ls; }
+help() { echo "usage: ok.sh <command>"; }
 date() { echo 2024-01-01; }
 ( read() { :; } )
 command -v mapfile >/dev/null || mapfile() { :; }
 SH
 )"
   proof::silent function-shadows-builtin "${file}"
+}
+
+test_bashq_does_not_report_a_bash_only_builtin_in_a_sh_script() {
+  local file
+  file="$(proof::write sh-only.sh <<'SH'
+#!/bin/sh
+pushd() { cd "$1"; }
+SH
+)"
+  proof::silent function-shadows-builtin "${file}"
+  file="$(proof::write bash-pushd.sh <<'SH'
+#!/usr/bin/env bash
+pushd() { cd "$1"; }
+SH
+)"
+  proof::reports function-shadows-builtin "${file}"
 }
 
 test_every_test_call_runs_the_function() {

@@ -71,6 +71,43 @@ SH
   proof::silent wait-without-status "${file}"
 }
 
+test_bashq_does_not_report_a_wait_pid_whose_status_is_read() {
+  local file
+  file="$(proof::write read.sh <<'SH'
+#!/usr/bin/env bash
+(exit 3) & pid=$!
+wait "$pid"
+echo "status: $?"
+(exit 4) & pid=$!
+wait "$pid" || echo "failed: $?"
+SH
+)"
+  proof::silent wait-without-status "${file}"
+  capture bash "${file}"
+  assert "${STDOUT}" == "status: 3
+failed: 4"
+}
+
+test_the_e_of_the_shebang_stops_the_script_run_as_a_command_only() {
+  local file
+  file="$(proof::write checked.sh <<'SH'
+#!/bin/bash -e
+(exit 0) & pid=$!
+wait "$pid"
+(exit 3) & pid=$!
+wait "$pid"
+echo "done"
+SH
+)"
+  chmod 755 "${file}"
+  capture "${file}"
+  assert "${STATUS}" == 3
+  assert "${STDOUT}" empty
+  capture bash "${file}"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == done
+}
+
 test_wait_pid_returns_the_status_of_the_background_command() {
   _run '(exit 3) & pid=$!
 wait "${pid}"

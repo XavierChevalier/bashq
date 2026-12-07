@@ -65,6 +65,28 @@ SH
   assert "${STDOUT}" contains "traps.sh:5:3"
 }
 
+test_bashq_does_not_report_a_trap_on_exit_calling_a_function_nor_trap_0() {
+  local cleanup zero
+  cleanup="$(proof::write cleanup.sh <<'SH'
+#!/usr/bin/env bash
+set -e
+cleanup() { rm -rf "${work}"; }
+trap cleanup EXIT
+work="$(mktemp -d)"
+false
+SH
+)"
+  zero="$(proof::write zero.sh <<'SH'
+#!/usr/bin/env bash
+set -e
+tmp=$(mktemp)
+trap 'rm -f "${tmp}"' 0
+false
+SH
+)"
+  proof::silent tmp-without-cleanup "${cleanup}" "${zero}"
+}
+
 test_a_normal_run_removes_it() {
   capture bash "${BAD}" true
   assert "${STATUS}" == 0
@@ -137,8 +159,10 @@ f'
 }
 
 test_a_trap_on_return_misses_exit_and_ctrl_c() {
-  local end
+  local end status
   for end in 'exit 1' 'kill -INT $$'; do
+    status=1
+    [[ ${end} == kill* ]] && status=130
     _run 'f() {
   local tmp
   tmp=$(mktemp)
@@ -148,6 +172,7 @@ test_a_trap_on_return_misses_exit_and_ctrl_c() {
 }
 f'
     echo "end: ${end}"
+    assert "${STATUS}" == "${status}"
     assert "$(<work.path)" is_file
   done
 }

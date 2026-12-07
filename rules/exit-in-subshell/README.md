@@ -15,7 +15,7 @@ status is lost or ignored.
 
 ### Noncompliant code example
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 find . -name '*.lock' | while read -r f; do
   echo "locked: $f" >&2
@@ -24,17 +24,12 @@ done
 echo "make release"
 ```
 
-A lock file is there, yet the release goes on, and the script exits 0:
+With a `db.lock` there, the loop prints `locked: ./db.lock` and its
+`exit 1` ends only the loop's subshell: the script still prints
+`make release`, and exits 0. bashq reports the `exit`:
 
-```console
-$ bashq check --rule exit-in-subshell release.sh
+```text
 release.sh:4:3 warning exit in a pipeline only ends the subshell of this stage: the script goes on; run the loop in this shell: done < <(…) instead of a pipe [exit-in-subshell]
-
-✗ 1 issue: exit-in-subshell 1 (1 file, 0 functions)
-$ touch db.lock; bash release.sh; echo "exit status: $?"
-locked: ./db.lock
-make release
-exit status: 0
 ```
 
 ## How to fix it
@@ -50,7 +45,7 @@ in an assignment of its own (`local x` first), `cmd | while …; done || exit`
 
 ### Compliant solution
 
-```bash file=release.sh
+```bash
 #!/usr/bin/env bash
 while read -r f; do
   echo "locked: $f" >&2
@@ -59,28 +54,12 @@ done < <(find . -name '*.lock')
 echo "make release"
 ```
 
-```console
-$ bashq check --rule exit-in-subshell release.sh
-✓ No issues (1 file, 0 functions)
-$ bash release.sh; echo "exit status: $?"
-locked: ./db.lock
-exit status: 1
-```
+The loop now runs in the script's shell: with a `db.lock` there, the
+script prints `locked: ./db.lock` and exits 1, without `make release`.
 
-The other fixes exit the script too:
-
-```console
-$ bash -c '[[ -f /nonexistent ]] || { echo "no file" >&2; exit 1; }
-> echo "next"'; echo "exit status: $?"
-no file
-exit status: 1
-$ bash -c 'x=$(false) || exit 4
-> echo "next"'; echo "exit status: $?"
-exit status: 4
-$ bash -c 'echo x | while read -r l; do exit 5; done || exit
-> echo "next"'; echo "exit status: $?"
-exit status: 5
-```
+The other fixes exit the script too: the `{ …; }` group exits with 1,
+`x=$(false) || exit 4` with 4, and the `|| exit` after a loop that exits
+5 with 5; none runs the next line.
 
 ## What bashq reports
 
@@ -100,67 +79,6 @@ What bash does with the status of the subshell:
 | `x=$(cmd \|\| exit 1)` with `set -e` | the assignment fails: the script stops |
 | `local x=$(cmd \|\| exit 1)` with `set -e` | `local` returns 0: the script goes on, `x` empty |
 
-Each row, run:
-
-```console
-$ bash -c 'set -e
-> echo x | while read -r l; do exit 1; done
-> echo "next"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -e
-> echo x | while read -r l; do exit 0; done
-> echo "next"'; echo "exit status: $?"
-next
-exit status: 0
-$ bash -c 'shopt -s lastpipe
-> echo x | while read -r l; do exit 1; done
-> echo "next"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -e
-> { echo log; exit 1; } | cat >/dev/null
-> echo "next"'; echo "exit status: $?"
-next
-exit status: 0
-$ bash -c 'set -eo pipefail
-> { echo log; exit 1; } | cat >/dev/null
-> echo "next"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'f() {
->   echo x | while read -r l; do return 1; done
->   echo "next"
-> }
-> f; echo "f: $?"'
-next
-f: 0
-$ bash -c 'set -e
-> f() {
->   echo x | while read -r l; do return 1; done
->   echo "next"
-> }
-> f; echo "after f"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -e
-> f() {
->   echo x | while read -r l; do return 1; done
->   echo "next"
-> }
-> if f; then echo "f: 0"; fi'
-next
-f: 0
-$ bash -c 'set -e
-> x=$(false || exit 1)
-> echo "next"'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'set -e
-> f() {
->   local x=$(false || exit 1)
->   echo "next, x=[$x]"
-> }
-> f'; echo "exit status: $?"
-next, x=[]
-exit status: 0
-```
-
 An `exit` or `return` is reported unless its status gets out of the
 subshell and ends the script (`exit`) or the function (`return`) anyway,
 or is tested. The status of a subshell is:
@@ -172,21 +90,10 @@ or is tested. The status of a subshell is:
 | `$( … )` | an assignment with no command, `x=$(…)`; it is lost in `local`, `declare`, `export`, `readonly`, an argument, a `for` list |
 | `<( … )`, `>( … )` | nothing: it is lost |
 
-```console
-$ bash -c '( echo "no file" >&2; exit 1 ); echo "status: $?"'
-no file
-status: 1
-$ bash -c 'echo "got [$(exit 3)]"; echo "echo: $?"
-> for w in $(exit 3); do :; done; echo "for: $?"'
-got []
-echo: 0
-for: 0
-$ bash -c 'set -eo pipefail
-> cat <(exit 1)
-> echo "next"'; echo "exit status: $?"
-next
-exit status: 0
-```
+So `( echo "no file" >&2; exit 1 )` alone has a status of 1;
+`echo "got [$(exit 3)]"` prints `got []` with a status of 0, and so does a
+`for` over `$(exit 3)`; `cat <(exit 1)` succeeds, even with
+`set -eo pipefail`.
 
 From there, the status ends the script or the function when:
 
@@ -230,32 +137,20 @@ function goes on when it is called in a condition.
   `wait` reads; an `exit` in a function called from a subshell
   (`cmd | die`), or in a string (`bash -c 'exit 1'`, a heredoc).
 
-```bash file=ok.sh
+bashq reports none of these lines:
+
+```bash
 ( cd "$1" || exit; make )
 x=$( [[ -f $1 ]] || exit 0; cat "$1" )
 ( exit 3 )
 (return 0 2>/dev/null) && sourced=1
 ```
 
-```console
-$ bashq check --rule exit-in-subshell ok.sh
-✓ No issues (1 file, 0 functions)
-```
-
 The guard skips the rest of the subshell, and the status of `( … )` is
-the status of the command; `( exit 3 )` sets `$?`; `(return 0)` succeeds
-only in a sourced file:
-
-```console
-$ bash -c '( cd /nonexistent 2>/dev/null || exit; echo "make" ); echo "status: $?"'
-status: 1
-$ bash -c '( exit 3 ); echo "status: $?"'
-status: 3
-$ echo 'if (return 0 2>/dev/null); then echo "sourced"; else echo "run"; fi' >sourced.sh
-$ bash sourced.sh; bash -c 'source sourced.sh'
-run
-sourced
-```
+the status of the command: 1 when the `cd` fails, without running
+`make`. `( exit 3 )` sets `$?` to 3. `(return 0)` succeeds only in a
+sourced file, so `if (return 0 2>/dev/null)` tells a sourced file from a
+script that runs.
 
 ## Resources
 

@@ -80,6 +80,7 @@ test_with_set_e_exit_0_never_stops_it() {
 echo x | while read -r l; do exit 0; done
 echo next'
   assert "${STDOUT}" == next
+  assert "${STATUS}" == 0
 }
 
 test_with_lastpipe_the_exit_ends_the_script() {
@@ -95,6 +96,7 @@ test_an_exit_in_an_earlier_stage_is_lost_under_set_e() {
 { echo log; exit 1; } | cat >/dev/null
 echo next'
   assert "${STDOUT}" == next
+  assert "${STATUS}" == 0
 }
 
 test_with_pipefail_an_earlier_stage_stops_the_script() {
@@ -173,12 +175,14 @@ test_the_status_of_a_process_substitution_is_lost() {
 cat <(exit 1)
 echo next'
   assert "${STDOUT}" == next
+  assert "${STATUS}" == 0
 }
 
 test_a_subshell_status_becomes_the_status_of_the_subshell_command() {
   _run '( echo "no file" >&2; exit 1 )
 echo "status: $?"'
   assert "${STDOUT}" == "status: 1"
+  assert "${STDERR}" == "no file"
 }
 
 test_the_guard_skips_the_rest_of_the_subshell() {

@@ -145,6 +145,7 @@ test_fail_exits_22_and_saves_nothing() {
 test_fail_still_downloads_a_file_that_is_there() {
   capture bash "${FIXED}" "${URL}/ok"
   assert "${STATUS}" == 0
+  assert "${STDOUT}" == "downloaded"
   assert app.tgz has "the file"
 }
 
