@@ -43,14 +43,17 @@ type reliabilityTimeout struct {
 }
 
 // reliabilityTimeouts are the network commands bashq checks, and their
-// timeout options.
+// timeout options. A timeout on the connection alone (curl and wget
+// --connect-timeout, wget --dns-timeout, rsync --contimeout) is not one: a
+// server that accepts the connection, then does not answer, still hangs
+// the command.
 var reliabilityTimeouts = map[string]reliabilityTimeout{
-	"curl":   {long: []string{"--max-time", "--connect-timeout"}, short: "m", fix: "--max-time"},
-	"wget":   {long: []string{"--timeout", "--read-timeout", "--connect-timeout", "--dns-timeout"}, short: "T", fix: "--timeout"},
+	"curl":   {long: []string{"--max-time"}, short: "m", fix: "--max-time"},
+	"wget":   {long: []string{"--timeout", "--read-timeout"}, short: "T", fix: "--timeout"},
 	"ssh":    {ssh: true, fix: "-o ConnectTimeout=10"},
 	"scp":    {ssh: true, fix: "-o ConnectTimeout=10"},
 	"sftp":   {ssh: true, fix: "-o ConnectTimeout=10"},
-	"rsync":  {long: []string{"--timeout", "--contimeout"}, ssh: true, remote: true, fix: "--timeout"},
+	"rsync":  {long: []string{"--timeout"}, ssh: true, remote: true, fix: "--timeout"},
 	"nc":     {short: "w", listen: "l", fix: "-w"},
 	"ncat":   {long: []string{"--wait", "--idle-timeout"}, short: "wi", listen: "l", fix: "-w"},
 	"netcat": {short: "w", listen: "l", fix: "-w"},
@@ -199,9 +202,11 @@ func reliabilityTmpWithoutCleanup(in *inspector) {
 	}
 }
 
-// reliabilityExitSignals are the traps that run when a script or function
-// ends, whatever the reason: INT or TERM alone miss the normal exit.
-var reliabilityExitSignals = map[string]bool{"EXIT": true, "0": true, "SIGEXIT": true, "RETURN": true}
+// reliabilityExitSignals are the traps that run when a script ends,
+// whatever the reason: INT or TERM alone miss the normal exit, and RETURN
+// misses an exit, set -e or Ctrl-C in the function, which end the script
+// without running it.
+var reliabilityExitSignals = map[string]bool{"EXIT": true, "0": true, "SIGEXIT": true}
 
 // reliabilityExitTraps returns the code of the traps on exit of a file:
 // the text of their action, followed by the source of the functions of

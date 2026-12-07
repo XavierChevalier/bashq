@@ -7,9 +7,10 @@ func TestNetworkTimeout(t *testing.T) {
 		{"curl without timeout", "curl -fsS https://x\n", "1:(top level)"},
 		{"curl --max-time", "curl --max-time 5 https://x\ncurl --max-time=5 https://x\n", ""},
 		{"curl -m", "curl -fsS -m 5 https://x\ncurl -m5 https://x\n", ""},
-		{"curl --connect-timeout", "curl --connect-timeout 3 https://x\n", ""},
+		{"curl --connect-timeout alone: a silent server hangs it", "curl --connect-timeout 3 https://x\ncurl --connect-timeout 3 -m 30 https://x\n", "1:(top level)"},
 		{"wget without timeout", "wget -qO- https://x\n", "1:(top level)"},
 		{"wget timeouts", "wget --timeout=5 https://x\nwget -T 5 https://x\nwget --read-timeout 5 https://x\n", ""},
+		{"wget timeouts on the connection alone", "wget --connect-timeout=5 https://x\nwget --dns-timeout=5 https://x\n", "1:(top level) 2:(top level)"},
 		{"ssh without timeout", "f() {\n  ssh host true\n}\n", "2:f"},
 		{"options in an array constant", "readonly SSH_OPTS=(-o ConnectTimeout=10)\nf() {\n  ssh \"${SSH_OPTS[@]}\" host true\n}\n", ""},
 		{"curl options in a variable", "CURL_OPTS='--max-time 5'\ncurl $CURL_OPTS https://x\n", ""},
@@ -24,7 +25,8 @@ func TestNetworkTimeout(t *testing.T) {
 		{"through sudo", "sudo curl https://x\n", "1:(top level)"},
 		{"rsync to a host", "rsync -a src/ host:dst/\nrsync -a rsync://host/m dst\n", "1:(top level) 2:(top level)"},
 		{"local rsync", "rsync -a src/ dst/\n", ""},
-		{"rsync timeouts", "rsync --timeout=30 -a src/ host:dst/\nrsync --contimeout=5 a host::m\nrsync -e 'ssh -o ConnectTimeout=5' a host:b\n", ""},
+		{"rsync timeouts", "rsync --timeout=30 -a src/ host:dst/\nrsync -e 'ssh -o ConnectTimeout=5' a host:b\n", ""},
+		{"rsync --contimeout alone", "rsync --contimeout=5 a host::m\n", "1:(top level)"},
 		{"a string mentioning curl", "echo 'curl https://x'\n", ""},
 	})
 	fs, _ := findingsOf(t, "network-timeout", "f() {\n  curl -fsS https://x\n}\n", "")
@@ -236,7 +238,8 @@ func TestTmpWithoutCleanup(t *testing.T) {
 		{"trap on INT only misses the normal exit", "tmp=$(mktemp)\ntrap 'rm -f \"$tmp\"' INT TERM\n", "1:(top level)"},
 		{"trap EXIT about something else", "tmp=$(mktemp)\ntrap 'echo bye' EXIT\n", "1:(top level)"},
 		{"in a function, local", "f() {\n  local dir\n  dir=$(mktemp -d)\n}\n", "3:f"},
-		{"trap RETURN in the function", "f() {\n  local dir\n  dir=$(mktemp -d)\n  trap 'rm -rf \"$dir\"' RETURN\n}\n", ""},
+		{"trap RETURN misses exit, set -e and Ctrl-C", "f() {\n  local dir\n  dir=$(mktemp -d)\n  trap 'rm -rf \"$dir\"' RETURN\n}\n", "3:f"},
+		{"trap RETURN and trap EXIT", "trap 'rm -rf \"${dir:-}\"' EXIT\nf() {\n  dir=$(mktemp -d)\n  trap 'rm -rf \"$dir\"' RETURN\n}\n", ""},
 		{"one finding per variable", "tmp=$(mktemp)\ntmp=$(mktemp)\n", "1:(top level)"},
 		{"mktemp printed, not kept", "echo \"$(mktemp -u)\"\n", ""},
 	})

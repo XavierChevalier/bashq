@@ -1400,9 +1400,11 @@ file it downloaded.
 fetch.sh:4:8 warning curl exits 0 on an HTTP error and its error page becomes the output: add --fail (-f) [curl-without-fail]
 ```
 
-`-f` counts in combined options (`-fsSL`, `-sf`), and so do
-`--fail-with-body` and `--fail-early`; the value of an option
-(`-o file`, `-ofile`) is not read as options. Not reported: `curl` whose
+`-f` counts in combined options (`-fsSL`, `-sf`), and so does
+`--fail-with-body`. `--fail-early` alone does not: it stops a run of
+several transfers at the first that fails, and without `--fail` an HTTP
+error is not a failure. The value of an option (`-o file`, `-ofile`) is
+not read as options. Not reported: `curl` whose
 status is checked by hand with `-w '%{http_code}'`, and `curl` printing to
 the terminal.
 
@@ -1808,8 +1810,9 @@ cd() { builtin cd "$@" && ls; }   # a wrapper, on purpose
 ## network-timeout
 
 A network command has no timeout. The day the other end stops answering, a
-dropped connection or a firewall that swallows packets, it waits forever,
-and so does the script: a deploy or a CI job hangs until someone kills it.
+dropped connection or a firewall that swallows packets, it waits forever
+(wget, for hours: its defaults are 20 tries of 15 minutes), and so does
+the script: a deploy or a CI job hangs until someone kills it.
 
 ```text
 sync.sh:14:3 warning ssh has no timeout: it hangs the script when the other end does not answer; add -o ConnectTimeout=10 [network-timeout]
@@ -1817,11 +1820,16 @@ sync.sh:14:3 warning ssh has no timeout: it hangs the script when the other end 
 
 | Command | Counts as a timeout |
 | --- | --- |
-| `curl` | `--max-time`, `-m`, `--connect-timeout` |
-| `wget` | `--timeout`, `-T`, `--read-timeout`, `--connect-timeout`, `--dns-timeout` |
+| `curl` | `--max-time`, `-m` |
+| `wget` | `--timeout`, `-T`, `--read-timeout` |
 | `ssh`, `scp`, `sftp` | `-o ConnectTimeout=…`, in any case and spelling (`-oConnectTimeout=5`) |
-| `rsync`, only with a remote path (`host:path`, `host::module`, `rsync://`) | `--timeout`, `--contimeout`, or `-e 'ssh -o ConnectTimeout=…'` |
+| `rsync`, only with a remote path (`host:path`, `host::module`, `rsync://`) | `--timeout`, or `-e 'ssh -o ConnectTimeout=…'` |
 | `nc`, `ncat`, `netcat` | `-w` (`ncat`: also `-i`, `--wait`, `--idle-timeout`); `-l` listens, and waits on purpose |
+
+A timeout on the connection alone does not count: curl's and wget's
+`--connect-timeout`, wget's `--dns-timeout`, rsync's `--contimeout`. A
+server that accepts the connection, then does not answer, still hangs the
+command. ssh's `ConnectTimeout` counts: it covers the SSH handshake too.
 
 A command run through `timeout 30 …` has its timeout and is not reported.
 Through `sudo`, `env` and the other wrappers it is checked like any other.
@@ -1843,14 +1851,16 @@ the `mktemp` and the `rm` leaves it behind, in `/tmp`, run after run.
 build.sh:8:3 warning work holds a file from mktemp that no trap removes: an error or Ctrl-C leaves it behind; add trap 'rm -rf "$work"' EXIT [tmp-without-cleanup]
 ```
 
-A trap counts when it runs on every exit, `EXIT` (or `0`), or `RETURN` in
-a function, anywhere in the file, before or after the `mktemp`, and when
-its action mentions the variable, runs `rm`, or calls a function of the
-file that does (`trap cleanup EXIT`). A trap whose action is a variable
+A trap counts when it runs on every exit, `EXIT` (or `0`), anywhere in
+the file, before or after the `mktemp`, and when its action mentions the
+variable, runs `rm`, or calls a function of the file that does
+(`trap cleanup EXIT`). A trap whose action is a variable
 (`trap "$cleanup" EXIT`) cannot be read and is given the benefit of the
 doubt. A trap on `INT` or `TERM` alone misses the normal exit and does not
-count. A `rm` at the end of the function does not count either: it is
-exactly what an error skips. Each variable is reported once, on its first
+count. A trap on `RETURN` misses the others: an `exit`, `set -e` or
+Ctrl-C in the function ends the script without running it. A `rm` at the
+end of the function does not count either: it is exactly what an error
+skips. Each variable is reported once, on its first
 `mktemp`.
 
 **Fix it.**

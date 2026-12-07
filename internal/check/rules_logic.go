@@ -1626,7 +1626,10 @@ func logicCurlOptions(args []*syntax.Word) (fail, output, statusChecked bool) {
 	for i := 0; i < len(args); i++ {
 		v, _ := static(args[i])
 		switch {
-		case v == "--fail" || v == "--fail-with-body" || v == "--fail-early":
+		case v == "--fail" || v == "--fail-with-body":
+			// --fail-early is not one: it only stops a run of several
+			// transfers at the first that fails, and without --fail an
+			// HTTP error is not a failed transfer.
 			fail = true
 		case v == "--output" || v == "--remote-name" || v == "--remote-name-all" || strings.HasPrefix(v, "--output="):
 			output = true
