@@ -564,7 +564,8 @@ func securityhostUnpinned(in *inspector) {
 		if pkgs := securityhostUnpinnedPackages(m, args); len(pkgs) > 0 {
 			example := m.example
 			if strings.Contains(example, "%s") {
-				example = fmt.Sprintf(example, pkgs[0])
+				// go install x@latest: the version takes the place of latest.
+				example = fmt.Sprintf(example, strings.TrimSuffix(pkgs[0], "@latest"))
 			}
 			in.add("unpinned-dependency", c.Pos(), 1, fmt.Sprintf("%s installs %s without a version: pin it (%s), so that every run installs the same code", name, strings.Join(pkgs, ", "), example))
 		}
@@ -911,6 +912,24 @@ func securityhostWordText(w *syntax.Word) string {
 	return b.String()
 }
 
+// securityhostSourcePath returns the path a source command reads, as the
+// script writes it without its double quotes: lib/$name.sh, not just its
+// literal start lib/.
+func securityhostSourcePath(w *syntax.Word, literal string) string {
+	if len(w.Parts) == 1 {
+		if dq, ok := w.Parts[0].(*syntax.DblQuoted); ok {
+			text := securityhostWordText(&syntax.Word{Parts: dq.Parts})
+			if !strings.ContainsAny(text, "\"' \t\n") {
+				return text
+			}
+		}
+	}
+	if text := securityhostWordText(w); !strings.ContainsAny(text, "\"' \t\n") {
+		return text
+	}
+	return firstField(literal)
+}
+
 // securityhostSource reports source and . of a file any user can write
 // (/tmp/env.sh) or of a relative path, which resolves from the current
 // directory (and, for a bare name, the PATH), not from the script's.
@@ -928,9 +947,10 @@ func securityhostSource(in *inspector) {
 		}
 		w := c.Args[1]
 		p := prefix(w)
+		path := securityhostSourcePath(w, p)
 		for _, dir := range publicDirs {
 			if strings.HasPrefix(p, dir) {
-				in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s, which any user can write: source files the script owns", c.Args[0].Lit(), firstField(p)))
+				in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s, which any user can write: source files the script owns", c.Args[0].Lit(), path))
 				return true
 			}
 		}
@@ -940,8 +960,8 @@ func securityhostSource(in *inspector) {
 		if p == "" || strings.HasPrefix(p, "/") || securityhostTilde(w) {
 			return true
 		}
-		rel := strings.TrimPrefix(p, "./")
-		in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s from the current directory, not from the script's: anchor it, %s \"$(dirname \"${BASH_SOURCE[0]}\")/%s\"", c.Args[0].Lit(), firstField(p), c.Args[0].Lit(), firstField(rel)))
+		rel := strings.TrimPrefix(path, "./")
+		in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s from the current directory, not from the script's: anchor it, %s \"$(dirname \"${BASH_SOURCE[0]}\")/%s\"", c.Args[0].Lit(), path, c.Args[0].Lit(), rel))
 		return true
 	})
 }

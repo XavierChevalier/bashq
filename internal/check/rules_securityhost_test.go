@@ -82,6 +82,15 @@ func TestSourceFromUntrusted(t *testing.T) {
 	if f := fs[0]; f.Message != ". sources lib/net.sh from the current directory, not from the script's: anchor it, . \"$(dirname \"${BASH_SOURCE[0]}\")/lib/net.sh\"" {
 		t.Errorf("message = %q", f.Message)
 	}
+	// The path is shown whole, its expansions included, not cut at the
+	// first one.
+	fs, _ = findingsOf(t, "source-from-untrusted", "source \"lib/$name.sh\"\n. /dev/shm/${name}.sh\n", "")
+	if f := fs[0]; f.Message != "source sources lib/$name.sh from the current directory, not from the script's: anchor it, source \"$(dirname \"${BASH_SOURCE[0]}\")/lib/$name.sh\"" {
+		t.Errorf("message = %q", f.Message)
+	}
+	if f := fs[1]; f.Message != ". sources /dev/shm/${name}.sh, which any user can write: source files the script owns" {
+		t.Errorf("message = %q", f.Message)
+	}
 }
 
 func TestArchiveExtraction(t *testing.T) {
@@ -147,6 +156,10 @@ func TestUnpinnedDependency(t *testing.T) {
 	}
 	fs, _ = findingsOf(t, "unpinned-dependency", "gem install bundler\n", "")
 	if f := fs[0]; f.Message != "gem installs bundler without a version: pin it (-v <version>), so that every run installs the same code" {
+		t.Errorf("message = %q", f.Message)
+	}
+	fs, _ = findingsOf(t, "unpinned-dependency", "go install golang.org/x/tools/gopls@latest\n", "")
+	if f := fs[0]; f.Message != "go installs golang.org/x/tools/gopls@latest without a version: pin it (golang.org/x/tools/gopls@<version>), so that every run installs the same code" {
 		t.Errorf("message = %q", f.Message)
 	}
 }
