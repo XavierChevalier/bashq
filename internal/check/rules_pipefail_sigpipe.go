@@ -6,7 +6,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(pipefailSigpipeCheck) }
+func init() { RegisterFileCheck(pipefailSigpipeCheck) }
 
 // pipefailSigpipeCheck reports, in a script with pipefail, a stage of a
 // pipeline that stops reading before the end of its input (grep -q,
@@ -17,13 +17,13 @@ func init() { registerFileCheck(pipefailSigpipeCheck) }
 // writer has more to write than the pipe holds, 64 KiB on Linux: in
 // production, not in tests. Pipelines whose status changes nothing are
 // left alone: … || true, an argument $( … ), local x=$( … ).
-func pipefailSigpipeCheck(in *inspector) {
-	if !in.on("pipefail-sigpipe") || !reliabilityShellOptions(in)["pipefail"] {
+func pipefailSigpipeCheck(in *Inspector) {
+	if !in.On("pipefail-sigpipe") || !reliabilityShellOptions(in)["pipefail"] {
 		return
 	}
 	var c *pipefailSigpipeContext
 	inner := map[*syntax.BinaryCmd]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		b, ok := n.(*syntax.BinaryCmd)
 		if !ok || (b.Op != syntax.Pipe && b.Op != syntax.PipeAll) || inner[b] {
 			return true
@@ -42,7 +42,7 @@ func pipefailSigpipeCheck(in *inspector) {
 				break
 			}
 			writer, endless := pipefailSigpipeWriter(stages[i-1])
-			in.add("pipefail-sigpipe", stages[i].Pos(), 1, stop.message(writer, endless))
+			in.Add("pipefail-sigpipe", stages[i].Pos(), 1, stop.message(writer, endless))
 		}
 		return true
 	})
@@ -108,7 +108,7 @@ func (s pipefailSigpipeStop) message(writer string, endless bool) string {
 // command that reads /dev/urandom or /dev/zero.
 func pipefailSigpipeWriter(s *syntax.Stmt) (name string, endless bool) {
 	for _, r := range s.Redirs {
-		if v, _ := static(r.Word); r.Op == syntax.RdrIn && pipefailSigpipeEndlessFiles[v] {
+		if v, _ := Static(r.Word); r.Op == syntax.RdrIn && pipefailSigpipeEndlessFiles[v] {
 			endless = true
 		}
 	}
@@ -116,13 +116,13 @@ func pipefailSigpipeWriter(s *syntax.Stmt) (name string, endless bool) {
 	if !ok {
 		return "the command before it", endless
 	}
-	name, args := command(call)
+	name, args := Command(call)
 	if name == "" {
 		return "the command before it", endless
 	}
 	follow, logs := false, false
 	for _, w := range args {
-		v, _ := static(w)
+		v, _ := Static(w)
 		switch {
 		case pipefailSigpipeEndlessFiles[v] && name == "cat":
 			endless = true
@@ -147,7 +147,7 @@ func pipefailSigpipeStops(s *syntax.Stmt) pipefailSigpipeStop {
 	if !ok || pipefailSigpipeInput(s) != "" {
 		return pipefailSigpipeStop{}
 	}
-	name, args := command(call)
+	name, args := Command(call)
 	switch name {
 	case "grep", "egrep", "fgrep":
 		g := pipefailSigpipeParseGrep(args)
@@ -217,15 +217,15 @@ func pipefailSigpipeShort(stages []*syntax.Stmt, i int) bool {
 		if len(cmd.Args) == 0 {
 			return false
 		}
-		if first, _ := static(cmd.Args[0]); first == "command" && len(cmd.Args) > 1 {
-			if v, _ := static(cmd.Args[1]); v == "-v" || v == "-V" {
+		if first, _ := Static(cmd.Args[0]); first == "command" && len(cmd.Args) > 1 {
+			if v, _ := Static(cmd.Args[1]); v == "-v" || v == "-V" {
 				return true // command -v name prints a line
 			}
 		}
 		if pipefailSigpipeVersion(cmd.Args[1:]) {
 			return true
 		}
-		name, args := command(cmd)
+		name, args := Command(cmd)
 		if name == "" {
 			return false
 		}
@@ -277,7 +277,7 @@ func pipefailSigpipeAllIgnored(stmts []*syntax.Stmt) bool {
 // the failure on purpose: || true, || :, or a test of status 141.
 func pipefailSigpipeIgnores(s *syntax.Stmt) bool {
 	if call, ok := s.Cmd.(*syntax.CallExpr); ok && len(call.Args) == 1 && !s.Negated {
-		if v, _ := static(call.Args[0]); v == "true" || v == ":" {
+		if v, _ := Static(call.Args[0]); v == "true" || v == ":" {
 			return true
 		}
 	}
@@ -309,7 +309,7 @@ var pipefailSigpipeOneLine = map[string]bool{
 // $python -V.
 func pipefailSigpipeVersion(args []*syntax.Word) bool {
 	for _, w := range args {
-		v, _ := static(w)
+		v, _ := Static(w)
 		if v == "--version" || v == "-version" || v == "--help" || v == "-help" || (v == "-V" && len(args) == 1) {
 			return true
 		}
@@ -325,7 +325,7 @@ func pipefailSigpipeBounded(name string, args []*syntax.Word) bool {
 		return true
 	}
 	if len(args) > 0 {
-		if v, _ := static(args[0]); v == "version" {
+		if v, _ := Static(args[0]); v == "version" {
 			return true // docker version, go version
 		}
 	}
@@ -339,12 +339,12 @@ func pipefailSigpipeBounded(name string, args []*syntax.Word) bool {
 		return g.quiet || g.max || g.counts
 	case "git":
 		if len(args) > 0 {
-			sub, _ := static(args[0])
+			sub, _ := Static(args[0])
 			return sub == "rev-parse" || sub == "describe" || sub == "symbolic-ref" || sub == "config" || sub == "remote"
 		}
 	case "cat":
 		for _, w := range args {
-			if v, ok := static(w); !ok || !pipefailSigpipeSmallFile(v) {
+			if v, ok := Static(w); !ok || !pipefailSigpipeSmallFile(v) {
 				return false
 			}
 		}
@@ -378,7 +378,7 @@ func pipefailSigpipeTailBounded(args []*syntax.Word) bool {
 		}
 	}
 	for _, w := range operands {
-		if strings.HasPrefix(prefix(w), "+") {
+		if strings.HasPrefix(Prefix(w), "+") {
 			return false
 		}
 	}
@@ -421,7 +421,7 @@ func pipefailSigpipeFilter(name string, args []*syntax.Word) bool {
 // leave it reading its standard input: none, or -.
 func pipefailSigpipeStdinOnly(files []*syntax.Word) bool {
 	for _, w := range files {
-		if v, ok := static(w); !ok || v != "-" {
+		if v, ok := Static(w); !ok || v != "-" {
 			return false
 		}
 	}
@@ -443,14 +443,14 @@ type pipefailSigpipeOpt struct {
 func pipefailSigpipeScan(args []*syntax.Word, valued string, longValued map[string]bool) (opts []pipefailSigpipeOpt, operands []*syntax.Word, ok bool) {
 	next := func(i int) string {
 		if i < len(args) {
-			return prefix(args[i])
+			return Prefix(args[i])
 		}
 		return ""
 	}
 	for i := 0; i < len(args); i++ {
-		v, lit := static(args[i])
+		v, lit := Static(args[i])
 		if !lit {
-			if strings.HasPrefix(prefix(args[i]), "-") {
+			if strings.HasPrefix(Prefix(args[i]), "-") {
 				return nil, nil, false
 			}
 			operands = append(operands, args[i])
@@ -617,11 +617,11 @@ func pipefailSigpipeAwkProgram(args []*syntax.Word) (prog string, ok bool) {
 		return "", false
 	}
 	for _, w := range operands[1:] {
-		v := prefix(w)
-		if name, _, assign := strings.Cut(v, "="); !(assign && identifier.MatchString(name)) && v != "-" {
+		v := Prefix(w)
+		if name, _, assign := strings.Cut(v, "="); !(assign && Identifier.MatchString(name)) && v != "-" {
 			return "", false
 		}
-		if _, lit := static(w); !lit && !strings.Contains(prefix(w), "=") {
+		if _, lit := Static(w); !lit && !strings.Contains(Prefix(w), "=") {
 			return "", false
 		}
 	}
@@ -939,13 +939,13 @@ type pipefailSigpipeSet struct {
 	args []string
 }
 
-func pipefailSigpipeNewContext(in *inspector) *pipefailSigpipeContext {
+func pipefailSigpipeNewContext(in *Inspector) *pipefailSigpipeContext {
 	c := &pipefailSigpipeContext{parents: map[syntax.Node]syntax.Node{}, shebang: map[string]bool{}, file: reliabilityShellOptions(in)}
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
-		setOptions(strings.Fields(strings.TrimPrefix(in.lines[0], "#!")), c.shebang)
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
+		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), c.shebang)
 	}
 	var stack []syntax.Node
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			stack = stack[:len(stack)-1]
 			return true
@@ -956,17 +956,17 @@ func pipefailSigpipeNewContext(in *inspector) *pipefailSigpipeContext {
 		stack = append(stack, n)
 		return true
 	})
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		call, ok := n.(*syntax.CallExpr)
 		if !ok || len(call.Args) == 0 {
 			return true
 		}
-		if name, _ := static(call.Args[0]); name != "set" {
+		if name, _ := Static(call.Args[0]); name != "set" {
 			return true
 		}
 		set := pipefailSigpipeSet{fn: c.function(call), at: call.Pos().Offset()}
 		for _, w := range call.Args[1:] {
-			v, _ := static(w)
+			v, _ := Static(w)
 			set.args = append(set.args, v)
 		}
 		c.sets = append(c.sets, set)

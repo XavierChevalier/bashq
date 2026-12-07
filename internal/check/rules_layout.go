@@ -11,37 +11,37 @@ import (
 )
 
 func init() {
-	registerFileCheck(layoutFinalNewline)
-	registerFileCheck(layoutTrailingWhitespace)
-	registerFileCheck(layoutThenDoSameLine)
-	registerFileCheck(layoutTestBrackets)
-	registerFileCheck(layoutBracedVariables)
-	registerFileCheck(layoutOneStatementPerLine)
-	registerFileCheck(layoutIndentation)
-	registerFileCheck(layoutFormatting)
+	RegisterFileCheck(layoutFinalNewline)
+	RegisterFileCheck(layoutTrailingWhitespace)
+	RegisterFileCheck(layoutThenDoSameLine)
+	RegisterFileCheck(layoutTestBrackets)
+	RegisterFileCheck(layoutBracedVariables)
+	RegisterFileCheck(layoutOneStatementPerLine)
+	RegisterFileCheck(layoutIndentation)
+	RegisterFileCheck(layoutFormatting)
 }
 
 // layoutFormatting prints the syntax tree the way shfmt does, with the
 // configured indent, and reports a file whose text differs: once, on the
 // first line that differs, with the size of the differing range (from the
 // first to the last differing line, after the common start and end).
-func layoutFormatting(in *inspector) {
-	if !in.on("formatting") {
+func layoutFormatting(in *Inspector) {
+	if !in.On("formatting") {
 		return
 	}
-	value := in.option("formatting", "indent")
+	value := in.Option("formatting", "indent")
 	width, _, ok := layoutIndentUnit(value)
 	if !ok {
 		return
 	}
 	var buf bytes.Buffer
-	if err := syntax.NewPrinter(syntax.Indent(uint(width))).Print(&buf, in.tree); err != nil {
+	if err := syntax.NewPrinter(syntax.Indent(uint(width))).Print(&buf, in.Tree); err != nil {
 		return
 	}
-	if len(in.src) == 0 {
+	if len(in.Src) == 0 {
 		return // nothing to format; the printer writes a lone line feed
 	}
-	got, want := in.lines, lines(buf.Bytes())
+	got, want := in.Lines, lines(buf.Bytes())
 	start := 0
 	for start < len(got) && start < len(want) && strings.TrimSuffix(got[start], "\r") == want[start] {
 		start++
@@ -63,8 +63,8 @@ func layoutFormatting(in *inspector) {
 	if differ == 1 {
 		noun = "line differs"
 	}
-	in.addAt("formatting", min(start+1, max(len(got), 1)), 0, differ,
-		fmt.Sprintf("file is not formatted like shfmt formats it (%d %s from here): run %s %s", differ, noun, shfmt, in.file.Path))
+	in.AddAt("formatting", min(start+1, max(len(got), 1)), 0, differ,
+		fmt.Sprintf("file is not formatted like shfmt formats it (%d %s from here): run %s %s", differ, noun, shfmt, in.File.Path))
 }
 
 // layoutIndentUnit parses the indent option: a number of spaces, or "tab"
@@ -92,11 +92,11 @@ func layoutContinues(line string) bool {
 // unit: spaces in a multiple of the width, or tabs only. Blank lines, data
 // (heredoc bodies, multi-line strings) and continuation lines are skipped.
 // One finding per function, on its first wrong line, with the count.
-func layoutIndentation(in *inspector) {
-	if !in.on("indentation") {
+func layoutIndentation(in *Inspector) {
+	if !in.On("indentation") {
 		return
 	}
-	width, tabs, ok := layoutIndentUnit(in.option("indentation", "indent"))
+	width, tabs, ok := layoutIndentUnit(in.Option("indentation", "indent"))
 	if !ok {
 		return
 	}
@@ -108,9 +108,9 @@ func layoutIndentation(in *inspector) {
 	type bad struct{ first, count int }
 	byFunc := map[string]*bad{}
 	var order []string
-	for i, line := range in.lines {
+	for i, line := range in.Lines {
 		n := i + 1
-		if strings.TrimSpace(line) == "" || data.startIn[n] || (i > 0 && layoutContinues(in.lines[i-1])) {
+		if strings.TrimSpace(line) == "" || data.startIn[n] || (i > 0 && layoutContinues(in.Lines[i-1])) {
 			continue
 		}
 		lead := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
@@ -121,7 +121,7 @@ func layoutIndentation(in *inspector) {
 		if !wrong {
 			continue
 		}
-		fn := in.file.FunctionAt(n).Name
+		fn := in.File.FunctionAt(n).Name
 		if b, seen := byFunc[fn]; seen {
 			b.count++
 			continue
@@ -135,7 +135,7 @@ func layoutIndentation(in *inspector) {
 		if b.count > 1 {
 			msg = fmt.Sprintf("%d lines are not indented with %s", b.count, unit)
 		}
-		in.addAt("indentation", b.first, 1, b.count, msg)
+		in.AddAt("indentation", b.first, 1, b.count, msg)
 	}
 }
 
@@ -145,8 +145,8 @@ func layoutIndentation(in *inspector) {
 // (`die() { echo "$*" >&2; exit 1; }`), a `{ …; }` or `( …; )`, a case
 // branch (`-h) usage; exit 0 ;;`), a command substitution. One finding per
 // line.
-func layoutOneStatementPerLine(in *inspector) {
-	if !in.on("one-statement-per-line") {
+func layoutOneStatementPerLine(in *Inspector) {
+	if !in.On("one-statement-per-line") {
 		return
 	}
 	reported := map[uint]bool{}
@@ -155,12 +155,12 @@ func layoutOneStatementPerLine(in *inspector) {
 			line := stmts[i].Pos().Line()
 			if line == stmts[i-1].End().Line() && !reported[line] {
 				reported[line] = true
-				in.add("one-statement-per-line", stmts[i].Pos(), 1, "several commands on one line: put each on its own line")
+				in.Add("one-statement-per-line", stmts[i].Pos(), 1, "several commands on one line: put each on its own line")
 			}
 		}
 	}
 	oneLine := func(n syntax.Node) bool { return n.Pos().Line() == n.End().Line() }
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.File:
 			check(c.Stmts)
@@ -189,21 +189,21 @@ func layoutOneStatementPerLine(in *inspector) {
 // parameters ($1, $@, $#, $?, $$, $!) stay unbraced, and so does
 // arithmetic, where variables need no $ at all. One finding per line, at
 // its first unbraced expansion.
-func layoutBracedVariables(in *inspector) {
-	if !in.on("braced-variables") {
+func layoutBracedVariables(in *Inspector) {
+	if !in.On("braced-variables") {
 		return
 	}
 	reported := map[uint]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.ArithmExp, *syntax.ArithmCmd, *syntax.LetClause, *syntax.CStyleLoop:
 			return false
 		case *syntax.ParamExp:
-			if !c.Short || c.Param == nil || !identifier.MatchString(c.Param.Value) || reported[c.Pos().Line()] {
+			if !c.Short || c.Param == nil || !Identifier.MatchString(c.Param.Value) || reported[c.Pos().Line()] {
 				return true
 			}
 			reported[c.Pos().Line()] = true
-			in.add("braced-variables", c.Pos(), 1, "$"+c.Param.Value+" has no braces: write ${"+c.Param.Value+"}")
+			in.Add("braced-variables", c.Pos(), 1, "$"+c.Param.Value+" has no braces: write ${"+c.Param.Value+"}")
 		}
 		return true
 	})
@@ -212,9 +212,9 @@ func layoutBracedVariables(in *inspector) {
 // layoutHasDoubleBrackets reports whether a script runs in a shell that has
 // [[ … ]]: its shebang names bash, ksh or zsh, or, without a shebang, its
 // name ends in .bash. A .sh file without a shebang may be a POSIX library.
-func layoutHasDoubleBrackets(in *inspector) bool {
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
-		for _, f := range strings.Fields(strings.TrimPrefix(in.lines[0], "#!")) {
+func layoutHasDoubleBrackets(in *Inspector) bool {
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
+		for _, f := range strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")) {
 			switch path.Base(strings.TrimSuffix(f, "\r")) {
 			case "bash", "ksh", "zsh", "mksh":
 				return true
@@ -222,24 +222,24 @@ func layoutHasDoubleBrackets(in *inspector) bool {
 		}
 		return false
 	}
-	return strings.HasSuffix(in.file.Path, ".bash")
+	return strings.HasSuffix(in.File.Path, ".bash")
 }
 
 // layoutTestBrackets reports [ … ] and test in a script whose shell has
 // [[ … ]], which neither splits words nor expands globs, and knows &&, ||,
 // == patterns and =~.
-func layoutTestBrackets(in *inspector) {
-	if !in.on("test-brackets") || !layoutHasDoubleBrackets(in) {
+func layoutTestBrackets(in *Inspector) {
+	if !in.On("test-brackets") || !layoutHasDoubleBrackets(in) {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			return true
 		}
-		switch name, _ := static(c.Args[0]); name {
+		switch name, _ := Static(c.Args[0]); name {
 		case "[", "test":
-			in.add("test-brackets", c.Args[0].Pos(), 1, name+" in a bash script: use [[ … ]], which does not split words nor expand globs")
+			in.Add("test-brackets", c.Args[0].Pos(), 1, name+" in a bash script: use [[ … ]], which does not split words nor expand globs")
 		}
 		return true
 	})
@@ -248,8 +248,8 @@ func layoutTestBrackets(in *inspector) {
 // layoutThenDoSameLine reports a then or a do on a line of its own, below
 // its condition, instead of `if …; then` and `for …; do` on one line, as in
 // Google's shell style guide.
-func layoutThenDoSameLine(in *inspector) {
-	if !in.on("then-do-same-line") {
+func layoutThenDoSameLine(in *Inspector) {
+	if !in.On("then-do-same-line") {
 		return
 	}
 	check := func(keyword syntax.Pos, word string, after syntax.Node) {
@@ -257,10 +257,10 @@ func layoutThenDoSameLine(in *inspector) {
 			return
 		}
 		if keyword.Line() > after.End().Line() {
-			in.add("then-do-same-line", keyword, 1, word+" is alone on its line: put it after the condition, `; "+word+"`")
+			in.Add("then-do-same-line", keyword, 1, word+" is alone on its line: put it after the condition, `; "+word+"`")
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.IfClause:
 			if len(c.Cond) > 0 {
@@ -282,11 +282,11 @@ func layoutThenDoSameLine(in *inspector) {
 // layoutFinalNewline reports a non-empty file whose last line has no line
 // feed: tools that read line by line (wc -l, while read) miss it, and the
 // next edit shows a change on a line nobody touched.
-func layoutFinalNewline(in *inspector) {
-	if !in.on("final-newline") || len(in.src) == 0 || bytes.HasSuffix(in.src, []byte("\n")) {
+func layoutFinalNewline(in *Inspector) {
+	if !in.On("final-newline") || len(in.Src) == 0 || bytes.HasSuffix(in.Src, []byte("\n")) {
 		return
 	}
-	in.addFile("final-newline", 1, "file does not end with a line feed: add one")
+	in.AddFile("final-newline", 1, "file does not end with a line feed: add one")
 }
 
 // layoutData tells, per line, whether its start or its end is inside data:
@@ -297,7 +297,7 @@ type layoutData struct {
 	endIn   map[int]bool // the line ends inside data
 }
 
-func layoutDataLines(in *inspector) layoutData {
+func layoutDataLines(in *Inspector) layoutData {
 	d := layoutData{startIn: map[int]bool{}, endIn: map[int]bool{}}
 	span := func(from, to syntax.Pos, wholeFirst bool) {
 		if !from.IsValid() || !to.IsValid() {
@@ -320,7 +320,7 @@ func layoutDataLines(in *inspector) layoutData {
 			d.startIn[l+1] = true
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Redirect:
 			if c.Hdoc != nil {
@@ -338,18 +338,18 @@ func layoutDataLines(in *inspector) layoutData {
 
 // layoutTrailingWhitespace reports lines that end with blanks, outside
 // data.
-func layoutTrailingWhitespace(in *inspector) {
-	if !in.on("trailing-whitespace") {
+func layoutTrailingWhitespace(in *Inspector) {
+	if !in.On("trailing-whitespace") {
 		return
 	}
 	data := layoutDataLines(in)
-	for i, line := range in.lines {
+	for i, line := range in.Lines {
 		if data.endIn[i+1] {
 			continue
 		}
 		line = strings.TrimSuffix(line, "\r")
 		if trimmed := strings.TrimRight(line, " \t"); len(trimmed) < len(line) {
-			in.addAt("trailing-whitespace", i+1, len(trimmed)+1, 1, "line ends with blanks: remove them")
+			in.AddAt("trailing-whitespace", i+1, len(trimmed)+1, 1, "line ends with blanks: remove them")
 		}
 	}
 }

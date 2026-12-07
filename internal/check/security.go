@@ -20,25 +20,25 @@ var downloaders = map[string]bool{"curl": true, "wget": true, "fetch": true}
 // dynamicCode reports eval, and sh -c, bash -c…, given a string built at
 // run time: whatever the variables hold, quotes and semicolons included,
 // runs as code.
-func (in *inspector) dynamicCode() {
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+func (in *Inspector) dynamicCode() {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		switch {
 		case name == "eval":
 			for _, w := range args {
-				if _, ok := static(w); !ok {
-					in.add("dynamic-code", c.Pos(), 1, "eval runs a string built at run time as code: run the command itself, with its arguments in an array")
+				if _, ok := Static(w); !ok {
+					in.Add("dynamic-code", c.Pos(), 1, "eval runs a string built at run time as code: run the command itself, with its arguments in an array")
 					break
 				}
 			}
 		case shells[name]:
 			if code := dashC(args); code != nil {
-				if _, ok := static(code); !ok {
-					in.add("dynamic-code", c.Pos(), 1, name+" -c runs a string built at run time as code: pass the values as arguments ("+name+" -c '…$1…' _ \"$value\")")
+				if _, ok := Static(code); !ok {
+					in.Add("dynamic-code", c.Pos(), 1, name+" -c runs a string built at run time as code: pass the values as arguments ("+name+" -c '…$1…' _ \"$value\")")
 				}
 			}
 		}
@@ -49,7 +49,7 @@ func (in *inspector) dynamicCode() {
 // dashC returns the code a shell runs with -c, or nil.
 func dashC(args []*syntax.Word) *syntax.Word {
 	for i, w := range args {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok || !strings.HasPrefix(v, "-") || v == "-" || v == "--" {
 			return nil
 		}
@@ -63,9 +63,9 @@ func dashC(args []*syntax.Word) *syntax.Word {
 // remoteCode reports code downloaded and run in one go, never read nor
 // checked: curl … | bash, wget -O- … | sudo sh, bash <(curl …),
 // source <(curl …), eval "$(curl …)", sh -c "$(wget -O- …)".
-func (in *inspector) remoteCode() {
+func (in *Inspector) remoteCode() {
 	inPipe := map[*syntax.BinaryCmd]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.BinaryCmd:
 			if (c.Op != syntax.Pipe && c.Op != syntax.PipeAll) || inPipe[c] {
@@ -78,7 +78,7 @@ func (in *inspector) remoteCode() {
 			}
 			for _, s := range stages[:len(stages)-1] {
 				if downloads(s) {
-					in.add("remote-code", c.Pos(), 1, "downloaded code runs unread: download it to a file, check its checksum or signature, then run it")
+					in.Add("remote-code", c.Pos(), 1, "downloaded code runs unread: download it to a file, check its checksum or signature, then run it")
 					break
 				}
 			}
@@ -87,7 +87,7 @@ func (in *inspector) remoteCode() {
 			if !ok {
 				return true
 			}
-			name, args := command(call)
+			name, args := Command(call)
 			if !shells[name] && !interpreters[name] && name != "source" && name != "." && name != "eval" {
 				return true
 			}
@@ -99,7 +99,7 @@ func (in *inspector) remoteCode() {
 			}
 			for _, w := range words {
 				if fetchesInSubst(w) {
-					in.add("remote-code", c.Pos(), 1, "downloaded code runs unread: download it to a file, check its checksum or signature, then run it")
+					in.Add("remote-code", c.Pos(), 1, "downloaded code runs unread: download it to a file, check its checksum or signature, then run it")
 					break
 				}
 			}
@@ -133,13 +133,13 @@ func runsStdin(s *syntax.Stmt) bool {
 	if !ok {
 		return false
 	}
-	name, args := command(call)
+	name, args := Command(call)
 	switch {
 	case shells[name]:
 		return dashC(args) == nil
 	case interpreters[name]:
 		for _, w := range args {
-			if v, _ := static(w); v != "-" {
+			if v, _ := Static(w); v != "-" {
 				return false
 			}
 		}
@@ -153,7 +153,7 @@ func downloads(s *syntax.Stmt) bool {
 	if !ok {
 		return false
 	}
-	name, _ := command(call)
+	name, _ := Command(call)
 	return downloaders[name]
 }
 
@@ -193,20 +193,20 @@ var publicDirs = []string{"/tmp/", "/var/tmp/", "/dev/shm/"}
 // runs at once also share it. mktemp's templates are not reported, nor
 // defaults of expansions (${TMPDIR:-/tmp}), nor heredoc bodies, which are
 // text.
-func (in *inspector) hardcodedTmp() {
+func (in *Inspector) hardcodedTmp() {
 	check := func(w *syntax.Word) {
 		if w == nil {
 			return
 		}
-		p := prefix(w)
+		p := Prefix(w)
 		for _, dir := range publicDirs {
 			if strings.HasPrefix(p, dir) && len(p) > len(dir) {
-				in.add("hardcoded-tmp", w.Pos(), 1, fmt.Sprintf("%s is a fixed path in %s, where any user can create it first: make it with mktemp", firstField(p), strings.TrimSuffix(dir, "/")))
+				in.Add("hardcoded-tmp", w.Pos(), 1, fmt.Sprintf("%s is a fixed path in %s, where any user can create it first: make it with mktemp", firstField(p), strings.TrimSuffix(dir, "/")))
 				return
 			}
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Redirect:
 			if c.Hdoc == nil {
@@ -216,7 +216,7 @@ func (in *inspector) hardcodedTmp() {
 		case *syntax.ParamExp:
 			return false
 		case *syntax.CallExpr:
-			if name, _ := command(c); name == "mktemp" {
+			if name, _ := Command(c); name == "mktemp" {
 				for _, a := range c.Assigns {
 					check(a.Value)
 				}
@@ -266,12 +266,12 @@ var secretValues = []struct {
 // bodies included. A value with an expansion (TOKEN="$(vault read …)",
 // PASSWORD=${PASSWORD:-}) comes from elsewhere and is not reported. One
 // finding per line.
-func (in *inspector) hardcodedSecrets() {
+func (in *Inspector) hardcodedSecrets() {
 	lines := map[int]bool{}
 	report := func(pos syntax.Pos, msg string) {
 		if !lines[int(pos.Line())] {
 			lines[int(pos.Line())] = true
-			in.add("hardcoded-secret", pos, 1, msg)
+			in.Add("hardcoded-secret", pos, 1, msg)
 		}
 	}
 	scan := func(pos syntax.Pos, text string) {
@@ -282,18 +282,18 @@ func (in *inspector) hardcodedSecrets() {
 			}
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Assign:
 			if c.Name == nil || !secretName.MatchString(c.Name.Value) {
 				return true
 			}
-			if v, ok := static(c.Value); ok && v != "" {
+			if v, ok := Static(c.Value); ok && v != "" {
 				report(c.Pos(), fmt.Sprintf("%s holds a secret written in the code: read it from the environment or a secret store", c.Name.Value))
 			}
 		case *syntax.CallExpr:
 			for _, w := range c.Args {
-				v, ok := static(w)
+				v, ok := Static(w)
 				if m := secretOption.FindStringSubmatch(v); ok && m != nil {
 					report(w.Pos(), fmt.Sprintf("--%s is given a secret written in the code: read it from the environment or a secret store", strings.ToLower(m[1])))
 				}
@@ -305,7 +305,7 @@ func (in *inspector) hardcodedSecrets() {
 		}
 		return true
 	})
-	for _, c := range allComments(in.tree) {
+	for _, c := range allComments(in.Tree) {
 		scan(c.Hash, c.Text)
 	}
 }

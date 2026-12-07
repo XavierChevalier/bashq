@@ -12,18 +12,18 @@ import (
 )
 
 func init() {
-	registerFileCheck(securityhostPermissions)
-	registerFileCheck(securityhostMktemp)
-	registerFileCheck(securityhostPathEntries)
-	registerFileCheck(securityhostSource)
-	registerFileCheck(securityhostArchives)
-	registerFileCheck(securityhostUnauthenticated)
-	registerFileCheck(securityhostUnpinned)
-	registerFileCheck(securityhostInstallScripts)
-	registerFileCheck(securityhostDocker)
-	registerFileCheck(securityhostIPs)
-	registerFileCheck(securityhostURIs)
-	registerFileCheck(securityhostSudo)
+	RegisterFileCheck(securityhostPermissions)
+	RegisterFileCheck(securityhostMktemp)
+	RegisterFileCheck(securityhostPathEntries)
+	RegisterFileCheck(securityhostSource)
+	RegisterFileCheck(securityhostArchives)
+	RegisterFileCheck(securityhostUnauthenticated)
+	RegisterFileCheck(securityhostUnpinned)
+	RegisterFileCheck(securityhostInstallScripts)
+	RegisterFileCheck(securityhostDocker)
+	RegisterFileCheck(securityhostIPs)
+	RegisterFileCheck(securityhostURIs)
+	RegisterFileCheck(securityhostSudo)
 }
 
 // securityhostSudo reports sudo in a script: in the middle of a run it
@@ -33,29 +33,29 @@ func init() {
 // script as root (exec sudo "$0" "$@"), and the credential checks a
 // script does up front (sudo -v, sudo -n true, sudo -k, sudo -l). A sudo
 // that is an argument (ssh host sudo …) runs elsewhere and is not read.
-func securityhostSudo(in *inspector) {
-	if !in.on("sudo-in-script") {
+func securityhostSudo(in *Inspector) {
+	if !in.On("sudo-in-script") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			return true
 		}
 		args := c.Args
-		if v, _ := static(args[0]); v == "exec" || v == "command" {
+		if v, _ := Static(args[0]); v == "exec" || v == "command" {
 			args = args[1:]
 		}
 		if len(args) == 0 {
 			return true
 		}
-		if v, _ := static(args[0]); path.Base(v) != "sudo" {
+		if v, _ := Static(args[0]); path.Base(v) != "sudo" {
 			return true
 		}
 		if securityhostSudoExempt(args[1:]) {
 			return true
 		}
-		in.add("sudo-in-script", c.Pos(), 1, "sudo in the middle of the script asks for a password or runs as root unnoticed: run the whole script as root (exec sudo \"$0\" \"$@\" at the top), or say which privilege it needs")
+		in.Add("sudo-in-script", c.Pos(), 1, "sudo in the middle of the script asks for a password or runs as root unnoticed: run the whole script as root (exec sudo \"$0\" \"$@\" at the top), or say which privilege it needs")
 		return true
 	})
 }
@@ -65,7 +65,7 @@ func securityhostSudo(in *inspector) {
 func securityhostSudoExempt(args []*syntax.Word) bool {
 	for i := 0; i < len(args); i++ {
 		w := args[i]
-		v, ok := static(w)
+		v, ok := Static(w)
 		if ok && sudoValueOptions[v] {
 			i++ // sudo -u app: the value is no command
 			continue
@@ -76,7 +76,7 @@ func securityhostSudoExempt(args []*syntax.Word) bool {
 				return true
 			}
 			if v == "-n" && i+1 < len(args) {
-				if next, _ := static(args[i+1]); next == "true" || next == ":" {
+				if next, _ := Static(args[i+1]); next == "true" || next == ":" {
 					return true
 				}
 			}
@@ -96,16 +96,16 @@ var securityhostURL = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
 // (https://x.io/dl/ in "https://x.io/dl/$version"), so a base URL
 // followed by different expansions is reported too. Heredoc bodies, which are text,
 // and comments are not read.
-func securityhostURIs(in *inspector) {
-	if !in.on("hardcoded-uri") {
+func securityhostURIs(in *Inspector) {
+	if !in.On("hardcoded-uri") {
 		return
 	}
 	first := map[string]int{}
 	check := func(w *syntax.Word) {
-		for _, url := range securityhostURL.FindAllString(prefix(w), -1) {
+		for _, url := range securityhostURL.FindAllString(Prefix(w), -1) {
 			line := int(w.Pos().Line())
 			if at, ok := first[url]; ok && at != line {
-				in.add("hardcoded-uri", w.Pos(), 1, fmt.Sprintf("%s is written again (first on line %d): make it a constant", url, at))
+				in.Add("hardcoded-uri", w.Pos(), 1, fmt.Sprintf("%s is written again (first on line %d): make it a constant", url, at))
 				continue
 			}
 			if _, ok := first[url]; !ok {
@@ -113,7 +113,7 @@ func securityhostURIs(in *inspector) {
 			}
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Redirect:
 			if c.Hdoc == nil && c.Word != nil {
@@ -143,8 +143,8 @@ var (
 // (255.255.255.0), the documentation ranges (192.0.2.x, 198.51.100.x,
 // 203.0.113.x, 2001:db8::), and versions (v1.2.3.4, the value of a
 // --version option or of a VERSION variable). One finding per line.
-func securityhostIPs(in *inspector) {
-	if !in.on("hardcoded-ip") {
+func securityhostIPs(in *Inspector) {
+	if !in.On("hardcoded-ip") {
 		return
 	}
 	versions := map[*syntax.Word]bool{}
@@ -155,13 +155,13 @@ func securityhostIPs(in *inspector) {
 			return
 		}
 		reported[int(pos.Line())] = true
-		in.add("hardcoded-ip", pos, 1, fmt.Sprintf("%s is an IP address written in the code: take it from the configuration, or use a DNS name", ip))
+		in.Add("hardcoded-ip", pos, 1, fmt.Sprintf("%s is an IP address written in the code: take it from the configuration, or use a DNS name", ip))
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.CallExpr:
 			for i := 1; i < len(c.Args); i++ {
-				if prev, _ := static(c.Args[i-1]); strings.Contains(strings.ToLower(prev), "version") {
+				if prev, _ := Static(c.Args[i-1]); strings.Contains(strings.ToLower(prev), "version") {
 					versions[c.Args[i]] = true
 				}
 			}
@@ -240,22 +240,22 @@ var securityhostDockerValueOpts = securityhostSet("-v --volume --mount -e --env 
 // --privileged, the Docker socket or / mounted, the host's PID, network,
 // IPC or user namespace, ALL or SYS_ADMIN capabilities, seccomp or
 // AppArmor turned off.
-func securityhostDocker(in *inspector) {
-	if !in.on("docker-privileged") {
+func securityhostDocker(in *Inspector) {
+	if !in.On("docker-privileged") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		if name != "docker" && name != "podman" && name != "nerdctl" {
 			return true
 		}
 		words := make([]string, len(args))
 		for i, w := range args {
-			words[i], _ = static(w)
+			words[i], _ = Static(w)
 		}
 		// docker run, docker create, docker container run.
 		i := 0
@@ -285,7 +285,7 @@ func securityhostDocker(in *inspector) {
 			}
 		}
 		if len(found) > 0 {
-			in.add("docker-privileged", c.Pos(), 1, fmt.Sprintf("%s %s gives the container root access to the host: drop it, and add only the capabilities the container needs", name, strings.Join(found, ", ")))
+			in.Add("docker-privileged", c.Pos(), 1, fmt.Sprintf("%s %s gives the container root access to the host: drop it, and add only the capabilities the container needs", name, strings.Join(found, ", ")))
 		}
 		return true
 	})
@@ -356,29 +356,29 @@ var securityhostInstallCommands = map[string][]string{
 // on the machine at install time (preinstall, postinstall). A file that
 // turns the scripts off for good (npm_config_ignore_scripts=true, npm
 // config set ignore-scripts true) is not reported.
-func securityhostInstallScripts(in *inspector) {
-	if !in.on("npm-install-scripts") {
+func securityhostInstallScripts(in *Inspector) {
+	if !in.On("npm-install-scripts") {
 		return
 	}
 	var installs []*syntax.CallExpr
 	ignored := false
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Assign:
 			if c.Name != nil && strings.EqualFold(c.Name.Value, "npm_config_ignore_scripts") {
-				if v, _ := static(c.Value); v == "true" || v == "1" {
+				if v, _ := Static(c.Value); v == "true" || v == "1" {
 					ignored = true
 				}
 			}
 		case *syntax.CallExpr:
-			name, args := command(c)
+			name, args := Command(c)
 			subs, ok := securityhostInstallCommands[name]
 			if !ok {
 				return true
 			}
 			var words []string
 			for _, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				words = append(words, v)
 			}
 			if name == "npm" && len(words) >= 4 && words[0] == "config" && words[1] == "set" && words[2] == "ignore-scripts" && words[3] == "true" {
@@ -408,8 +408,8 @@ func securityhostInstallScripts(in *inspector) {
 		return
 	}
 	for _, c := range installs {
-		name, _ := command(c)
-		in.add("npm-install-scripts", c.Pos(), 1, fmt.Sprintf("%s install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself", name))
+		name, _ := Command(c)
+		in.Add("npm-install-scripts", c.Pos(), 1, fmt.Sprintf("%s install runs the install scripts of every dependency: add --ignore-scripts, and run the ones you need yourself", name))
 	}
 }
 
@@ -539,20 +539,20 @@ func securityhostVersionSuffix(p string) bool {
 // securityhostUnpinned reports packages installed without a version: the
 // same script installs different code from one run to the next, and a
 // compromised release gets in unnoticed.
-func securityhostUnpinned(in *inspector) {
-	if !in.on("unpinned-dependency") {
+func securityhostUnpinned(in *Inspector) {
+	if !in.On("unpinned-dependency") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		if strings.HasPrefix(name, "python") && len(args) >= 2 {
 			// python3 -m pip install …
-			if m, _ := static(args[0]); m == "-m" {
-				if mod, _ := static(args[1]); mod == "pip" {
+			if m, _ := Static(args[0]); m == "-m" {
+				if mod, _ := Static(args[1]); mod == "pip" {
 					name, args = "pip", args[2:]
 				}
 			}
@@ -567,7 +567,7 @@ func securityhostUnpinned(in *inspector) {
 				// go install x@latest: the version takes the place of latest.
 				example = fmt.Sprintf(example, strings.TrimSuffix(pkgs[0], "@latest"))
 			}
-			in.add("unpinned-dependency", c.Pos(), 1, fmt.Sprintf("%s installs %s without a version: pin it (%s), so that every run installs the same code", name, strings.Join(pkgs, ", "), example))
+			in.Add("unpinned-dependency", c.Pos(), 1, fmt.Sprintf("%s installs %s without a version: pin it (%s), so that every run installs the same code", name, strings.Join(pkgs, ", "), example))
 		}
 		return true
 	})
@@ -578,7 +578,7 @@ func securityhostUnpinned(in *inspector) {
 func securityhostUnpinnedPackages(m securityhostManager, args []*syntax.Word) []string {
 	var operands []string
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok {
 			return nil // a package list from a variable: not judged
 		}
@@ -644,21 +644,21 @@ var securityhostInsecureAptOptions = []string{
 // their signature: apt-get --allow-unauthenticated, yum --nogpgcheck,
 // rpm --nosignature, a [trusted=yes] repository, and apt-key add, which
 // trusts a key for every repository of the host.
-func securityhostUnauthenticated(in *inspector) {
-	if !in.on("unauthenticated-packages") {
+func securityhostUnauthenticated(in *Inspector) {
+	if !in.On("unauthenticated-packages") {
 		return
 	}
 	report := func(pos syntax.Pos, what string) {
-		in.add("unauthenticated-packages", pos, 1, what+" installs packages without checking their signature: keep the check, and add the repository's key with signed-by")
+		in.Add("unauthenticated-packages", pos, 1, what+" installs packages without checking their signature: keep the check, and add the repository's key with signed-by")
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.CallExpr:
-			name, args := command(c)
+			name, args := Command(c)
 			if name == "apt-key" {
 				if len(args) > 0 {
-					if v, _ := static(args[0]); v == "add" || v == "adv" {
-						in.add("unauthenticated-packages", c.Pos(), 1, "apt-key "+v+" trusts the key for every repository of the host: put it in /etc/apt/keyrings and name it with signed-by")
+					if v, _ := Static(args[0]); v == "add" || v == "adv" {
+						in.Add("unauthenticated-packages", c.Pos(), 1, "apt-key "+v+" trusts the key for every repository of the host: put it in /etc/apt/keyrings and name it with signed-by")
 					}
 				}
 				return true
@@ -668,7 +668,7 @@ func securityhostUnauthenticated(in *inspector) {
 				return true
 			}
 			for i, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				for _, f := range flags {
 					if v == f || strings.HasPrefix(v, f+"=") {
 						report(c.Pos(), name+" "+f)
@@ -678,7 +678,7 @@ func securityhostUnauthenticated(in *inspector) {
 				if strings.HasPrefix(name, "apt") && (v == "-o" || strings.HasPrefix(v, "-o")) {
 					opt := strings.TrimPrefix(v, "-o")
 					if opt == "" && i+1 < len(args) {
-						opt, _ = static(args[i+1])
+						opt, _ = Static(args[i+1])
 					}
 					for _, bad := range securityhostInsecureAptOptions {
 						if strings.EqualFold(opt, bad) {
@@ -713,7 +713,7 @@ type securityhostTarArgs struct {
 func securityhostParseTar(args []*syntax.Word) securityhostTarArgs {
 	var t securityhostTarArgs
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok {
 			continue
 		}
@@ -760,8 +760,8 @@ func securityhostParseTar(args []*syntax.Word) securityhostTarArgs {
 //     source order: a compromised server or a cut download unpacks
 //     whatever it sent;
 //   - a download piped straight into tar.
-func securityhostArchives(in *inspector) {
-	if !in.on("archive-extraction") {
+func securityhostArchives(in *Inspector) {
+	if !in.On("archive-extraction") {
 		return
 	}
 	type event struct {
@@ -771,7 +771,7 @@ func securityhostArchives(in *inspector) {
 	}
 	var events []event
 	inPipe := map[*syntax.BinaryCmd]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.BinaryCmd:
 			if (c.Op != syntax.Pipe && c.Op != syntax.PipeAll) || inPipe[c] {
@@ -788,26 +788,26 @@ func securityhostArchives(in *inspector) {
 				if !ok || !fetched {
 					continue
 				}
-				if name, args := command(call); name == "tar" || name == "bsdtar" {
+				if name, args := Command(call); name == "tar" || name == "bsdtar" {
 					if t := securityhostParseTar(args); t.extract && (t.file == nil || securityhostWordText(t.file) == "-") {
-						in.add("archive-extraction", c.Pos(), 1, "a download is extracted as it arrives, unchecked: download it to a file, verify its checksum or signature (sha256sum -c), then extract it")
+						in.Add("archive-extraction", c.Pos(), 1, "a download is extracted as it arrives, unchecked: download it to a file, verify its checksum or signature (sha256sum -c), then extract it")
 					}
 				}
 			}
 		case *syntax.CallExpr:
-			name, args := command(c)
+			name, args := Command(c)
 			switch name {
 			case "tar", "bsdtar":
 				t := securityhostParseTar(args)
 				if t.extract && t.absolute {
-					in.add("archive-extraction", c.Pos(), 1, "tar -P extracts absolute paths and .. as they are: the archive can write anywhere; drop -P")
+					in.Add("archive-extraction", c.Pos(), 1, "tar -P extracts absolute paths and .. as they are: the archive can write anywhere; drop -P")
 				}
 				if t.extract && t.file != nil {
 					events = append(events, event{'x', strings.TrimPrefix(securityhostWordText(t.file), "--file="), c.Pos()})
 				}
 			case "unzip":
 				for _, w := range args {
-					if v, ok := static(w); !ok || !strings.HasPrefix(v, "-") {
+					if v, ok := Static(w); !ok || !strings.HasPrefix(v, "-") {
 						events = append(events, event{'x', securityhostWordText(w), c.Pos()})
 						break
 					}
@@ -820,7 +820,7 @@ func securityhostArchives(in *inspector) {
 				events = append(events, event{'v', "", c.Pos()})
 			case "gpg", "gpg2", "openssl":
 				for _, w := range args {
-					if v, _ := static(w); v == "--verify" || v == "-verify" {
+					if v, _ := Static(w); v == "--verify" || v == "-verify" {
 						events = append(events, event{'v', "", c.Pos()})
 						break
 					}
@@ -839,7 +839,7 @@ func securityhostArchives(in *inspector) {
 			downloaded = map[string]bool{} // a check covers what came before
 		case 'x':
 			if downloaded[e.file] {
-				in.add("archive-extraction", e.pos, 1, fmt.Sprintf("%s is extracted right after its download, unchecked: verify its checksum or signature first (sha256sum -c)", e.file))
+				in.Add("archive-extraction", e.pos, 1, fmt.Sprintf("%s is extracted right after its download, unchecked: verify its checksum or signature first (sha256sum -c)", e.file))
 				delete(downloaded, e.file)
 			}
 		}
@@ -856,10 +856,10 @@ func securityhostDownloadedFile(name string, args []*syntax.Word) string {
 	url := ""
 	remoteName := name == "wget"
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok {
-			if strings.Contains(prefix(args[i]), "://") {
-				url = prefix(args[i])
+			if strings.Contains(Prefix(args[i]), "://") {
+				url = Prefix(args[i])
 			}
 			continue
 		}
@@ -933,24 +933,24 @@ func securityhostSourcePath(w *syntax.Word, literal string) string {
 // securityhostSource reports source and . of a file any user can write
 // (/tmp/env.sh) or of a relative path, which resolves from the current
 // directory (and, for a bare name, the PATH), not from the script's.
-func securityhostSource(in *inspector) {
-	if !in.on("source-from-untrusted") {
+func securityhostSource(in *Inspector) {
+	if !in.On("source-from-untrusted") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) < 2 {
 			return true
 		}
-		if name, _ := static(c.Args[0]); name != "source" && name != "." {
+		if name, _ := Static(c.Args[0]); name != "source" && name != "." {
 			return true
 		}
 		w := c.Args[1]
-		p := prefix(w)
+		p := Prefix(w)
 		path := securityhostSourcePath(w, p)
 		for _, dir := range publicDirs {
 			if strings.HasPrefix(p, dir) {
-				in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s, which any user can write: source files the script owns", c.Args[0].Lit(), path))
+				in.Add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s, which any user can write: source files the script owns", c.Args[0].Lit(), path))
 				return true
 			}
 		}
@@ -961,7 +961,7 @@ func securityhostSource(in *inspector) {
 			return true
 		}
 		rel := strings.TrimPrefix(path, "./")
-		in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s from the current directory, not from the script's: anchor it, %s \"$(dirname \"${BASH_SOURCE[0]}\")/%s\"", c.Args[0].Lit(), path, c.Args[0].Lit(), rel))
+		in.Add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s from the current directory, not from the script's: anchor it, %s \"$(dirname \"${BASH_SOURCE[0]}\")/%s\"", c.Args[0].Lit(), path, c.Args[0].Lit(), rel))
 		return true
 	})
 }
@@ -982,18 +982,18 @@ func securityhostTilde(w *syntax.Word) bool {
 // commands in the current directory, where anyone who controls it can
 // plant an ls. Entries that start with an expansion ($PATH, $HOME/bin)
 // are not judged.
-func securityhostPathEntries(in *inspector) {
-	if !in.on("relative-path-entry") {
+func securityhostPathEntries(in *Inspector) {
+	if !in.On("relative-path-entry") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		a, ok := n.(*syntax.Assign)
 		if !ok || a.Name == nil || a.Name.Value != "PATH" || a.Value == nil {
 			return true
 		}
 		for _, entry := range securityhostPathSplit(a.Value, a.Append) {
 			if bad := securityhostBadEntry(entry); bad != "" {
-				in.add("relative-path-entry", a.Pos(), 1, fmt.Sprintf("PATH has %s: commands are looked up in the current directory; use absolute directories only", bad))
+				in.Add("relative-path-entry", a.Pos(), 1, fmt.Sprintf("PATH has %s: commands are looked up in the current directory; use absolute directories only", bad))
 				break
 			}
 		}
@@ -1082,20 +1082,20 @@ func securityhostBadEntry(e securityhostEntry) string {
 // securityhostMktemp reports mktemp -u (--dry-run): it prints a name that
 // is free now and creates nothing, so another process can create the file
 // before the script does.
-func securityhostMktemp(in *inspector) {
-	if !in.on("unsafe-mktemp") {
+func securityhostMktemp(in *Inspector) {
+	if !in.On("unsafe-mktemp") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		if name, args := command(c); name == "mktemp" {
+		if name, args := Command(c); name == "mktemp" {
 			for _, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				if v == "--dry-run" || (strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.Contains(v, "u")) {
-					in.add("unsafe-mktemp", c.Pos(), 1, "mktemp -u gives a name, not a file: another process can create it first; drop -u, and let mktemp create the file (or -d a directory)")
+					in.Add("unsafe-mktemp", c.Pos(), 1, "mktemp -u gives a name, not a file: another process can create it first; drop -u, and let mktemp create the file (or -d a directory)")
 					break
 				}
 			}
@@ -1106,37 +1106,37 @@ func securityhostMktemp(in *inspector) {
 
 // securityhostPermissions reports modes that let any user write: chmod 777,
 // chmod o+w.
-func securityhostPermissions(in *inspector) {
-	if !in.on("permissive-permissions") {
+func securityhostPermissions(in *Inspector) {
+	if !in.On("permissive-permissions") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		switch name {
 		case "chmod":
 			for _, w := range args {
-				v, ok := static(w)
+				v, ok := Static(w)
 				if !ok || strings.HasPrefix(v, "-") {
 					continue
 				}
 				if securityhostWorldWritable(v) {
-					in.add("permissive-permissions", c.Pos(), 1, fmt.Sprintf("chmod %s lets any user write: give write to the owner only (755, 644, u+w)", v))
+					in.Add("permissive-permissions", c.Pos(), 1, fmt.Sprintf("chmod %s lets any user write: give write to the owner only (755, 644, u+w)", v))
 				}
 				break
 			}
 		case "install", "mkdir":
 			if v := securityhostModeOption(args); v != "" && securityhostWorldWritable(v) {
-				in.add("permissive-permissions", c.Pos(), 1, fmt.Sprintf("%s -m %s lets any user write: give write to the owner only (755, 644, u+w)", name, v))
+				in.Add("permissive-permissions", c.Pos(), 1, fmt.Sprintf("%s -m %s lets any user write: give write to the owner only (755, 644, u+w)", name, v))
 			}
 		case "umask":
 			if len(args) == 1 {
-				v, ok := static(args[0])
+				v, ok := Static(args[0])
 				if n, err := strconv.ParseUint(v, 8, 32); ok && err == nil && n&0o002 == 0 {
-					in.add("permissive-permissions", c.Pos(), 1, fmt.Sprintf("umask %s lets any user write the files the script creates: use umask 022, or 077 for private files", v))
+					in.Add("permissive-permissions", c.Pos(), 1, fmt.Sprintf("umask %s lets any user write the files the script creates: use umask 022, or 077 for private files", v))
 				}
 			}
 		}
@@ -1148,14 +1148,14 @@ func securityhostPermissions(in *inspector) {
 // or --mode=MODE, or "".
 func securityhostModeOption(args []*syntax.Word) string {
 	for i, w := range args {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok {
 			continue
 		}
 		switch {
 		case v == "-m" || v == "--mode":
 			if i+1 < len(args) {
-				next, _ := static(args[i+1])
+				next, _ := Static(args[i+1])
 				return next
 			}
 		case strings.HasPrefix(v, "--mode="):

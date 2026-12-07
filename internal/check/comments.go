@@ -37,14 +37,14 @@ var todo = regexp.MustCompile(`\b(TODO|FIXME|XXX|HACK)\b`)
 
 // comments applies the rules read on the comments: todo-comment,
 // commented-code and function-comment.
-func (in *inspector) comments() {
-	src := lines(in.src)
+func (in *Inspector) comments() {
+	src := lines(in.Src)
 	// The comments alone on their line, by line, with their text.
 	own := map[int]string{}
-	for _, c := range allComments(in.tree) {
+	for _, c := range allComments(in.Tree) {
 		line := int(c.Hash.Line())
 		if m := todo.FindString(c.Text); m != "" {
-			in.add("todo-comment", c.Hash, 1, fmt.Sprintf("%s comment: finish the work, or track it in an issue", m))
+			in.Add("todo-comment", c.Hash, 1, fmt.Sprintf("%s comment: finish the work, or track it in an issue", m))
 		}
 		if line == 1 && strings.HasPrefix(c.Text, "!") {
 			continue // the shebang
@@ -71,9 +71,9 @@ func directive(text string) bool {
 
 // commentedCode reports blocks of consecutive comment lines that hold
 // code, once per block, on the first line that looks like code.
-func (in *inspector) commentedCode(own map[int]string) {
+func (in *Inspector) commentedCode(own map[int]string) {
 	defined := map[string]bool{}
-	for _, fn := range in.file.Functions {
+	for _, fn := range in.File.Functions {
 		defined[fn.Name] = true
 	}
 	commentLines := make([]int, 0, len(own))
@@ -91,8 +91,8 @@ func (in *inspector) commentedCode(own map[int]string) {
 		}
 		reported = true
 		in.found = append(in.found, Finding{
-			Rule: "commented-code", Location: Location{Path: in.file.Path, Line: line},
-			Function: in.file.FunctionAt(line).Name, Value: 1,
+			Rule: "commented-code", Location: Location{Path: in.File.Path, Line: line},
+			Function: in.File.FunctionAt(line).Name, Value: 1,
 			Message: "commented-out code: delete it, version control keeps it",
 		})
 	}
@@ -162,7 +162,7 @@ func stmtLooksLikeCode(s *syntax.Stmt, defined map[string]bool) bool {
 		if len(c.Args) == 0 {
 			return len(c.Assigns) > 0 // x=1
 		}
-		name, ok := static(c.Args[0])
+		name, ok := Static(c.Args[0])
 		known := ok && (commonCommands[name] || defined[name])
 		if ok && !known {
 			return false
@@ -173,7 +173,7 @@ func stmtLooksLikeCode(s *syntax.Stmt, defined map[string]bool) bool {
 			return true
 		}
 		for _, w := range c.Args[1:] {
-			v, isStatic := static(w)
+			v, isStatic := Static(w)
 			if !isStatic || strings.HasPrefix(v, "-") || (known && doubleQuoted(w)) {
 				return true // an expansion, an option, a "string"
 			}
@@ -210,7 +210,7 @@ func knownCommand(s *syntax.Stmt, defined map[string]bool) bool {
 	if !ok || len(c.Args) == 0 {
 		return false
 	}
-	name, ok := static(c.Args[0])
+	name, ok := Static(c.Args[0])
 	return ok && (commonCommands[name] || defined[name])
 }
 
@@ -235,13 +235,13 @@ func stmtsLookLikeCode(stmts []*syntax.Stmt, defined map[string]bool) bool {
 
 // functionComments emits, for every function with no comment right above
 // it, its length: function-comment reports those over the max.
-func (in *inspector) functionComments(own map[int]string) {
-	for _, fn := range in.file.Functions {
+func (in *Inspector) functionComments(own map[int]string) {
+	for _, fn := range in.File.Functions {
 		if fn.Name == "" || documented(own, fn.Line) {
 			continue
 		}
 		in.found = append(in.found, Finding{
-			Rule: "function-comment", Location: Location{Path: in.file.Path, Line: fn.Line, EndLine: fn.EndLine},
+			Rule: "function-comment", Location: Location{Path: in.File.Path, Line: fn.Line, EndLine: fn.EndLine},
 			Function: fn.Name, Value: fn.Lines,
 			Message: fmt.Sprintf("%s is %d lines long and has no comment above it: say what it does, its arguments and what it prints or returns", fn.Name, fn.Lines),
 		})

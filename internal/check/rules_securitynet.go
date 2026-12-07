@@ -11,17 +11,17 @@ import (
 )
 
 func init() {
-	registerFileCheck(securitynetTLS)
-	registerFileCheck(securitynetHostKey)
-	registerFileCheck(securitynetClearText)
-	registerFileCheck(securitynetRemoteCode)
-	registerFileCheck(securitynetArgvSecret)
-	registerFileCheck(securitynetEchoed)
-	registerFileCheck(securitynetReadVisible)
-	registerFileCheck(securitynetXtrace)
-	registerFileCheck(securitynetWeakHash)
-	registerFileCheck(securitynetWeakCipher)
-	registerFileCheck(securitynetInsecureRandom)
+	RegisterFileCheck(securitynetTLS)
+	RegisterFileCheck(securitynetHostKey)
+	RegisterFileCheck(securitynetClearText)
+	RegisterFileCheck(securitynetRemoteCode)
+	RegisterFileCheck(securitynetArgvSecret)
+	RegisterFileCheck(securitynetEchoed)
+	RegisterFileCheck(securitynetReadVisible)
+	RegisterFileCheck(securitynetXtrace)
+	RegisterFileCheck(securitynetWeakHash)
+	RegisterFileCheck(securitynetWeakCipher)
+	RegisterFileCheck(securitynetInsecureRandom)
 }
 
 // securitynetRandomName matches the variables that must be unguessable.
@@ -54,27 +54,27 @@ var securitynetHashers = map[string]bool{"md5sum": true, "sha1sum": true, "sha25
 // securitynetInsecureRandom reports insecure-random: $RANDOM, 15 bits from
 // a generator seeded with the PID and the time, making something that must
 // be unguessable.
-func securitynetInsecureRandom(in *inspector) {
-	if !in.on("insecure-random") {
+func securitynetInsecureRandom(in *Inspector) {
+	if !in.On("insecure-random") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if a, ok := n.(*syntax.Assign); ok && a.Name != nil && a.Value != nil &&
 			securitynetRandomName.MatchString(a.Name.Value) && securitynetUsesRandom(a.Value) {
-			in.add("insecure-random", a.Pos(), 1, fmt.Sprintf("$RANDOM makes %s: 32768 values, guessable; read /dev/urandom (openssl rand -hex 32)", a.Name.Value))
+			in.Add("insecure-random", a.Pos(), 1, fmt.Sprintf("$RANDOM makes %s: 32768 values, guessable; read /dev/urandom (openssl rand -hex 32)", a.Name.Value))
 		}
 		return true
 	})
 	// Temporary files named with $RANDOM.
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if r, ok := n.(*syntax.Redirect); ok && r.Hdoc != nil {
 			return false
 		}
 		if w, ok := n.(*syntax.Word); ok && securitynetUsesRandom(w) {
-			p := prefix(w)
+			p := Prefix(w)
 			for _, dir := range publicDirs {
 				if strings.HasPrefix(p, dir) {
-					in.add("insecure-random", w.Pos(), 1, "$RANDOM names a temporary file another user can guess and create first: make it with mktemp")
+					in.Add("insecure-random", w.Pos(), 1, "$RANDOM names a temporary file another user can guess and create first: make it with mktemp")
 					return false
 				}
 			}
@@ -82,7 +82,7 @@ func securitynetInsecureRandom(in *inspector) {
 		return true
 	})
 	// $RANDOM hashed into something that looks random: echo $RANDOM | md5sum.
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		b, ok := n.(*syntax.BinaryCmd)
 		if !ok || (b.Op != syntax.Pipe && b.Op != syntax.PipeAll) {
 			return true
@@ -91,9 +91,9 @@ func securitynetInsecureRandom(in *inspector) {
 		random := false
 		for _, s := range stages {
 			if c, ok := s.Cmd.(*syntax.CallExpr); ok {
-				name, args := command(c)
+				name, args := Command(c)
 				if random && securitynetHashers[name] {
-					in.add("insecure-random", b.Pos(), 1, "hashing $RANDOM does not make it less guessable: 32768 values; read /dev/urandom (openssl rand -hex 32)")
+					in.Add("insecure-random", b.Pos(), 1, "hashing $RANDOM does not make it less guessable: 32768 values; read /dev/urandom (openssl rand -hex 32)")
 					return false
 				}
 				for _, w := range args {
@@ -114,18 +114,18 @@ var securitynetBrokenCipher = regexp.MustCompile(`^-?(des|des3|des-.*|desx.*|rc2
 var securitynetCipherOption = regexp.MustCompile(`^-(aes|camellia|aria|chacha20|sm4)`)
 
 // securitynetWeakCipher reports weak-cipher: openssl with a broken cipher.
-func securitynetWeakCipher(in *inspector) {
-	if !in.on("weak-cipher") {
+func securitynetWeakCipher(in *Inspector) {
+	if !in.On("weak-cipher") {
 		return
 	}
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		if name != "openssl" {
 			return
 		}
 		for _, w := range args {
-			v, _ := static(w)
+			v, _ := Static(w)
 			if securitynetBrokenCipher.MatchString(strings.ToLower(v)) {
-				in.add("weak-cipher", w.Pos(), 1, fmt.Sprintf("%s is a broken cipher: use -aes-256-cbc -pbkdf2, or age or gpg", strings.TrimPrefix(v, "-")))
+				in.Add("weak-cipher", w.Pos(), 1, fmt.Sprintf("%s is a broken cipher: use -aes-256-cbc -pbkdf2, or age or gpg", strings.TrimPrefix(v, "-")))
 				return
 			}
 		}
@@ -133,7 +133,7 @@ func securitynetWeakCipher(in *inspector) {
 		if len(args) == 0 {
 			return
 		}
-		if sub, _ := static(args[0]); sub != "enc" {
+		if sub, _ := Static(args[0]); sub != "enc" {
 			return
 		}
 		if securitynetHasWord(args, "-pbkdf2") || securitynetHasWord(args, "-iter") || securitynetHasWord(args, "-K") {
@@ -141,36 +141,36 @@ func securitynetWeakCipher(in *inspector) {
 		}
 		cipher := false // enc -base64 alone only encodes
 		for _, w := range args {
-			v, _ := static(w)
+			v, _ := Static(w)
 			cipher = cipher || securitynetCipherOption.MatchString(v)
 		}
 		if !cipher {
 			return
 		}
-		in.add("weak-cipher", c.Pos(), 1, "openssl enc derives the key from the password with one round of hashing, quick to brute force: add -pbkdf2 -iter 600000")
+		in.Add("weak-cipher", c.Pos(), 1, "openssl enc derives the key from the password with one round of hashing, quick to brute force: add -pbkdf2 -iter 600000")
 	})
 }
 
 // securitynetWeakHash reports weak-hash: md5 and sha1, which an attacker
 // can make collide, computing or checking a digest.
-func securitynetWeakHash(in *inspector) {
-	if !in.on("weak-hash") {
+func securitynetWeakHash(in *Inspector) {
+	if !in.On("weak-hash") {
 		return
 	}
 	// Only integrity checks: a digest checked (-c), or computed in a file
 	// that downloads. md5 to notice a local change is fine.
 	downloads := false
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		downloads = downloads || downloaders[name] || name == "aria2c" || name == "scp" || name == "rsync"
 	})
 	report := func(c *syntax.CallExpr, algo string) {
-		_, args := command(c)
+		_, args := Command(c)
 		if !downloads && securitynetOption(args, "a", "c", "--check") == nil {
 			return
 		}
-		in.add("weak-hash", c.Pos(), 1, algo+" is broken: two files can have the same digest; use sha256sum, or check a signature")
+		in.Add("weak-hash", c.Pos(), 1, algo+" is broken: two files can have the same digest; use sha256sum, or check a signature")
 	}
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		switch name {
 		case "md5sum", "md5":
 			report(c, "md5")
@@ -183,7 +183,7 @@ func securitynetWeakHash(in *inspector) {
 			}
 		case "openssl":
 			for _, w := range args {
-				switch v, _ := static(w); strings.TrimPrefix(v, "-") {
+				switch v, _ := Static(w); strings.TrimPrefix(v, "-") {
 				case "md5", "md4":
 					report(c, strings.TrimPrefix(v, "-"))
 					return
@@ -199,8 +199,8 @@ func securitynetWeakHash(in *inspector) {
 // securitynetXtrace reports xtrace-with-secrets: a set -x still on, in
 // source order, where a secret variable is read or assigned. Bash then
 // prints the expanded command, secret included, on standard error.
-func securitynetXtrace(in *inspector) {
-	if !in.on("xtrace-with-secrets") {
+func securitynetXtrace(in *Inspector) {
+	if !in.On("xtrace-with-secrets") {
 		return
 	}
 	type event struct {
@@ -210,10 +210,10 @@ func securitynetXtrace(in *inspector) {
 		secret string
 	}
 	var events []event
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.CallExpr:
-			if name, args := command(c); name == "set" {
+			if name, args := Command(c); name == "set" {
 				if on, ok := securitynetXtraceSet(args); ok {
 					trace := -1
 					if on {
@@ -238,9 +238,9 @@ func securitynetXtrace(in *inspector) {
 	reported := false
 	// A shebang with -x (#!/bin/bash -x) traces from the first line.
 	shebang := &event{trace: 1}
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
 		var flags []*syntax.Word
-		for _, f := range strings.Fields(in.lines[0][2:]) {
+		for _, f := range strings.Fields(in.Lines[0][2:]) {
 			flags = append(flags, &syntax.Word{Parts: []syntax.WordPart{&syntax.Lit{Value: f}}})
 		}
 		if traced, ok := securitynetXtraceSet(flags); ok && traced {
@@ -260,9 +260,9 @@ func securitynetXtrace(in *inspector) {
 			reported = true
 			msg := fmt.Sprintf("set -x prints the commands it runs, %s included: turn it off (set +x) around the secrets", e.secret)
 			if on == shebang {
-				in.addFile("xtrace-with-secrets", 1, "the -x of the shebang"+strings.TrimPrefix(msg, "set -x"))
+				in.AddFile("xtrace-with-secrets", 1, "the -x of the shebang"+strings.TrimPrefix(msg, "set -x"))
 			} else {
-				in.add("xtrace-with-secrets", on.pos, 1, msg)
+				in.Add("xtrace-with-secrets", on.pos, 1, msg)
 			}
 		}
 	}
@@ -271,12 +271,12 @@ func securitynetXtrace(in *inspector) {
 // securitynetXtraceSet tells whether set arguments turn xtrace on or off.
 func securitynetXtraceSet(args []*syntax.Word) (on, changed bool) {
 	for i, w := range args {
-		v, _ := static(w)
+		v, _ := Static(w)
 		if len(v) < 2 || (v[0] != '-' && v[0] != '+') || v == "--" {
 			continue
 		}
 		if (v == "-o" || v == "+o") && i+1 < len(args) {
-			if next, _ := static(args[i+1]); next == "xtrace" {
+			if next, _ := Static(args[i+1]); next == "xtrace" {
 				on, changed = v[0] == '-', true
 			}
 			continue
@@ -297,22 +297,22 @@ var securitynetSecretPrompt = regexp.MustCompile(`(?i)(password|passphrase|passw
 // securitynetReadVisible reports secret-read-visible: read without -s,
 // which echoes what is typed, into a variable named like a secret or after
 // a prompt asking for one.
-func securitynetReadVisible(in *inspector) {
-	if !in.on("secret-read-visible") {
+func securitynetReadVisible(in *Inspector) {
+	if !in.On("secret-read-visible") {
 		return
 	}
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		if name != "read" || securitynetOption(args, securitynetReadValues, "s") != nil {
 			return
 		}
 		for _, w := range assignedBy("read", args) {
-			if v, _ := static(w); secretName.MatchString(v) {
-				in.add("secret-read-visible", c.Pos(), 1, fmt.Sprintf("read shows %s on the screen as it is typed: use read -s", v))
+			if v, _ := Static(w); secretName.MatchString(v) {
+				in.Add("secret-read-visible", c.Pos(), 1, fmt.Sprintf("read shows %s on the screen as it is typed: use read -s", v))
 				return
 			}
 		}
 		if prompt := securitynetOptionValue(args, securitynetReadValues, 'p'); securitynetSecretPrompt.MatchString(prompt) {
-			in.add("secret-read-visible", c.Pos(), 1, fmt.Sprintf("read shows the answer to %q on the screen as it is typed: use read -s", prompt))
+			in.Add("secret-read-visible", c.Pos(), 1, fmt.Sprintf("read shows the answer to %q on the screen as it is typed: use read -s", prompt))
 		}
 	})
 }
@@ -321,7 +321,7 @@ func securitynetReadVisible(in *inspector) {
 // (-p 'Password: ', or glued: -p'Password: '), or "".
 func securitynetOptionValue(args []*syntax.Word, values string, letter byte) string {
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok || v == "--" || !strings.HasPrefix(v, "-") || len(v) < 2 {
 			if v == "--" {
 				return ""
@@ -376,7 +376,7 @@ func securitynetToFile(s *syntax.Stmt) bool {
 		}
 		switch r.Op {
 		case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll:
-			target := prefix(r.Word)
+			target := Prefix(r.Word)
 			if target == "/dev/stdout" || target == "/dev/stderr" || target == "/dev/tty" || strings.HasSuffix(securitynetText(r.Word), ".log") {
 				return false
 			}
@@ -387,19 +387,19 @@ func securitynetToFile(s *syntax.Stmt) bool {
 }
 
 // securitynetEchoed reports secret-echoed.
-func securitynetEchoed(in *inspector) {
-	if !in.on("secret-echoed") {
+func securitynetEchoed(in *Inspector) {
+	if !in.On("secret-echoed") {
 		return
 	}
 	// The stages of a pipeline but the last write into the next command.
 	piped := map[*syntax.Stmt]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if b, ok := n.(*syntax.BinaryCmd); ok && (b.Op == syntax.Pipe || b.Op == syntax.PipeAll) {
 			piped[b.X] = true
 		}
 		return true
 	})
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if _, ok := n.(*syntax.CmdSubst); ok {
 			return false // the output is captured, not printed
 		}
@@ -411,18 +411,18 @@ func securitynetEchoed(in *inspector) {
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		if name != "echo" && name != "printf" && name != "logger" {
 			return true
 		}
 		if name == "printf" && len(args) > 0 {
-			if v, _ := static(args[0]); strings.HasPrefix(v, "-v") {
+			if v, _ := Static(args[0]); strings.HasPrefix(v, "-v") {
 				return true // into a variable
 			}
 		}
 		for _, w := range args {
 			if v := securitynetSecretRef(w); v != "" {
-				in.add("secret-echoed", c.Pos(), 1, fmt.Sprintf("%s prints %s, which ends up on screens and in CI logs: print that it is set, not its value", name, v))
+				in.Add("secret-echoed", c.Pos(), 1, fmt.Sprintf("%s prints %s, which ends up on screens and in CI logs: print that it is set, not its value", name, v))
 				break
 			}
 		}
@@ -455,14 +455,14 @@ func securitynetText(w *syntax.Word) string {
 // securitynetArgvSecret reports secret-on-command-line: a password or a
 // token in the arguments of a command, where any user of the machine reads
 // it with ps, literal or not.
-func securitynetArgvSecret(in *inspector) {
-	if !in.on("secret-on-command-line") {
+func securitynetArgvSecret(in *Inspector) {
+	if !in.On("secret-on-command-line") {
 		return
 	}
 	report := func(w *syntax.Word, what, fix string) {
-		in.add("secret-on-command-line", w.Pos(), 1, what+" puts a secret on the command line, where any user can read it with ps: "+fix)
+		in.Add("secret-on-command-line", w.Pos(), 1, what+" puts a secret on the command line, where any user can read it with ps: "+fix)
 	}
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		for i, w := range args {
 			t := securitynetText(w)
 			if securitynetHardcoded(w) {
@@ -524,7 +524,7 @@ func securitynetArgvSecret(in *inspector) {
 // securitynetHasWord reports whether one of the arguments is word.
 func securitynetHasWord(args []*syntax.Word, word string) bool {
 	for _, w := range args {
-		if v, _ := static(w); v == word {
+		if v, _ := Static(w); v == word {
 			return true
 		}
 	}
@@ -541,7 +541,7 @@ var securitynetSecretHeader = regexp.MustCompile(`(?i)^\s*(authorization|proxy-a
 // literal given to a secret option, or a literal with the format of a
 // credential. Fixing that finding fixes the command line too.
 func securitynetHardcoded(w *syntax.Word) bool {
-	v, ok := static(w)
+	v, ok := Static(w)
 	if !ok {
 		return false
 	}
@@ -586,8 +586,8 @@ func securitynetShellQuoted(w *syntax.Word) bool {
 			if !ok || len(call.Args) < 2 {
 				return false
 			}
-			name, _ := static(call.Args[0])
-			format, ok := static(call.Args[1])
+			name, _ := Static(call.Args[0])
+			format, ok := Static(call.Args[1])
 			if name != "printf" || !ok || !securitynetOnlyQ(format) {
 				return false
 			}
@@ -619,34 +619,34 @@ func securitynetOnlyQ(format string) bool {
 }
 
 // securitynetRemoteCode reports remote-dynamic-code.
-func securitynetRemoteCode(in *inspector) {
-	if !in.on("remote-dynamic-code") {
+func securitynetRemoteCode(in *Inspector) {
+	if !in.On("remote-dynamic-code") {
 		return
 	}
-	report := func(c *syntax.CallExpr, msg string) { in.add("remote-dynamic-code", c.Pos(), 1, msg) }
+	report := func(c *syntax.CallExpr, msg string) { in.Add("remote-dynamic-code", c.Pos(), 1, msg) }
 	// Options kept in a variable ("${SSH_OPTS[@]}") come before the host.
-	values := reliabilityOptionValues(in.tree)
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	values := reliabilityOptionValues(in.Tree)
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		switch name {
 		case "ssh":
 			for _, w := range securitynetAfterOperand(reliabilityExpand(args, values), securitynetSSHValues) {
-				if _, ok := static(w); !ok && !securitynetShellQuoted(w) {
+				if _, ok := Static(w); !ok && !securitynetShellQuoted(w) {
 					report(c, "ssh runs a string built at run time on the host, whose shell parses the values again: quote them with printf %q, or pass them to a script on the host")
 					return
 				}
 			}
 		case "su":
 			for i, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				code := (*syntax.Word)(nil)
 				switch {
 				case (v == "-c" || v == "--command") && i+1 < len(args):
 					code = args[i+1]
-				case strings.HasPrefix(prefix(w), "--command="):
+				case strings.HasPrefix(Prefix(w), "--command="):
 					code = w
 				}
 				if code != nil {
-					if _, ok := static(code); !ok {
+					if _, ok := Static(code); !ok {
 						report(c, "su -c runs a string built at run time as another user, whose shell parses the values again: pass them as arguments (su -c 'cmd \"$1\"' user _ \"$value\")")
 					}
 					return
@@ -655,7 +655,7 @@ func securitynetRemoteCode(in *inspector) {
 		case "docker", "podman", "kubectl", "oc", "xargs", "find", "parallel":
 			// The shell they run: docker exec c sh -c "…", find -exec sh -c '…'.
 			for i, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				if !shells[path.Base(v)] {
 					continue
 				}
@@ -663,7 +663,7 @@ func securitynetRemoteCode(in *inspector) {
 				if code == nil {
 					continue
 				}
-				text, isStatic := static(code)
+				text, isStatic := Static(code)
 				switch {
 				case !isStatic:
 					report(c, name+" runs "+path.Base(v)+" -c on a string built at run time: pass the values as arguments ("+path.Base(v)+" -c '…\"$1\"…' _ \"$value\")")
@@ -681,7 +681,7 @@ func securitynetRemoteCode(in *inspector) {
 // (the host of ssh), skipping the options and their values.
 func securitynetAfterOperand(args []*syntax.Word, values string) []*syntax.Word {
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if ok && v == "--" {
 			if i+1 < len(args) {
 				return args[i+2:]
@@ -727,25 +727,25 @@ func securitynetLocal(host string) bool {
 // given to the commands that download, clone or install from them (as an
 // argument, or the value of an option: --index-url=…), and the tools that
 // only speak clear text.
-func securitynetClearText(in *inspector) {
-	if !in.on("clear-text-protocol") {
+func securitynetClearText(in *Inspector) {
+	if !in.On("clear-text-protocol") {
 		return
 	}
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		if secure, ok := securitynetClearTools[name]; ok {
-			in.add("clear-text-protocol", c.Pos(), 1, fmt.Sprintf("%s sends and receives in clear text, passwords included: use %s", name, secure))
+			in.Add("clear-text-protocol", c.Pos(), 1, fmt.Sprintf("%s sends and receives in clear text, passwords included: use %s", name, secure))
 			return
 		}
 		if !securitynetFetchers[name] {
 			return
 		}
 		for _, w := range args {
-			p := prefix(w)
+			p := Prefix(w)
 			if strings.HasPrefix(p, "-") {
 				_, p, _ = strings.Cut(p, "=")
 			}
 			if m := securitynetClearURL.FindStringSubmatch(p); m != nil && !securitynetLocal(m[2]) {
-				in.add("clear-text-protocol", w.Pos(), 1, fmt.Sprintf("%s:// sends and receives in clear text: anyone on the network can read or change it; use %s", strings.ToLower(m[1]), securitynetSecureOf(m[1])))
+				in.Add("clear-text-protocol", w.Pos(), 1, fmt.Sprintf("%s:// sends and receives in clear text: anyone on the network can read or change it; use %s", strings.ToLower(m[1]), securitynetSecureOf(m[1])))
 			}
 		}
 	})
@@ -769,33 +769,33 @@ var securitynetSSHClients = map[string]bool{"ssh": true, "scp": true, "sftp": tr
 var securitynetNoHostKey = regexp.MustCompile(`(?i)(StrictHostKeyChecking\s*[= ]\s*(no|off|false)\b|UserKnownHostsFile\s*[= ]\s*/dev/null)`)
 
 // securitynetHostKey reports host-key-verification-disabled.
-func securitynetHostKey(in *inspector) {
-	if !in.on("host-key-verification-disabled") {
+func securitynetHostKey(in *Inspector) {
+	if !in.On("host-key-verification-disabled") {
 		return
 	}
 	report := func(w *syntax.Word, text string) bool {
 		if m := securitynetNoHostKey.FindString(text); m != "" {
-			in.add("host-key-verification-disabled", w.Pos(), 1, m+" does not check the host key: anyone on the network can pose as the host; add its key to known_hosts (ssh-keyscan once, checked)")
+			in.Add("host-key-verification-disabled", w.Pos(), 1, m+" does not check the host key: anyone on the network can pose as the host; add its key to known_hosts (ssh-keyscan once, checked)")
 			return true
 		}
 		return false
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		// The ssh that git and rsync run.
 		if a, ok := n.(*syntax.Assign); ok && a.Name != nil && a.Value != nil {
 			switch a.Name.Value {
 			case "GIT_SSH_COMMAND", "RSYNC_RSH":
-				report(a.Value, prefix(a.Value))
+				report(a.Value, Prefix(a.Value))
 			}
 		}
 		return true
 	})
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
 		if !securitynetSSHClients[name] {
 			return
 		}
 		for _, w := range args {
-			if report(w, prefix(w)) {
+			if report(w, Prefix(w)) {
 				return
 			}
 		}
@@ -808,7 +808,7 @@ func securitynetHostKey(in *inspector) {
 func securitynetCalls(tree *syntax.File, visit func(c *syntax.CallExpr, name string, args []*syntax.Word)) {
 	syntax.Walk(tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-			name, args := command(c)
+			name, args := Command(c)
 			visit(c, name, args)
 		}
 		return true
@@ -816,12 +816,12 @@ func securitynetCalls(tree *syntax.File, visit func(c *syntax.CallExpr, name str
 }
 
 // securitynetTLS reports tls-verification-disabled.
-func securitynetTLS(in *inspector) {
-	if !in.on("tls-verification-disabled") {
+func securitynetTLS(in *Inspector) {
+	if !in.On("tls-verification-disabled") {
 		return
 	}
 	report := func(w *syntax.Word, what string) {
-		in.add("tls-verification-disabled", w.Pos(), 1, what+" does not check the server's certificate: anyone on the network can pose as the server; fix the certificate or trust its CA")
+		in.Add("tls-verification-disabled", w.Pos(), 1, what+" does not check the server's certificate: anyone on the network can pose as the server; fix the certificate or trust its CA")
 	}
 	setting := func(w *syntax.Word, name, value string) {
 		switch {
@@ -831,17 +831,17 @@ func securitynetTLS(in *inspector) {
 			report(w, name+"=0")
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if a, ok := n.(*syntax.Assign); ok && a.Name != nil {
-			v, _ := static(a.Value)
+			v, _ := Static(a.Value)
 			setting(&syntax.Word{Parts: []syntax.WordPart{a.Name}}, a.Name.Value, v)
 		}
 		return true
 	})
-	securitynetCalls(in.tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
-		if first, _ := static(c.Args[0]); first == "env" {
+	securitynetCalls(in.Tree, func(c *syntax.CallExpr, name string, args []*syntax.Word) {
+		if first, _ := Static(c.Args[0]); first == "env" {
 			for _, w := range c.Args[1:] {
-				v, _ := static(w)
+				v, _ := Static(w)
 				if key, value, ok := strings.Cut(v, "="); ok {
 					setting(w, key, value)
 				}
@@ -862,30 +862,30 @@ func securitynetTLS(in *inspector) {
 			}
 		case "npm", "yarn", "pnpm":
 			for i, w := range args {
-				if v, _ := static(w); v == "strict-ssl" && i+1 < len(args) {
-					if next, _ := static(args[i+1]); securitynetFalse(next) {
+				if v, _ := Static(w); v == "strict-ssl" && i+1 < len(args) {
+					if next, _ := Static(args[i+1]); securitynetFalse(next) {
 						report(w, name+" strict-ssl false")
 					}
 				}
 			}
 		case "kubectl", "helm", "oc":
 			for _, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				if v == "--insecure-skip-tls-verify" || v == "--insecure-skip-tls-verify=true" {
 					report(w, name+" --insecure-skip-tls-verify")
 				}
 			}
 		case "git":
 			for i, w := range args {
-				v, _ := static(w)
+				v, _ := Static(w)
 				key, value, ok := strings.Cut(v, "=")
 				if ok && strings.EqualFold(key, "http.sslVerify") && securitynetFalse(value) && i > 0 {
-					if prev, _ := static(args[i-1]); prev == "-c" {
+					if prev, _ := Static(args[i-1]); prev == "-c" {
 						report(w, "git -c http.sslVerify=false")
 					}
 				}
 				if strings.EqualFold(v, "http.sslVerify") && i+1 < len(args) {
-					if next, _ := static(args[i+1]); securitynetFalse(next) {
+					if next, _ := Static(args[i+1]); securitynetFalse(next) {
 						report(w, "git config http.sslVerify false")
 					}
 				}
@@ -913,7 +913,7 @@ const securitynetCurlValues = "AbcCdDeEFHKmoPQrtTuUwxXyYz"
 // that value, not options.
 func securitynetOption(args []*syntax.Word, values, letters string, long ...string) *syntax.Word {
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok || v == "--" {
 			if v == "--" {
 				return nil

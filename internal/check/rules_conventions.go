@@ -15,22 +15,22 @@ import (
 )
 
 func init() {
-	registerFileCheck(conventionsVariableNaming)
-	registerFileCheck(conventionsConstantNaming)
-	registerFileCheck(conventionsMissingReadonly)
-	registerFileCheck(conventionsMainFunction)
-	registerFileCheck(conventionsFunctionsFirst)
-	registerProjectCheck(conventionsFunctionKeyword)
-	registerFileCheck(conventionsFileComment)
-	registerFileCheck(conventionsFunctionCommentSections)
-	registerFileCheck(conventionsTodoFormat)
-	registerFileCheck(conventionsAliasInScript)
-	registerFileCheck(conventionsStringAsArray)
-	registerFileCheck(conventionsDuplicatedString)
-	registerFileCheck(conventionsMagicNumber)
-	registerFileCheck(conventionsFileExtension)
-	registerFileCheck(conventionsSetuid)
-	registerProjectCheck(conventionsShebangStyle)
+	RegisterFileCheck(conventionsVariableNaming)
+	RegisterFileCheck(conventionsConstantNaming)
+	RegisterFileCheck(conventionsMissingReadonly)
+	RegisterFileCheck(conventionsMainFunction)
+	RegisterFileCheck(conventionsFunctionsFirst)
+	RegisterProjectCheck(conventionsFunctionKeyword)
+	RegisterFileCheck(conventionsFileComment)
+	RegisterFileCheck(conventionsFunctionCommentSections)
+	RegisterFileCheck(conventionsTodoFormat)
+	RegisterFileCheck(conventionsAliasInScript)
+	RegisterFileCheck(conventionsStringAsArray)
+	RegisterFileCheck(conventionsDuplicatedString)
+	RegisterFileCheck(conventionsMagicNumber)
+	RegisterFileCheck(conventionsFileExtension)
+	RegisterFileCheck(conventionsSetuid)
+	RegisterProjectCheck(conventionsShebangStyle)
 }
 
 // conventionsShebang returns the shell a shebang runs and the way it finds
@@ -62,8 +62,8 @@ func conventionsShebang(firstLine string) (shell, style string) {
 // #!/bin/bash among #!/usr/bin/env bash. Options (#!/bin/bash -e) do not
 // count, and sh and bash are different shells, compared apart. On a tie,
 // the style of the first script, in path order, wins.
-func conventionsShebangStyle(p *workspace) {
-	if !p.on("shebang-style") {
+func conventionsShebangStyle(p *Workspace) {
+	if !p.On("shebang-style") {
 		return
 	}
 	type script struct {
@@ -119,11 +119,11 @@ func conventionsShebangStyle(p *workspace) {
 // kernel ignores the bit on scripts on most systems (Linux among them), and
 // where it does not, the interpreter can be tricked into running other code
 // with the owner's rights (Google's shell style guide forbids it).
-func conventionsSetuid(in *inspector) {
-	if !in.on("setuid") {
+func conventionsSetuid(in *Inspector) {
+	if !in.On("setuid") {
 		return
 	}
-	info, err := os.Stat(in.file.Path)
+	info, err := os.Stat(in.File.Path)
 	if err != nil {
 		return
 	}
@@ -141,7 +141,7 @@ func conventionsSetuid(in *inspector) {
 	if len(bits) > 1 {
 		bit, it = "bits", "them"
 	}
-	in.addFile("setuid", 1, fmt.Sprintf("script has the %s %s: most kernels ignore %s on scripts, and where honoured a script cannot use %s safely; use sudo with a rule for this command", strings.Join(bits, " and "), bit, it, it))
+	in.AddFile("setuid", 1, fmt.Sprintf("script has the %s %s: most kernels ignore %s on scripts, and where honoured a script cannot use %s safely; use sudo with a rule for this command", strings.Join(bits, " and "), bit, it, it))
 }
 
 // conventionsFileExtension reports an executable script whose name ends in
@@ -149,20 +149,20 @@ func conventionsSetuid(in *inspector) {
 // (the language is a detail of the command, and may change), libraries end
 // in .sh and are not executable. Only the file mode tells an executable,
 // so a file that cannot be read with os.Stat is skipped.
-func conventionsFileExtension(in *inspector) {
-	if !in.on("file-extension") {
+func conventionsFileExtension(in *Inspector) {
+	if !in.On("file-extension") {
 		return
 	}
-	info, err := os.Stat(in.file.Path)
+	info, err := os.Stat(in.File.Path)
 	if err != nil || info.Mode()&0o111 == 0 {
 		return
 	}
-	base := filepath.Base(in.file.Path)
+	base := filepath.Base(in.File.Path)
 	ext := filepath.Ext(base)
 	if ext != ".sh" && ext != ".bash" {
 		return
 	}
-	in.addFile("file-extension", 1, fmt.Sprintf("%s is an executable with an extension: name it %s, and keep %s for libraries", base, strings.TrimSuffix(base, ext), ext))
+	in.AddFile("file-extension", 1, fmt.Sprintf("%s is an executable with an extension: name it %s, and keep %s for libraries", base, strings.TrimSuffix(base, ext), ext))
 }
 
 // conventionsCountOrStatus reports whether a word is $# or $?, quoted or
@@ -187,13 +187,13 @@ func conventionsCountOrStatus(w *syntax.Word) bool {
 // arguments and a status. Indexes, exit statuses and the arguments of
 // commands (sleep 5) are not computations and are not read. A quoted
 // expression of let (let 'n = x * 8') is read too, its findings on the word.
-func conventionsMagicNumber(in *inspector) {
-	if !in.on("magic-number") {
+func conventionsMagicNumber(in *Inspector) {
+	if !in.On("magic-number") {
 		return
 	}
 	var at syntax.Pos // set while reading a quoted let expression: where it is
 	report := func(w *syntax.Word) {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok {
 			return
 		}
@@ -205,7 +205,7 @@ func conventionsMagicNumber(in *inspector) {
 		if at.IsValid() {
 			pos = at
 		}
-		in.add("magic-number", pos, 1, fmt.Sprintf("%s is a magic number: name it with a readonly constant", v))
+		in.Add("magic-number", pos, 1, fmt.Sprintf("%s is a magic number: name it with a readonly constant", v))
 	}
 	var arithm func(x syntax.ArithmExpr)
 	arithm = func(x syntax.ArithmExpr) {
@@ -237,7 +237,7 @@ func conventionsMagicNumber(in *inspector) {
 		report(x)
 		report(y)
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.ArithmCmd:
 			arithm(c.X)
@@ -269,9 +269,9 @@ func conventionsMagicNumber(in *inspector) {
 				}
 			}
 		case *syntax.CallExpr:
-			if name, _ := static(conventionsFirstWord(c)); name == "[" || name == "test" {
+			if name, _ := Static(conventionsFirstWord(c)); name == "[" || name == "test" {
 				for i := 2; i+1 < len(c.Args); i++ {
-					switch op, _ := static(c.Args[i]); op {
+					switch op, _ := Static(c.Args[i]); op {
 					case "-eq", "-ne", "-lt", "-le", "-gt", "-ge":
 						compare(c.Args[i-1], c.Args[i+1])
 					}
@@ -292,7 +292,7 @@ func conventionsQuotedArithm(x syntax.ArithmExpr) syntax.ArithmExpr {
 	if _, lit := w.Parts[0].(*syntax.Lit); lit && len(w.Parts) == 1 {
 		return nil
 	}
-	v, ok := static(w)
+	v, ok := Static(w)
 	if !ok {
 		return nil
 	}
@@ -313,14 +313,14 @@ const conventionsMinString = 10
 // one by default. Only static words of at least 10 characters count, as
 // arguments or assigned values; options (--no-pager), URLs (hardcoded-uri)
 // and heredoc bodies do not.
-func conventionsDuplicatedString(in *inspector) {
-	if !in.on("duplicated-string") {
+func conventionsDuplicatedString(in *Inspector) {
+	if !in.On("duplicated-string") {
 		return
 	}
 	first := map[string]int{}
 	seen := map[string]int{}
 	count := func(w *syntax.Word) {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok || len(v) < conventionsMinString || strings.HasPrefix(v, "-") || strings.Contains(v, "://") {
 			return
 		}
@@ -329,9 +329,9 @@ func conventionsDuplicatedString(in *inspector) {
 			first[v] = int(w.Pos().Line())
 			return
 		}
-		in.add("duplicated-string", w.Pos(), seen[v], fmt.Sprintf("%q is written %d times (first on line %d): make it a constant", v, seen[v], first[v]))
+		in.Add("duplicated-string", w.Pos(), seen[v], fmt.Sprintf("%q is written %d times (first on line %d): make it a constant", v, seen[v], first[v]))
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Redirect:
 			count(c.Word)
@@ -360,8 +360,8 @@ func conventionsDuplicatedString(in *inspector) {
 // (opts="-a -v") and split by an unquoted expansion ($opts) as arguments of
 // a command. The split also globs, and an option that holds a space or a
 // quote cannot be written: an array keeps each word whole.
-func conventionsStringAsArray(in *inspector) {
-	if !in.on("string-as-array") {
+func conventionsStringAsArray(in *Inspector) {
+	if !in.On("string-as-array") {
 		return
 	}
 	lists := map[string]bool{}
@@ -369,12 +369,12 @@ func conventionsStringAsArray(in *inspector) {
 		if a.Name == nil || a.Array != nil || a.Index != nil {
 			return
 		}
-		v, ok := static(a.Value)
+		v, ok := Static(a.Value)
 		if ok && conventionsOptionList(v) {
 			lists[a.Name.Value] = true
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.DeclClause:
 			for _, a := range c.Args {
@@ -390,7 +390,7 @@ func conventionsStringAsArray(in *inspector) {
 	if len(lists) == 0 {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
@@ -411,7 +411,7 @@ func conventionsStringAsArray(in *inspector) {
 			if i == 0 {
 				msg = fmt.Sprintf("$%s splits a string into a command and its options: make it an array, %s=(…), and run \"${%s[@]}\"", name, name, name)
 			}
-			in.add("string-as-array", w.Pos(), 1, msg)
+			in.Add("string-as-array", w.Pos(), 1, msg)
 		}
 		return true
 	})
@@ -435,21 +435,21 @@ func conventionsOptionList(v string) bool {
 // conventionsAliasInScript reports alias definitions: aliases are not
 // expanded in a non-interactive script unless expand_aliases is set, take
 // no arguments, and are read before the line runs. A function does the job.
-func conventionsAliasInScript(in *inspector) {
-	if !in.on("alias-in-script") {
+func conventionsAliasInScript(in *Inspector) {
+	if !in.On("alias-in-script") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) < 2 {
 			return true
 		}
-		if name, _ := static(c.Args[0]); name != "alias" {
+		if name, _ := Static(c.Args[0]); name != "alias" {
 			return true
 		}
 		for _, w := range c.Args[1:] {
-			if v, _ := static(w); strings.Contains(v, "=") {
-				in.add("alias-in-script", c.Pos(), 1, fmt.Sprintf("alias %s: a script does not expand aliases by default; define a function", strings.SplitN(v, "=", 2)[0]))
+			if v, _ := Static(w); strings.Contains(v, "=") {
+				in.Add("alias-in-script", c.Pos(), 1, fmt.Sprintf("alias %s: a script does not expand aliases by default; define a function", strings.SplitN(v, "=", 2)[0]))
 				break
 			}
 		}
@@ -459,15 +459,15 @@ func conventionsAliasInScript(in *inspector) {
 
 // conventionsTodoFormat reports the TODO, FIXME, XXX and HACK markers that
 // do not follow the pattern, by default with an owner: TODO(alice): ….
-func conventionsTodoFormat(in *inspector) {
-	if !in.on("todo-format") {
+func conventionsTodoFormat(in *Inspector) {
+	if !in.On("todo-format") {
 		return
 	}
 	re := conventionsPattern(in.s, "todo-format")
-	for _, c := range allComments(in.tree) {
+	for _, c := range allComments(in.Tree) {
 		for _, loc := range todo.FindAllStringIndex(c.Text, -1) {
 			if !re.MatchString(c.Text[loc[0]:]) {
-				in.add("todo-format", c.Hash, 1, fmt.Sprintf("%s comment does not match %s (say who owns it, TODO(name): …)", c.Text[loc[0]:loc[1]], re))
+				in.Add("todo-format", c.Hash, 1, fmt.Sprintf("%s comment does not match %s (say who owns it, TODO(name): …)", c.Text[loc[0]:loc[1]], re))
 				break
 			}
 		}
@@ -482,20 +482,20 @@ var conventionsArgumentWords = regexp.MustCompile(`(?i)\b(arguments?|args?|param
 // conventionsFunctionCommentSections reports the functions that have a
 // header comment and take arguments, but whose comment does not describe
 // them.
-func conventionsFunctionCommentSections(in *inspector) {
-	if !in.on("function-comment-sections") {
+func conventionsFunctionCommentSections(in *Inspector) {
+	if !in.On("function-comment-sections") {
 		return
 	}
-	for _, fn := range funcDecls(in.tree) {
-		comment := conventionsHeader(in.lines, int(fn.Pos().Line()))
+	for _, fn := range FuncDecls(in.Tree) {
+		comment := conventionsHeader(in.Lines, int(fn.Pos().Line()))
 		if comment == "" || !conventionsTakesArguments(fn) || conventionsArgumentWords.MatchString(comment) {
 			continue
 		}
-		f := in.file.Function(fn.Name.Value)
+		f := in.File.Function(fn.Name.Value)
 		if f == nil {
 			continue
 		}
-		in.addFunc("function-comment-sections", f, 1, fmt.Sprintf("the comment of %s does not describe the arguments it reads: add an Arguments: section, or name them ($1, <name>)", fn.Name.Value))
+		in.AddFunc("function-comment-sections", f, 1, fmt.Sprintf("the comment of %s does not describe the arguments it reads: add an Arguments: section, or name them ($1, <name>)", fn.Name.Value))
 	}
 }
 
@@ -519,7 +519,7 @@ func conventionsHeader(lines []string, line int) string {
 // arguments: $1…, $@, $*, $#, or shift.
 func conventionsTakesArguments(fn *syntax.FuncDecl) bool {
 	takes := false
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.ParamExp:
 			if c.Param != nil {
@@ -531,7 +531,7 @@ func conventionsTakesArguments(fn *syntax.FuncDecl) bool {
 				}
 			}
 		case *syntax.CallExpr:
-			if name, _ := static(conventionsFirstWord(c)); name == "shift" {
+			if name, _ := Static(conventionsFirstWord(c)); name == "shift" {
 				takes = true
 			}
 		}
@@ -551,11 +551,11 @@ func conventionsFirstWord(c *syntax.CallExpr) *syntax.Word {
 // conventionsFileComment reports a file that does not start with a comment
 // saying what it is: after the shebang, blank lines and directives
 // (# shellcheck …, # vim: …), the first line must be a comment.
-func conventionsFileComment(in *inspector) {
-	if !in.on("file-comment") {
+func conventionsFileComment(in *Inspector) {
+	if !in.On("file-comment") {
 		return
 	}
-	for i, line := range in.lines {
+	for i, line := range in.Lines {
 		t := strings.TrimSpace(line)
 		switch {
 		case i == 0 && strings.HasPrefix(t, "#!"), t == "":
@@ -567,7 +567,7 @@ func conventionsFileComment(in *inspector) {
 		}
 		break
 	}
-	in.addFile("file-comment", 1, "file does not start with a comment: say what it does, and how to use it")
+	in.AddFile("file-comment", 1, "file does not start with a comment: say what it does, and how to use it")
 }
 
 // conventionsFuncStyles are the ways to declare a function, the preferred
@@ -587,8 +587,8 @@ func conventionsFuncStyle(fn *syntax.FuncDecl) string {
 // conventionsFunctionKeyword reports the function declarations whose style
 // (f(), function f, function f()) is not the most common one in the
 // project: bash accepts the three, a project should pick one.
-func conventionsFunctionKeyword(p *workspace) {
-	if !p.on("function-keyword") {
+func conventionsFunctionKeyword(p *Workspace) {
+	if !p.On("function-keyword") {
 		return
 	}
 	type decl struct {
@@ -598,7 +598,7 @@ func conventionsFunctionKeyword(p *workspace) {
 	var decls []decl
 	count := map[string]int{}
 	for _, f := range p.Files {
-		for _, fn := range funcDecls(f.Tree) {
+		for _, fn := range FuncDecls(f.Tree) {
 			decls = append(decls, decl{f, fn})
 			count[conventionsFuncStyle(fn)]++
 		}
@@ -611,7 +611,7 @@ func conventionsFunctionKeyword(p *workspace) {
 	}
 	for _, d := range decls {
 		if style := conventionsFuncStyle(d.fn); style != majority {
-			p.add(d.file, "function-keyword", int(d.fn.Pos().Line()), int(d.fn.Pos().Col()), 1,
+			p.Add(d.file, "function-keyword", int(d.fn.Pos().Line()), int(d.fn.Pos().Col()), 1,
 				fmt.Sprintf("%s is declared as %s, the project declares functions as %s (%d of %d): use one style", d.fn.Name.Value, style, majority, count[majority], len(decls)))
 		}
 	}
@@ -620,17 +620,17 @@ func conventionsFunctionKeyword(p *workspace) {
 // conventionsFunctionsFirst reports the functions defined, at the top level,
 // after code that does work: a reader has to find the definitions between
 // the steps, and a step that runs before a definition cannot call it.
-func conventionsFunctionsFirst(in *inspector) {
-	if !in.on("functions-first") {
+func conventionsFunctionsFirst(in *Inspector) {
+	if !in.On("functions-first") {
 		return
 	}
 	var first *syntax.Stmt
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		fn, isFunc := s.Cmd.(*syntax.FuncDecl)
 		switch {
 		case isFunc && first != nil:
 			in.found = append(in.found, Finding{
-				Rule: "functions-first", Location: Location{Path: in.file.Path, Line: int(fn.Pos().Line()), EndLine: int(fn.End().Line())},
+				Rule: "functions-first", Location: Location{Path: in.File.Path, Line: int(fn.Pos().Line()), EndLine: int(fn.End().Line())},
 				Function: fn.Name.Value, Value: 1,
 				Message: fmt.Sprintf("%s is defined after code that runs (line %d): define the functions first, after the constants", fn.Name.Value, first.Pos().Line()),
 			})
@@ -654,7 +654,7 @@ func conventionsRuns(s *syntax.Stmt) bool {
 		if len(c.Args) == 0 {
 			return false // an assignment
 		}
-		name, _ := static(c.Args[0])
+		name, _ := Static(c.Args[0])
 		return !conventionsSetup[name]
 	}
 	return true
@@ -666,7 +666,7 @@ func conventionsCallsDefined(s *syntax.Stmt, defined map[string]bool) bool {
 	found := false
 	syntax.Walk(s, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-			if name, _ := static(c.Args[0]); defined[name] {
+			if name, _ := Static(c.Args[0]); defined[name] {
 				found = true
 			}
 		}
@@ -678,21 +678,21 @@ func conventionsCallsDefined(s *syntax.Stmt, defined map[string]bool) bool {
 // conventionsMainFunction reports a long script that does its work at the
 // top level instead of in a main function called on its last line. The
 // value is the length of the file: a short script is fine as it is.
-func conventionsMainFunction(in *inspector) {
-	if !in.on("main-function") || !strings.HasPrefix(in.lines[0], "#!") {
+func conventionsMainFunction(in *Inspector) {
+	if !in.On("main-function") || !strings.HasPrefix(in.Lines[0], "#!") {
 		return
 	}
 	defined := map[string]bool{}
-	for _, fn := range in.file.Functions {
+	for _, fn := range in.File.Functions {
 		defined[fn.Name] = true
 	}
-	stmts := in.tree.Stmts
+	stmts := in.Tree.Stmts
 	if n := len(stmts); n > 0 && conventionsCallsDefined(stmts[n-1], defined) {
 		stmts = stmts[:n-1]
 	}
 	for _, s := range stmts {
 		if conventionsRuns(s) {
-			in.addFile("main-function", in.file.Lines, fmt.Sprintf("script is %d lines long and runs its code at the top level: move it into a main function, called last with main \"$@\"", in.file.Lines))
+			in.AddFile("main-function", in.File.Lines, fmt.Sprintf("script is %d lines long and runs its code at the top level: move it into a main function, called last with main \"$@\"", in.File.Lines))
 			return
 		}
 	}
@@ -701,12 +701,12 @@ func conventionsMainFunction(in *inspector) {
 // conventionsMissingReadonly reports the globals of a script assigned once,
 // at the top level, to a value with no expansion, and never changed
 // anywhere else in the file: constants that do not say so.
-func conventionsMissingReadonly(in *inspector) {
-	if !in.on("missing-readonly") || !strings.HasPrefix(in.lines[0], "#!") {
+func conventionsMissingReadonly(in *Inspector) {
+	if !in.On("missing-readonly") || !strings.HasPrefix(in.Lines[0], "#!") {
 		return
 	}
-	changes := conventionsAssignments(in.tree)
-	for _, s := range in.tree.Stmts {
+	changes := conventionsAssignments(in.Tree)
+	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
 		if !ok || len(c.Args) > 0 || len(s.Redirs) > 0 {
 			continue
@@ -715,10 +715,10 @@ func conventionsMissingReadonly(in *inspector) {
 			if a.Append || a.Index != nil || a.Array != nil || changes[a.Name.Value] != 1 {
 				continue
 			}
-			if _, ok := static(a.Value); !ok && a.Value != nil {
+			if _, ok := Static(a.Value); !ok && a.Value != nil {
 				continue
 			}
-			in.add("missing-readonly", a.Pos(), 1, fmt.Sprintf("%s is assigned once and never changed: declare it readonly", a.Name.Value))
+			in.Add("missing-readonly", a.Pos(), 1, fmt.Sprintf("%s is assigned once and never changed: declare it readonly", a.Name.Value))
 		}
 	}
 }
@@ -743,15 +743,15 @@ func conventionsAssignments(tree *syntax.File) map[string]int {
 			if len(c.Args) == 0 {
 				return true
 			}
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			if name == "unset" {
 				for _, w := range c.Args[1:] {
-					v, _ := static(w)
+					v, _ := Static(w)
 					count[v]++
 				}
 			}
 			for _, w := range assignedBy(name, c.Args[1:]) {
-				v, _ := static(w)
+				v, _ := Static(w)
 				count[v]++
 			}
 		case *syntax.ForClause:
@@ -781,12 +781,12 @@ func conventionsAssignments(tree *syntax.File) map[string]int {
 // variables whose name does not match the pattern: names declared with
 // readonly or export, or with declare -r / -x outside functions (or with
 // -g inside one). local -r is a local constant: variable-naming.
-func conventionsConstantNaming(in *inspector) {
-	if !in.on("constant-naming") {
+func conventionsConstantNaming(in *Inspector) {
+	if !in.On("constant-naming") {
 		return
 	}
 	re := conventionsPattern(in.s, "constant-naming")
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		d, ok := n.(*syntax.DeclClause)
 		if !ok {
 			return true
@@ -801,7 +801,7 @@ func conventionsConstantNaming(in *inspector) {
 			if !strings.ContainsAny(flags, "rx") {
 				return true
 			}
-			inFunction := in.file.FunctionAt(int(d.Pos().Line())).Name != metrics.TopLevel
+			inFunction := in.File.FunctionAt(int(d.Pos().Line())).Name != metrics.TopLevel
 			if inFunction && !strings.ContainsRune(flags, 'g') {
 				return true
 			}
@@ -812,7 +812,7 @@ func conventionsConstantNaming(in *inspector) {
 			if a.Name == nil || re.MatchString(a.Name.Value) {
 				continue
 			}
-			in.add("constant-naming", a.Name.Pos(), 1, fmt.Sprintf("constant name %s does not match %s", a.Name.Value, re))
+			in.Add("constant-naming", a.Name.Pos(), 1, fmt.Sprintf("constant name %s does not match %s", a.Name.Value, re))
 		}
 		return true
 	})
@@ -832,13 +832,13 @@ func conventionsPattern(s *Settings, rule string) *regexp.Regexp {
 
 // conventionsVariableNaming reports the variables a function declares
 // (local, declare, typeset) whose name does not match the pattern.
-func conventionsVariableNaming(in *inspector) {
-	if !in.on("variable-naming") {
+func conventionsVariableNaming(in *Inspector) {
+	if !in.On("variable-naming") {
 		return
 	}
 	re := conventionsPattern(in.s, "variable-naming")
-	for _, fn := range funcDecls(in.tree) {
-		walkBody(fn, false, func(n syntax.Node) bool {
+	for _, fn := range FuncDecls(in.Tree) {
+		WalkBody(fn, false, func(n syntax.Node) bool {
 			d, ok := n.(*syntax.DeclClause)
 			if !ok {
 				return true
@@ -860,7 +860,7 @@ func conventionsVariableNaming(in *inspector) {
 				if strings.ContainsAny(flags, "rx") && constant.MatchString(a.Name.Value) {
 					continue // local -r MAX=3, local -x NAME: a constant or an environment variable, named like one
 				}
-				in.add("variable-naming", a.Name.Pos(), 1, fmt.Sprintf("variable name %s does not match %s", a.Name.Value, re))
+				in.Add("variable-naming", a.Name.Pos(), 1, fmt.Sprintf("variable name %s does not match %s", a.Name.Value, re))
 			}
 			return true
 		})
@@ -875,7 +875,7 @@ func conventionsDeclFlags(d *syntax.DeclClause) string {
 		if a.Name != nil || !a.Naked {
 			continue
 		}
-		if v, ok := static(a.Value); ok && strings.HasPrefix(v, "-") {
+		if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") {
 			b.WriteString(v[1:])
 		}
 	}

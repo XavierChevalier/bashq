@@ -8,28 +8,28 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(getoptsWithoutShift) }
+func init() { RegisterFileCheck(getoptsWithoutShift) }
 
 // getoptsWithoutShift reports, in each function and in the code outside
 // functions, the first read of the positional parameters after a
 // while getopts loop when no shift $((OPTIND - 1)) comes between: getopts
 // reads the options but does not remove them, so $1 is still the first
 // option, $# still counts the options.
-func getoptsWithoutShift(in *inspector) {
-	if !in.on("getopts-without-shift") {
+func getoptsWithoutShift(in *Inspector) {
+	if !in.On("getopts-without-shift") {
 		return
 	}
 	funcs := map[string]*syntax.FuncDecl{}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
 			funcs[fn.Name.Value] = fn
 		}
 	}
 	reported := map[uint]bool{}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		getoptsWithoutShiftScope(in, fn.Body, funcs, reported)
 	}
-	getoptsWithoutShiftScope(in, in.tree, funcs, reported)
+	getoptsWithoutShiftScope(in, in.Tree, funcs, reported)
 }
 
 // getoptsWithoutShiftRead is a read of the positional parameters: $1, $#,
@@ -53,7 +53,7 @@ type getoptsWithoutShiftLoop struct {
 // getoptsWithoutShiftScope checks the loops of one scope, the body of a
 // function or the top level, without the functions it declares: they have
 // positional parameters of their own.
-func getoptsWithoutShiftScope(in *inspector, root syntax.Node, funcs map[string]*syntax.FuncDecl, reported map[uint]bool) {
+func getoptsWithoutShiftScope(in *Inspector, root syntax.Node, funcs map[string]*syntax.FuncDecl, reported map[uint]bool) {
 	var (
 		stack []syntax.Node
 		loops []getoptsWithoutShiftLoop
@@ -99,7 +99,7 @@ func getoptsWithoutShiftScope(in *inspector, root syntax.Node, funcs map[string]
 	for _, l := range loops {
 		if r, ok := getoptsWithoutShiftFirstRead(l, reads, moves); ok && !reported[r.pos.Offset()] {
 			reported[r.pos.Offset()] = true
-			in.add("getopts-without-shift", r.pos, 1, r.msg)
+			in.Add("getopts-without-shift", r.pos, 1, r.msg)
 		}
 	}
 }
@@ -117,7 +117,7 @@ func getoptsWithoutShiftNewLoop(w *syntax.WhileClause, stack []syntax.Node) (get
 	if !ok {
 		return l, false
 	}
-	if name, args := command(c); name != "getopts" || len(args) < 2 || (len(args) > 2 && !(len(args) == 3 && getoptsWithoutShiftAllArgs(args[2]))) {
+	if name, args := Command(c); name != "getopts" || len(args) < 2 || (len(args) > 2 && !(len(args) == 3 && getoptsWithoutShiftAllArgs(args[2]))) {
 		return l, false
 	}
 	at := w.Pos().Offset()
@@ -170,8 +170,8 @@ func getoptsWithoutShiftAllArgs(w *syntax.Word) bool {
 // parameters: shift with a number reads them, shift $((OPTIND - 1)) (or
 // any shift by an expansion) and set -- move them. It returns whether to
 // walk its words: those of getopts are its own input, not a read.
-func getoptsWithoutShiftCall(in *inspector, c *syntax.CallExpr, read func(syntax.Pos, string, string, bool), moves *[]uint) bool {
-	name, args := command(c)
+func getoptsWithoutShiftCall(in *Inspector, c *syntax.CallExpr, read func(syntax.Pos, string, string, bool), moves *[]uint) bool {
+	name, args := Command(c)
 	switch name {
 	case "getopts":
 		return false
@@ -180,7 +180,7 @@ func getoptsWithoutShiftCall(in *inspector, c *syntax.CallExpr, read func(syntax
 			read(c.Pos(), "shift runs", "it drops the first option, not the first operand", true)
 			return true
 		}
-		v, _ := static(args[0])
+		v, _ := Static(args[0])
 		if k, err := strconv.Atoi(v); err == nil {
 			if k > 0 {
 				read(c.Pos(), "shift "+v+" runs", "it drops options, not operands", true)
@@ -208,7 +208,7 @@ func getoptsWithoutShiftCall(in *inspector, c *syntax.CallExpr, read func(syntax
 // options and the name after -o or +o do not.
 func getoptsWithoutShiftSets(args []*syntax.Word) bool {
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case !ok, v == "--", v == "-":
 			return true
@@ -229,7 +229,7 @@ func getoptsWithoutShiftSets(args []*syntax.Word) bool {
 // knows where the operands start and is not one. Indirection (${!1},
 // ${!#}) and a slice from a computed offset (${@: -1}, ${@:$i}) are given
 // the benefit of the doubt. It returns whether to walk its parts.
-func getoptsWithoutShiftParam(in *inspector, p *syntax.ParamExp, stack []syntax.Node, read func(syntax.Pos, string, string, bool)) bool {
+func getoptsWithoutShiftParam(in *Inspector, p *syntax.ParamExp, stack []syntax.Node, read func(syntax.Pos, string, string, bool)) bool {
 	if p.Param == nil {
 		return true
 	}
@@ -312,11 +312,11 @@ func getoptsWithoutShiftHolder(stack []syntax.Node) syntax.Node {
 }
 
 // getoptsWithoutShiftText returns the source of a node, "" for nil.
-func getoptsWithoutShiftText(in *inspector, n syntax.Node) string {
+func getoptsWithoutShiftText(in *Inspector, n syntax.Node) string {
 	if n == nil {
 		return ""
 	}
-	return string(in.src[n.Pos().Offset():n.End().Offset()])
+	return string(in.Src[n.Pos().Offset():n.End().Offset()])
 }
 
 // getoptsWithoutShiftOptind matches a mention of OPTIND.
@@ -325,7 +325,7 @@ var getoptsWithoutShiftOptind = regexp.MustCompile(`(^|[^A-Za-z0-9_])OPTIND([^A-
 // getoptsWithoutShiftNumber reports whether a word is a literal number,
 // not negative: the offset of ${@:2}.
 func getoptsWithoutShiftNumber(w *syntax.Word) bool {
-	v, ok := static(w)
+	v, ok := Static(w)
 	if !ok {
 		return false
 	}
@@ -385,7 +385,7 @@ func getoptsWithoutShiftIn(at uint, ranges [][2]uint) bool {
 // (h) usage; exit 0 ;; *) usage >&2; exit 1 ;;). The loop then only ends
 // when there was no option to read, and the parameters are the operands
 // already.
-func getoptsWithoutShiftEndsEveryOption(in *inspector, w *syntax.WhileClause, funcs map[string]*syntax.FuncDecl) bool {
+func getoptsWithoutShiftEndsEveryOption(in *Inspector, w *syntax.WhileClause, funcs map[string]*syntax.FuncDecl) bool {
 	if len(w.Do) != 1 {
 		return false
 	}
@@ -419,7 +419,7 @@ func getoptsWithoutShiftEnds(s *syntax.Stmt, funcs map[string]*syntax.FuncDecl, 
 	case *syntax.Block:
 		return len(c.Stmts) > 0 && getoptsWithoutShiftEnds(c.Stmts[len(c.Stmts)-1], funcs, depth+1)
 	case *syntax.CallExpr:
-		name, _ := static(reliabilityFirst(c))
+		name, _ := Static(reliabilityFirst(c))
 		if name == "exit" || name == "return" {
 			return true
 		}

@@ -13,10 +13,10 @@ import (
 )
 
 func init() {
-	registerProjectCheck(deadcodeDuplicateFunction)
-	registerProjectCheck(deadcodeIdenticalFunctions)
-	registerProjectCheck(deadcodeUnusedFunction)
-	registerProjectCheck(deadcodeArgumentCount)
+	RegisterProjectCheck(deadcodeDuplicateFunction)
+	RegisterProjectCheck(deadcodeIdenticalFunctions)
+	RegisterProjectCheck(deadcodeUnusedFunction)
+	RegisterProjectCheck(deadcodeArgumentCount)
 }
 
 // deadcodeParams is how a function reads its positional parameters.
@@ -40,7 +40,7 @@ func deadcodeReadParams(fn *syntax.FuncDecl, defined map[string]bool) deadcodePa
 	tested := map[*syntax.ParamExp]bool{}
 	optional := map[int]bool{}
 	var plain []int
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.TestClause:
 			syntax.Walk(c, func(n syntax.Node) bool {
@@ -53,7 +53,7 @@ func deadcodeReadParams(fn *syntax.FuncDecl, defined map[string]bool) deadcodePa
 			if len(c.Args) == 0 {
 				return true
 			}
-			switch name, _ := static(c.Args[0]); name {
+			switch name, _ := Static(c.Args[0]); name {
 			case "shift", "set", "getopts", "eval":
 				// eval reads parameters inside strings: eval "$1=\$2".
 				p.variadic = true
@@ -181,8 +181,8 @@ func deadcodeOneArg(w *syntax.Word) bool {
 // number of arguments are checked (no $@, $*, $#, shift, set, getopts),
 // defined once among the files loaded with the call, and only the calls
 // by name whose arguments can be counted for sure.
-func deadcodeArgumentCount(p *workspace) {
-	if !p.on("argument-count-mismatch") {
+func deadcodeArgumentCount(p *Workspace) {
+	if !p.On("argument-count-mismatch") {
 		return
 	}
 	type call struct {
@@ -197,7 +197,7 @@ func deadcodeArgumentCount(p *workspace) {
 		caller := group[0]
 		defs := map[string][]*syntax.FuncDecl{}
 		for _, f := range group {
-			for _, fn := range funcDecls(f.Tree) {
+			for _, fn := range FuncDecls(f.Tree) {
 				if fn.Name != nil {
 					defs[fn.Name.Value] = append(defs[fn.Name.Value], fn)
 				}
@@ -208,7 +208,7 @@ func deadcodeArgumentCount(p *workspace) {
 			if !ok || len(c.Args) == 0 || seen[c] {
 				return true
 			}
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			if ds := defs[name]; len(ds) == 1 {
 				seen[c] = true
 				least, most := deadcodeArgs(c.Args[1:])
@@ -230,7 +230,7 @@ func deadcodeArgumentCount(p *workspace) {
 	}
 	defined := map[string]bool{}
 	for _, f := range p.Files {
-		for _, fn := range funcDecls(f.Tree) {
+		for _, fn := range FuncDecls(f.Tree) {
 			if fn.Name != nil {
 				defined[fn.Name.Value] = true
 			}
@@ -258,7 +258,7 @@ func deadcodeArgumentCount(p *workspace) {
 		default:
 			continue
 		}
-		p.add(c.file, "argument-count-mismatch", int(c.expr.Pos().Line()), int(c.expr.Pos().Col()), 1, msg)
+		p.Add(c.file, "argument-count-mismatch", int(c.expr.Pos().Line()), int(c.expr.Pos().Col()), 1, msg)
 	}
 }
 
@@ -286,13 +286,13 @@ func deadcodeDynamic(f *ProjectFile) bool {
 		if !ok || len(c.Args) == 0 {
 			return !dynamic
 		}
-		name, ok := static(c.Args[0])
+		name, ok := Static(c.Args[0])
 		if !ok {
 			dynamic = true
 		}
 		if name == "eval" {
 			for _, w := range c.Args[1:] {
-				if _, ok := static(w); !ok {
+				if _, ok := Static(w); !ok {
 					dynamic = true
 				}
 			}
@@ -314,8 +314,8 @@ func deadcodeDynamic(f *ProjectFile) bool {
 //
 // The cases and hooks of a bashx test file are not reported: bashx runs
 // them.
-func deadcodeUnusedFunction(p *workspace) {
-	if !p.on("unused-function") {
+func deadcodeUnusedFunction(p *Workspace) {
+	if !p.On("unused-function") {
 		return
 	}
 	silent := map[*ProjectFile]bool{}
@@ -341,7 +341,7 @@ func deadcodeUnusedFunction(p *workspace) {
 		if silent[f] || (!script && !sourced[f]) {
 			continue
 		}
-		for _, fn := range funcDecls(f.Tree) {
+		for _, fn := range FuncDecls(f.Tree) {
 			if fn.Name != nil && !deadcodeHooks[fn.Name.Value] && !deadcodeBashxRuns(fn.Name.Value, f.File.Path) {
 				defs = append(defs, def{f, fn})
 				names[fn.Name.Value] = true
@@ -383,7 +383,7 @@ func deadcodeUnusedFunction(p *workspace) {
 			}
 		}
 		if !used {
-			p.add(d.file, "unused-function", int(d.decl.Pos().Line()), int(d.decl.Pos().Col()), 1,
+			p.Add(d.file, "unused-function", int(d.decl.Pos().Line()), int(d.decl.Pos().Col()), 1,
 				fmt.Sprintf("%s is never called, in any file: remove it", name))
 		}
 	}
@@ -397,8 +397,8 @@ const deadcodeMinCommands = 3
 // an earlier one's, printed canonically (formatting does not matter;
 // quoting and comments do), in any file of the project. Bodies under three
 // commands are not compared.
-func deadcodeIdenticalFunctions(p *workspace) {
-	if !p.on("identical-functions") {
+func deadcodeIdenticalFunctions(p *Workspace) {
+	if !p.On("identical-functions") {
 		return
 	}
 	type first struct {
@@ -408,7 +408,7 @@ func deadcodeIdenticalFunctions(p *workspace) {
 	seen := map[string]first{}
 	printer := syntax.NewPrinter()
 	for _, f := range p.Files {
-		for _, fn := range funcDecls(f.Tree) {
+		for _, fn := range FuncDecls(f.Tree) {
 			if fn.Name == nil || deadcodeCommands(fn.Body) < deadcodeMinCommands {
 				continue
 			}
@@ -429,7 +429,7 @@ func deadcodeIdenticalFunctions(p *workspace) {
 				if prev.file == f && prev.decl.Name.Value == fn.Name.Value {
 					continue // a redefinition: duplicate-function reports it
 				}
-				p.add(f, "identical-functions", int(fn.Pos().Line()), int(fn.Pos().Col()), 1,
+				p.Add(f, "identical-functions", int(fn.Pos().Line()), int(fn.Pos().Col()), 1,
 					fmt.Sprintf("%s has the same body as %s at %s:%d: keep one, in a library both source", fn.Name.Value, prev.decl.Name.Value, prev.file.File.Path, prev.decl.Pos().Line()))
 				continue
 			}
@@ -477,7 +477,7 @@ func deadcodeSourceCalls(files []*ProjectFile) map[*ProjectFile][]deadcodeSource
 			if !ok || len(c.Args) < 2 {
 				return true
 			}
-			if name, _ := static(c.Args[0]); name != "source" && name != "." {
+			if name, _ := Static(c.Args[0]); name != "source" && name != "." {
 				return true
 			}
 			suffix := strings.TrimLeft(strings.TrimPrefix(deadcodeLiteralSuffix(c.Args[1]), "./"), "/")
@@ -610,8 +610,8 @@ func deadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
 // sources. The later definition, in the order bash loads them (a sourced
 // file's where the source is), silently replaces the first. Two
 // independent scripts that both define usage are not reported.
-func deadcodeDuplicateFunction(p *workspace) {
-	if !p.on("duplicate-function") {
+func deadcodeDuplicateFunction(p *Workspace) {
+	if !p.On("duplicate-function") {
 		return
 	}
 	calls := deadcodeSourceCalls(p.Files)
@@ -634,7 +634,7 @@ func deadcodeDuplicateFunction(p *workspace) {
 					continue
 				}
 				reported[d.decl] = true
-				p.add(d.file, "duplicate-function", int(d.decl.Pos().Line()), int(d.decl.Pos().Col()), 1,
+				p.Add(d.file, "duplicate-function", int(d.decl.Pos().Line()), int(d.decl.Pos().Col()), 1,
 					fmt.Sprintf("%s is already defined at %s:%d: this definition replaces it", name, first.file.File.Path, first.decl.Pos().Line()))
 			}
 		}
@@ -642,12 +642,12 @@ func deadcodeDuplicateFunction(p *workspace) {
 }
 
 func init() {
-	registerFileCheck(deadcodeEmptyFunction)
-	registerFileCheck(deadcodeEmptyBlock)
-	registerFileCheck(deadcodeRedundantJump)
-	registerFileCheck(deadcodeElseAfterReturn)
-	registerFileCheck(deadcodeLoopRunsOnce)
-	registerFileCheck(deadcodeDeadStore)
+	RegisterFileCheck(deadcodeEmptyFunction)
+	RegisterFileCheck(deadcodeEmptyBlock)
+	RegisterFileCheck(deadcodeRedundantJump)
+	RegisterFileCheck(deadcodeElseAfterReturn)
+	RegisterFileCheck(deadcodeLoopRunsOnce)
+	RegisterFileCheck(deadcodeDeadStore)
 }
 
 // deadcodeStore is a plain assignment statement of one variable: x=v, or
@@ -719,8 +719,8 @@ func deadcodeOpaque(w *syntax.Word, name string) bool {
 // a child process), so the second assignment must follow the first, with
 // only assignments of other variables in between; and neither those values
 // nor the new one may expand the variable or run code ($( … )).
-func deadcodeDeadStore(in *inspector) {
-	if !in.on("dead-store") {
+func deadcodeDeadStore(in *Inspector) {
+	if !in.On("dead-store") {
 		return
 	}
 	check := func(stmts []*syntax.Stmt) {
@@ -735,13 +735,13 @@ func deadcodeDeadStore(in *inspector) {
 					break
 				}
 				if other == name {
-					in.add("dead-store", s.Pos(), 1, fmt.Sprintf("the value of %s is overwritten before it is read: remove this assignment", name))
+					in.Add("dead-store", s.Pos(), 1, fmt.Sprintf("the value of %s is overwritten before it is read: remove this assignment", name))
 					break
 				}
 			}
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.File:
 			check(c.Stmts)
@@ -768,11 +768,11 @@ func deadcodeDeadStore(in *inspector) {
 // exit: it never gets to a second iteration. A continue anywhere in the
 // body can skip that end (the first file that matches: [[ -f $f ]] ||
 // continue; …; break), so such a loop is not reported.
-func deadcodeLoopRunsOnce(in *inspector) {
-	if !in.on("loop-runs-once") {
+func deadcodeLoopRunsOnce(in *Inspector) {
+	if !in.On("loop-runs-once") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		var body []*syntax.Stmt
 		var pos syntax.Pos
 		switch c := n.(type) {
@@ -796,7 +796,7 @@ func deadcodeLoopRunsOnce(in *inspector) {
 				return true
 			}
 		}
-		in.add("loop-runs-once", pos, 1, "loop always stops in its first iteration: remove the loop, or the "+deadcodeLastName(body)+" at its end")
+		in.Add("loop-runs-once", pos, 1, "loop always stops in its first iteration: remove the loop, or the "+deadcodeLastName(body)+" at its end")
 		return true
 	})
 }
@@ -816,7 +816,7 @@ func deadcodeHasContinue(s *syntax.Stmt) bool {
 			return false
 		case *syntax.CallExpr:
 			if len(c.Args) > 0 {
-				if name, _ := static(c.Args[0]); name == "continue" {
+				if name, _ := Static(c.Args[0]); name == "continue" {
 					found = true
 				}
 			}
@@ -845,12 +845,12 @@ func deadcodeJumps(stmts []*syntax.Stmt) bool {
 
 // deadcodeElseAfterReturn reports an else after branches that all leave:
 // its body can follow the if, one level less indented.
-func deadcodeElseAfterReturn(in *inspector) {
-	if !in.on("else-after-return") {
+func deadcodeElseAfterReturn(in *Inspector) {
+	if !in.On("else-after-return") {
 		return
 	}
 	elifs := map[*syntax.IfClause]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.IfClause)
 		if !ok || elifs[c] || !c.ThenPos.IsValid() {
 			return true
@@ -866,7 +866,7 @@ func deadcodeElseAfterReturn(in *inspector) {
 			}
 		}
 		if all && e != nil {
-			in.add("else-after-return", e.Position, 1, "else after a branch that leaves: move its body after the fi")
+			in.Add("else-after-return", e.Position, 1, "else after a branch that leaves: move its body after the fi")
 		}
 		return true
 	})
@@ -882,7 +882,7 @@ func deadcodeCall(s *syntax.Stmt) (string, []*syntax.Word) {
 	if !ok || len(c.Assigns) > 0 || len(c.Args) == 0 {
 		return "", nil
 	}
-	name, _ := static(c.Args[0])
+	name, _ := Static(c.Args[0])
 	return name, c.Args[1:]
 }
 
@@ -891,22 +891,22 @@ func deadcodeCall(s *syntax.Stmt) (string, []*syntax.Word) {
 // do what the end of the body does anyway. Not in a function that a trap
 // runs: there, a return with no status returns the status from before the
 // trap, not the status of the last command.
-func deadcodeRedundantJump(in *inspector) {
-	if !in.on("redundant-jump") {
+func deadcodeRedundantJump(in *Inspector) {
+	if !in.On("redundant-jump") {
 		return
 	}
-	handlers := deadcodeTrapHandlers(in.tree)
-	for _, fn := range funcDecls(in.tree) {
+	handlers := deadcodeTrapHandlers(in.Tree)
+	for _, fn := range FuncDecls(in.Tree) {
 		body := deadcodeBody(fn)
 		if len(body) == 0 || (fn.Name != nil && handlers[fn.Name.Value]) {
 			continue
 		}
 		last := body[len(body)-1]
 		if name, args := deadcodeCall(last); name == "return" && len(args) == 0 && len(body) > 1 {
-			in.add("redundant-jump", last.Pos(), 1, "return at the end of a function changes nothing: remove it")
+			in.Add("redundant-jump", last.Pos(), 1, "return at the end of a function changes nothing: remove it")
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		var body []*syntax.Stmt
 		switch c := n.(type) {
 		case *syntax.WhileClause:
@@ -922,7 +922,7 @@ func deadcodeRedundantJump(in *inspector) {
 		last := body[len(body)-1]
 		if name, args := deadcodeCall(last); name == "continue" {
 			if v, _ := deadcodeLit(args); len(args) == 0 || v == "1" {
-				in.add("redundant-jump", last.Pos(), 1, "continue at the end of a loop changes nothing: remove it")
+				in.Add("redundant-jump", last.Pos(), 1, "continue at the end of a loop changes nothing: remove it")
 			}
 		}
 		return true
@@ -933,7 +933,7 @@ func deadcodeRedundantJump(in *inspector) {
 // and the functions they call, transitively.
 func deadcodeTrapHandlers(tree *syntax.File) map[string]bool {
 	decls := map[string][]*syntax.FuncDecl{}
-	for _, fn := range funcDecls(tree) {
+	for _, fn := range FuncDecls(tree) {
 		if fn.Name != nil {
 			decls[fn.Name.Value] = append(decls[fn.Name.Value], fn)
 		}
@@ -952,7 +952,7 @@ func deadcodeTrapHandlers(tree *syntax.File) map[string]bool {
 		for _, fn := range decls[name] {
 			syntax.Walk(fn.Body, func(n syntax.Node) bool {
 				if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-					if callee, _ := static(c.Args[0]); decls[callee] != nil && !out[callee] {
+					if callee, _ := Static(c.Args[0]); decls[callee] != nil && !out[callee] {
 						out[callee] = true
 						queue = append(queue, callee)
 					}
@@ -969,7 +969,7 @@ func deadcodeLit(words []*syntax.Word) (string, bool) {
 	if len(words) == 0 {
 		return "", false
 	}
-	return static(words[0])
+	return Static(words[0])
 }
 
 // deadcodeEmpty reports whether a block does nothing: only `:` or `true`,
@@ -988,8 +988,8 @@ func deadcodeEmpty(stmts []*syntax.Stmt, last []syntax.Comment) bool {
 
 // deadcodeEmptyBlock reports the then, elif, else, loop bodies and last
 // case branches that do nothing.
-func deadcodeEmptyBlock(in *inspector) {
-	if !in.on("empty-block") {
+func deadcodeEmptyBlock(in *Inspector) {
+	if !in.On("empty-block") {
 		return
 	}
 	report := func(pos syntax.Pos, what string) {
@@ -1000,9 +1000,9 @@ func deadcodeEmptyBlock(in *inspector) {
 		case "loop body":
 			fix = "remove the loop, or say in a comment that it waits on its condition"
 		}
-		in.add("empty-block", pos, 1, what+" does nothing: "+fix)
+		in.Add("empty-block", pos, 1, what+" does nothing: "+fix)
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.IfClause:
 			if c.ThenPos.IsValid() && deadcodeEmpty(c.Then, c.ThenLast) {
@@ -1075,7 +1075,7 @@ func deadcodeNoop(s *syntax.Stmt) bool {
 	if !ok || len(c.Assigns) > 0 || len(c.Args) != 1 {
 		return false
 	}
-	name, _ := static(c.Args[0])
+	name, _ := Static(c.Args[0])
 	return name == ":" || name == "true"
 }
 
@@ -1088,11 +1088,11 @@ func deadcodeReturnsZero(s *syntax.Stmt) bool {
 	if !ok || len(c.Assigns) > 0 || len(c.Args) == 0 || len(c.Args) > 2 {
 		return false
 	}
-	if name, _ := static(c.Args[0]); name != "return" {
+	if name, _ := Static(c.Args[0]); name != "return" {
 		return false
 	}
 	if len(c.Args) == 2 {
-		v, _ := static(c.Args[1])
+		v, _ := Static(c.Args[1])
 		return v == "0"
 	}
 	return true
@@ -1101,11 +1101,11 @@ func deadcodeReturnsZero(s *syntax.Stmt) bool {
 // deadcodeEmptyFunction reports the functions that do nothing. A comment
 // in the body says why (a hook that callers override), as the message
 // asks: the function is not reported.
-func deadcodeEmptyFunction(in *inspector) {
-	if !in.on("empty-function") {
+func deadcodeEmptyFunction(in *Inspector) {
+	if !in.On("empty-function") {
 		return
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil || deadcodeBodyComment(fn) {
 			continue
 		}
@@ -1116,7 +1116,7 @@ func deadcodeEmptyFunction(in *inspector) {
 			}
 		}
 		if empty {
-			in.add("empty-function", fn.Pos(), 1, fn.Name.Value+" does nothing: remove it, or say why in a comment")
+			in.Add("empty-function", fn.Pos(), 1, fn.Name.Value+" does nothing: remove it, or say why in a comment")
 		}
 	}
 }

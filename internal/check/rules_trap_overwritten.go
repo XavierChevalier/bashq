@@ -8,7 +8,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(trapOverwritten) }
+func init() { RegisterFileCheck(trapOverwritten) }
 
 // trapOverwrittenSignals are the signals the rule follows, as trap takes
 // them: in any case, with the SIG prefix for real signals, or by number.
@@ -63,7 +63,7 @@ type trapOverwrittenEvent struct {
 // subshell, ( … ), $( … ), a pipeline or a background command, has traps
 // of its own and is traced on its own.
 type trapOverwrittenTracer struct {
-	in      *inspector
+	in      *Inspector
 	traps   map[*syntax.CallExpr]*trapOverwrittenTrap
 	funcs   map[string]*syntax.FuncDecl
 	setters map[*syntax.FuncDecl]bool // functions that set a trap, themselves or through a call
@@ -87,12 +87,12 @@ const trapOverwrittenMaxCalls = 500
 // does not call are traced, following the calls to the functions of the
 // file; two events in different branches of an if, a case or a || are not
 // compared.
-func trapOverwritten(in *inspector) {
-	if !in.on("trap-overwritten") {
+func trapOverwritten(in *Inspector) {
+	if !in.On("trap-overwritten") {
 		return
 	}
 	t := &trapOverwrittenTracer{in: in, traps: map[*syntax.CallExpr]*trapOverwrittenTrap{}, funcs: map[string]*syntax.FuncDecl{}}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
 			t.funcs[fn.Name.Value] = fn
 		}
@@ -102,7 +102,7 @@ func trapOverwritten(in *inspector) {
 		return
 	}
 	read := map[string]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok {
 			if tr := trapOverwrittenParse(in, c, read); tr != nil {
 				t.traps[c] = tr
@@ -124,11 +124,11 @@ func trapOverwritten(in *inspector) {
 			}
 			if old := t.replaced(j); old != nil {
 				reported[e.trap.call] = true
-				in.add("trap-overwritten", e.trap.call.Pos(), 1, fmt.Sprintf("this trap on %s replaces the one at line %d: its handler never runs; set one trap that calls both cleanups", e.signal, old.trap.call.Pos().Line()))
+				in.Add("trap-overwritten", e.trap.call.Pos(), 1, fmt.Sprintf("this trap on %s replaces the one at line %d: its handler never runs; set one trap that calls both cleanups", e.signal, old.trap.call.Pos().Line()))
 			}
 		}
 	}
-	for _, root := range trapOverwrittenRoots(in.tree) {
+	for _, root := range trapOverwrittenRoots(in.Tree) {
 		check(root)
 	}
 	// A function is traced where it is called, with the traps of its
@@ -136,7 +136,7 @@ func trapOverwritten(in *inspector) {
 	// their own; then those left, which only call each other.
 	called := trapOverwrittenCalled(t)
 	for _, all := range []bool{false, true} {
-		for _, fn := range funcDecls(in.tree) {
+		for _, fn := range FuncDecls(in.Tree) {
 			if t.setters[fn] && !t.reached[fn] && (all || !called[fn]) {
 				check(fn)
 			}
@@ -148,9 +148,9 @@ func trapOverwritten(in *inspector) {
 // outside their own body calls.
 func trapOverwrittenCalled(t *trapOverwrittenTracer) map[*syntax.FuncDecl]bool {
 	called := map[*syntax.FuncDecl]bool{}
-	syntax.Walk(t.in.tree, func(n syntax.Node) bool {
+	syntax.Walk(t.in.Tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			if fn := t.funcs[name]; fn != nil && (c.Pos().Offset() < fn.Pos().Offset() || c.Pos().Offset() >= fn.End().Offset()) {
 				called[fn] = true
 			}
@@ -165,7 +165,7 @@ func trapOverwrittenCalled(t *trapOverwrittenTracer) map[*syntax.FuncDecl]bool {
 func trapOverwrittenArgs(c *syntax.CallExpr) ([]*syntax.Word, bool) {
 	args := c.Args
 	for len(args) > 0 {
-		name, ok := static(args[0])
+		name, ok := Static(args[0])
 		switch {
 		case !ok:
 			return nil, false
@@ -183,7 +183,7 @@ func trapOverwrittenArgs(c *syntax.CallExpr) ([]*syntax.Word, bool) {
 // changes, nil when it changes none the rule follows, and records in read
 // the signals whose handler it prints (trap -p EXIT): a file that reads
 // them chains them. "" in read stands for every signal.
-func trapOverwrittenParse(in *inspector, c *syntax.CallExpr, read map[string]bool) *trapOverwrittenTrap {
+func trapOverwrittenParse(in *Inspector, c *syntax.CallExpr, read map[string]bool) *trapOverwrittenTrap {
 	args, ok := trapOverwrittenArgs(c)
 	if !ok {
 		return nil
@@ -192,7 +192,7 @@ func trapOverwrittenParse(in *inspector, c *syntax.CallExpr, read map[string]boo
 		read[""] = true
 		return nil
 	}
-	if opt, ok := static(args[0]); ok && opt == "--" {
+	if opt, ok := Static(args[0]); ok && opt == "--" {
 		args = args[1:]
 	} else if ok && strings.HasPrefix(opt, "-") && opt != "-" {
 		if strings.ContainsAny(opt, "pP") {
@@ -205,7 +205,7 @@ func trapOverwrittenParse(in *inspector, c *syntax.CallExpr, read map[string]boo
 	}
 	tr := &trapOverwrittenTrap{call: c}
 	signals := args[1:]
-	action, literal := static(args[0])
+	action, literal := Static(args[0])
 	switch {
 	case len(args) == 1 || (literal && trapOverwrittenNumber(action)):
 		// trap INT, trap 2 15: every operand is a signal to reset.
@@ -214,11 +214,11 @@ func trapOverwrittenParse(in *inspector, c *syntax.CallExpr, read map[string]boo
 		// trap - INT: a reset.
 	case literal:
 		tr.handler = trapOverwrittenNormal(action)
-	case strings.TrimSpace(prefix(args[0])) != "":
-		tr.handler = trapOverwrittenNormal(string(in.src[args[0].Pos().Offset():args[0].End().Offset()]))
+	case strings.TrimSpace(Prefix(args[0])) != "":
+		tr.handler = trapOverwrittenNormal(string(in.Src[args[0].Pos().Offset():args[0].End().Offset()]))
 	}
 	for _, w := range signals {
-		v, _ := static(w)
+		v, _ := Static(w)
 		if name := trapOverwrittenSignals[strings.ToUpper(v)]; name != "" {
 			tr.signals = append(tr.signals, name)
 		}
@@ -236,7 +236,7 @@ func trapOverwrittenRead(args []*syntax.Word, read map[string]bool) {
 		read[""] = true
 	}
 	for _, w := range args {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok {
 			read[""] = true
 		} else if name := trapOverwrittenSignals[strings.ToUpper(v)]; name != "" {
@@ -281,11 +281,11 @@ func trapOverwrittenSetters(t *trapOverwrittenTracer) map[*syntax.FuncDecl]bool 
 	sets := map[*syntax.FuncDecl]bool{}
 	calls := map[*syntax.FuncDecl][]*syntax.FuncDecl{}
 	for _, fn := range t.funcs {
-		walkBody(fn, true, func(n syntax.Node) bool {
+		WalkBody(fn, true, func(n syntax.Node) bool {
 			if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
 				if t.traps[c] != nil {
 					sets[fn] = true
-				} else if name, _ := static(c.Args[0]); t.funcs[name] != nil {
+				} else if name, _ := Static(c.Args[0]); t.funcs[name] != nil {
 					calls[fn] = append(calls[fn], t.funcs[name])
 				}
 			}
@@ -444,7 +444,7 @@ func (t *trapOverwrittenTracer) ends(list []*syntax.Stmt, depth int) (int, bool)
 		if len(x.Args) == 0 || last.Background {
 			return 0, false
 		}
-		name, _ := static(x.Args[0])
+		name, _ := Static(x.Args[0])
 		switch {
 		case name == "exit" || (name == "exec" && len(x.Args) > 1):
 			return -1, true
@@ -477,7 +477,7 @@ func (t *trapOverwrittenTracer) call(c *syntax.CallExpr) {
 	if len(c.Args) == 0 {
 		return
 	}
-	name, _ := static(c.Args[0])
+	name, _ := Static(c.Args[0])
 	fn := t.funcs[name]
 	if fn == nil || !t.setters[fn] || t.calls >= trapOverwrittenMaxCalls {
 		return
@@ -643,7 +643,7 @@ func (t *trapOverwrittenTracer) expand(handler string) string {
 				continue
 			}
 			seen[fn] = true
-			body := trapOverwrittenNormal(string(t.in.src[fn.Body.Pos().Offset():fn.Body.End().Offset()]))
+			body := trapOverwrittenNormal(string(t.in.Src[fn.Body.Pos().Offset():fn.Body.End().Offset()]))
 			b.WriteString("\n" + body)
 			queue = append(queue, body)
 		}

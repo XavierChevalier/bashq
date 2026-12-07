@@ -13,8 +13,8 @@ import (
 // scopes finds, in every function, the variables assigned without local
 // (missing-local) and the highest positional parameter read
 // (function-parameters).
-func (in *inspector) scopes() {
-	for _, fn := range funcDecls(in.tree) {
+func (in *Inspector) scopes() {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -31,7 +31,7 @@ func (in *inspector) scopes() {
 // Names without a lowercase letter are skipped: by convention (Google's
 // shell style guide) they are globals and environment variables, set on
 // purpose. So is code that runs in a subshell, where nothing leaks.
-func (in *inspector) missingLocal(fn *syntax.FuncDecl) {
+func (in *Inspector) missingLocal(fn *syntax.FuncDecl) {
 	declared := map[string]bool{}
 	type assignment struct {
 		name string
@@ -39,11 +39,11 @@ func (in *inspector) missingLocal(fn *syntax.FuncDecl) {
 	}
 	var assigned []assignment
 	assign := func(name string, pos syntax.Pos) {
-		if identifier.MatchString(name) && strings.IndexFunc(name, unicode.IsLower) >= 0 {
+		if Identifier.MatchString(name) && strings.IndexFunc(name, unicode.IsLower) >= 0 {
 			assigned = append(assigned, assignment{name, pos})
 		}
 	}
-	walkBody(fn, true, func(n syntax.Node) bool {
+	WalkBody(fn, true, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.DeclClause:
 			for _, a := range c.Args {
@@ -59,9 +59,9 @@ func (in *inspector) missingLocal(fn *syntax.FuncDecl) {
 				}
 				return true
 			}
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			for _, w := range assignedBy(name, c.Args[1:]) {
-				v, _ := static(w)
+				v, _ := Static(w)
 				assign(v, w.Pos())
 			}
 		case *syntax.ForClause:
@@ -90,7 +90,7 @@ func (in *inspector) missingLocal(fn *syntax.FuncDecl) {
 			continue
 		}
 		reported[a.name] = true
-		in.add("missing-local", a.pos, 1, fmt.Sprintf("%s is assigned without local: it leaks out of %s", a.name, fn.Name.Value))
+		in.Add("missing-local", a.pos, 1, fmt.Sprintf("%s is assigned without local: it leaks out of %s", a.name, fn.Name.Value))
 	}
 }
 
@@ -130,7 +130,7 @@ func assignedBy(builtin string, args []*syntax.Word) []*syntax.Word {
 func optionNames(args []*syntax.Word, withValue, names string, operands bool) []*syntax.Word {
 	var out []*syntax.Word
 	for i := 0; i < len(args); i++ {
-		arg, ok := static(args[i])
+		arg, ok := Static(args[i])
 		if !ok {
 			continue
 		}
@@ -168,9 +168,9 @@ func optionNames(args []*syntax.Word, withValue, names string, operands bool) []
 // parameters reports the highest positional parameter a function reads
 // ($1 … $9, ${10} …): the number of arguments a caller has to get right,
 // in order, with no name to help.
-func (in *inspector) parameters(fn *syntax.FuncDecl) {
+func (in *Inspector) parameters(fn *syntax.FuncDecl) {
 	highest := 0
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		if p, ok := n.(*syntax.ParamExp); ok && p.Param != nil {
 			if k, err := strconv.Atoi(p.Param.Value); err == nil && k > highest {
 				highest = k
@@ -183,7 +183,7 @@ func (in *inspector) parameters(fn *syntax.FuncDecl) {
 	}
 	in.found = append(in.found, Finding{
 		Rule:     "function-parameters",
-		Location: Location{Path: in.file.Path, Line: int(fn.Pos().Line()), EndLine: int(fn.End().Line())},
+		Location: Location{Path: in.File.Path, Line: int(fn.Pos().Line()), EndLine: int(fn.End().Line())},
 		Function: fn.Name.Value, Value: highest,
 		Message: fmt.Sprintf("%s takes %d positional parameters", fn.Name.Value, highest),
 	})

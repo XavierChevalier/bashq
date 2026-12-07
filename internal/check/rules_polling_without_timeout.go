@@ -7,7 +7,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(pollingWithoutTimeout) }
+func init() { RegisterFileCheck(pollingWithoutTimeout) }
 
 // pollingWithoutTimeout reports the while and until loops that wait for
 // the world outside the script (a command, a file) and have nothing to end
@@ -19,19 +19,19 @@ func init() { registerFileCheck(pollingWithoutTimeout) }
 // wait: print, count, test. A loop that does other work between its sleeps
 // (a monitor, a worker) is not reported, nor a loop whose condition reads
 // the script's own state (a variable, read, its own background job).
-func pollingWithoutTimeout(in *inspector) {
-	if !in.on("polling-without-timeout") {
+func pollingWithoutTimeout(in *Inspector) {
+	if !in.On("polling-without-timeout") {
 		return
 	}
 	p := pollingWithoutTimeoutNew(in)
-	p.walk(in.tree, pollingWithoutTimeoutContext{})
+	p.walk(in.Tree, pollingWithoutTimeoutContext{})
 }
 
 // pollingWithoutTimeoutCheck holds what the rule reads once per file: its
 // functions, the process ids of its background jobs, and the functions it
 // runs under timeout or in the background.
 type pollingWithoutTimeoutCheck struct {
-	in    *inspector
+	in    *Inspector
 	funcs map[string][]*syntax.FuncDecl
 	facts map[string]*pollingWithoutTimeoutFacts
 	// ownPIDs are the variables that hold the pid of a background job of
@@ -62,12 +62,12 @@ type pollingWithoutTimeoutContext struct {
 	background bool
 }
 
-func pollingWithoutTimeoutNew(in *inspector) *pollingWithoutTimeoutCheck {
+func pollingWithoutTimeoutNew(in *Inspector) *pollingWithoutTimeoutCheck {
 	p := &pollingWithoutTimeoutCheck{
 		in: in, funcs: map[string][]*syntax.FuncDecl{}, facts: map[string]*pollingWithoutTimeoutFacts{},
 		ownPIDs: map[string]bool{}, detached: map[string]bool{},
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
 			p.funcs[fn.Name.Value] = append(p.funcs[fn.Name.Value], fn)
 		}
@@ -93,7 +93,7 @@ func pollingWithoutTimeoutNew(in *inspector) *pollingWithoutTimeoutCheck {
 			}
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Assign:
 			if c.Name == nil {
@@ -111,12 +111,12 @@ func pollingWithoutTimeoutNew(in *inspector) *pollingWithoutTimeoutCheck {
 			}
 		case *syntax.Stmt:
 			if call, ok := c.Cmd.(*syntax.CallExpr); ok && (c.Background || c.Coprocess) {
-				if name, _ := command(call); name != "" {
+				if name, _ := Command(call); name != "" {
 					p.detached[name] = true
 				}
 			}
 		case *syntax.CallExpr:
-			if name, args := command(c); name == "timeout" {
+			if name, args := Command(c); name == "timeout" {
 				for _, w := range args {
 					for _, word := range pollingWithoutTimeoutWords(w) {
 						p.detached[word] = true
@@ -209,7 +209,7 @@ func (p *pollingWithoutTimeoutCheck) loop(c *syntax.WhileClause, ctx pollingWith
 	if p.reassigned(c.Cond, c.Do) {
 		return
 	}
-	p.in.add("polling-without-timeout", c.WhilePos, 1, "this loop waits for "+what+" with no count and no deadline: it hangs forever when the condition never holds; count the tries, or check a deadline with $SECONDS")
+	p.in.Add("polling-without-timeout", c.WhilePos, 1, "this loop waits for "+what+" with no count and no deadline: it hangs forever when the condition never holds; count the tries, or check a deadline with $SECONDS")
 }
 
 // pollingWithoutTimeoutWaiting are the commands a loop that waits runs
@@ -307,7 +307,7 @@ func (p *pollingWithoutTimeoutCheck) scanCall(c *syntax.CallExpr, f *pollingWith
 	if len(c.Args) == 0 {
 		return // assignments: their values are walked
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	switch {
 	case name == "sleep":
 		f.sleeps = true
@@ -332,7 +332,7 @@ func pollingWithoutTimeoutNoop(s *syntax.Stmt) bool {
 	if !ok || len(c.Args) != 1 {
 		return false
 	}
-	v, _ := static(c.Args[0])
+	v, _ := Static(c.Args[0])
 	return v == "true" || v == ":"
 }
 
@@ -364,7 +364,7 @@ var pollingWithoutTimeoutNumeric = map[string]bool{"-eq": true, "-ne": true, "-l
 // test compare numbers.
 func pollingWithoutTimeoutNumericArg(args []*syntax.Word) bool {
 	for _, w := range args {
-		if v, ok := static(w); ok && pollingWithoutTimeoutNumeric[v] {
+		if v, ok := Static(w); ok && pollingWithoutTimeoutNumeric[v] {
 			return true
 		}
 	}
@@ -391,7 +391,7 @@ func (p *pollingWithoutTimeoutCheck) condBound(cond []*syntax.Stmt) bool {
 			case *syntax.ParamExp:
 				bound = bound || (c.Param != nil && pollingWithoutTimeoutClocks[c.Param.Value])
 			case *syntax.CallExpr:
-				name, args := command(c)
+				name, args := Command(c)
 				switch name {
 				case "let", "date", "exit", "return", "break":
 					bound = true
@@ -399,7 +399,7 @@ func (p *pollingWithoutTimeoutCheck) condBound(cond []*syntax.Stmt) bool {
 					bound = bound || pollingWithoutTimeoutNumericArg(args)
 				case "printf":
 					for _, w := range args {
-						bound = bound || strings.Contains(prefix(w), "%(")
+						bound = bound || strings.Contains(Prefix(w), "%(")
 					}
 				default:
 					if f := p.facts[name]; f != nil && (f.exits || f.checks) {
@@ -434,7 +434,7 @@ func (p *pollingWithoutTimeoutCheck) polls(s *syntax.Stmt, seen map[string]bool)
 		return ""
 	}
 	for _, r := range s.Redirs { // echo >/dev/tcp/host/port
-		if path := prefix(r.Word); strings.HasPrefix(path, "/dev/tcp/") || strings.HasPrefix(path, "/dev/udp/") {
+		if path := Prefix(r.Word); strings.HasPrefix(path, "/dev/tcp/") || strings.HasPrefix(path, "/dev/udp/") {
 			return path[:len("/dev/tcp")]
 		}
 	}
@@ -500,13 +500,13 @@ func (p *pollingWithoutTimeoutCheck) pollsCall(c *syntax.CallExpr, seen map[stri
 		}
 		return ""
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	switch {
 	case name == "":
 		return "a command"
 	case name == "[":
 		if n := len(args); n > 0 {
-			if v, _ := static(args[n-1]); v == "]" {
+			if v, _ := Static(args[n-1]); v == "]" {
 				args = args[:n-1]
 			}
 		}
@@ -546,7 +546,7 @@ func (p *pollingWithoutTimeoutCheck) pollsCall(c *syntax.CallExpr, seen map[stri
 func pollingWithoutTimeoutTimed(args []*syntax.Word) string {
 	duration := false
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case !ok:
 			return "timeout"
@@ -627,7 +627,7 @@ func (p *pollingWithoutTimeoutCheck) pollsBracket(args []*syntax.Word, seen map[
 	what := ""
 	primary := true
 	for i := 0; i < len(args); {
-		v, _ := static(args[i])
+		v, _ := Static(args[i])
 		if !primary {
 			if v != "-a" && v != "-o" && v != ")" {
 				return ""
@@ -642,7 +642,7 @@ func (p *pollingWithoutTimeoutCheck) pollsBracket(args []*syntax.Word, seen map[
 			i++
 			continue
 		case i+2 < len(args) && pollingWithoutTimeoutBinaryOp(args[i+1]):
-			op, _ := static(args[i+1])
+			op, _ := Static(args[i+1])
 			switch {
 			case op == "-nt" || op == "-ot" || op == "-ef":
 				got = pollingWithoutTimeoutFile(args[i])
@@ -677,7 +677,7 @@ func (p *pollingWithoutTimeoutCheck) pollsBracket(args []*syntax.Word, seen map[
 // pollingWithoutTimeoutBinaryOp reports whether a word is a binary
 // operator of [ and test.
 func pollingWithoutTimeoutBinaryOp(w *syntax.Word) bool {
-	v, ok := static(w)
+	v, ok := Static(w)
 	return ok && pollingWithoutTimeoutBinaryOps[v]
 }
 
@@ -705,7 +705,7 @@ func (p *pollingWithoutTimeoutCheck) pollsSubst(n syntax.Node, seen map[string]b
 // pollingWithoutTimeoutFile names the file a test waits for: its path when
 // it is a literal.
 func pollingWithoutTimeoutFile(w *syntax.Word) string {
-	if v, ok := static(w); ok && v != "" {
+	if v, ok := Static(w); ok && v != "" {
 		return v
 	}
 	return "a file"
@@ -718,12 +718,12 @@ func (p *pollingWithoutTimeoutCheck) ownJob(name string, args []*syntax.Word) bo
 	probe := false
 	var pids []*syntax.Word
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case name == "kill" && ok && v == "-0":
 			probe = true
 		case name == "kill" && ok && (v == "-s" || v == "-n") && i+1 < len(args):
-			if sig, _ := static(args[i+1]); sig == "0" {
+			if sig, _ := Static(args[i+1]); sig == "0" {
 				probe = true
 			}
 			i++
@@ -827,7 +827,7 @@ func (p *pollingWithoutTimeoutCheck) leaves(node syntax.Node, depth int, sub, ou
 				return false
 			}
 		case *syntax.CallExpr:
-			name, args := command(c)
+			name, args := Command(c)
 			switch name {
 			case "exit", "return":
 				// Even in a subshell, where it only leaves the
@@ -855,7 +855,7 @@ func pollingWithoutTimeoutLevel(args []*syntax.Word) int {
 	if len(args) == 0 {
 		return 1
 	}
-	v, ok := static(args[0])
+	v, ok := Static(args[0])
 	if !ok {
 		return 1 << 30
 	}
@@ -899,9 +899,9 @@ func (p *pollingWithoutTimeoutCheck) reassigned(cond, body []*syntax.Stmt) bool 
 					mark(c.X)
 				}
 			case *syntax.CallExpr:
-				if name, args := command(c); name == "printf" && len(args) > 1 {
-					if v, _ := static(args[0]); v == "-v" {
-						name, _ := static(args[1])
+				if name, args := Command(c); name == "printf" && len(args) > 1 {
+					if v, _ := Static(args[0]); v == "-v" {
+						name, _ := Static(args[1])
 						set = set || read[name]
 					}
 				}

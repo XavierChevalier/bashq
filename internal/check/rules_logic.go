@@ -11,17 +11,17 @@ import (
 )
 
 func init() {
-	registerFileCheck(logicIdenticalBranches)
-	registerFileCheck(logicDuplicateCondition)
-	registerFileCheck(logicIdenticalOperands)
-	registerFileCheck(logicCollapsibleIf)
-	registerFileCheck(logicCaseWithoutDefault)
-	registerFileCheck(logicSelfAssignment)
-	registerFileCheck(logicBooleanLiteral)
-	registerFileCheck(logicInvertedCondition)
-	registerFileCheck(logicConstantCondition)
-	registerFileCheck(logicInfiniteRecursion)
-	registerFileCheck(logicShadowedVariable)
+	RegisterFileCheck(logicIdenticalBranches)
+	RegisterFileCheck(logicDuplicateCondition)
+	RegisterFileCheck(logicIdenticalOperands)
+	RegisterFileCheck(logicCollapsibleIf)
+	RegisterFileCheck(logicCaseWithoutDefault)
+	RegisterFileCheck(logicSelfAssignment)
+	RegisterFileCheck(logicBooleanLiteral)
+	RegisterFileCheck(logicInvertedCondition)
+	RegisterFileCheck(logicConstantCondition)
+	RegisterFileCheck(logicInfiniteRecursion)
+	RegisterFileCheck(logicShadowedVariable)
 }
 
 // logicScope is what one function does with variables.
@@ -39,14 +39,14 @@ type logicScope struct {
 // A local named like a global is not reported on its own: that is what
 // local is for. It is reported when a function called from there (directly
 // or not, in the same file) uses the global without declaring it local.
-func logicShadowedVariable(in *inspector) {
-	if !in.on("shadowed-variable") {
+func logicShadowedVariable(in *Inspector) {
+	if !in.On("shadowed-variable") {
 		return
 	}
-	globals := logicTopLevelAssigned(in.tree)
+	globals := logicTopLevelAssigned(in.Tree)
 	scopes := map[string]*logicScope{}
 	var order []string
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -65,7 +65,7 @@ func logicShadowedVariable(in *inspector) {
 				continue
 			}
 			if user := logicGlobalUser(scopes, name, x); user != "" {
-				in.add("shadowed-variable", f.locals[x], 1, fmt.Sprintf("local %s in %s hides the global %s that %s uses: rename one of them", x, name, x, user))
+				in.Add("shadowed-variable", f.locals[x], 1, fmt.Sprintf("local %s in %s hides the global %s that %s uses: rename one of them", x, name, x, user))
 			}
 		}
 	}
@@ -107,13 +107,13 @@ func logicGlobalUser(scopes map[string]*logicScope, caller, x string) string {
 // function, without its nested functions.
 func logicScopeOf(fn *syntax.FuncDecl) *logicScope {
 	sc := &logicScope{locals: map[string]syntax.Pos{}, used: map[string]bool{}, calls: map[string]bool{}}
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.DeclClause:
 			global := false
 			for _, a := range c.Args {
 				if a.Name == nil {
-					if v, _ := static(a.Value); strings.HasPrefix(v, "-") && strings.Contains(v, "g") {
+					if v, _ := Static(a.Value); strings.HasPrefix(v, "-") && strings.Contains(v, "g") {
 						global = true
 					}
 				}
@@ -144,12 +144,12 @@ func logicScopeOf(fn *syntax.FuncDecl) *logicScope {
 			}
 		case *syntax.Word:
 			// Arithmetic names: (( count++ ))
-			if v := c.Lit(); identifier.MatchString(v) {
+			if v := c.Lit(); Identifier.MatchString(v) {
 				sc.used[v] = true
 			}
 		case *syntax.CallExpr:
 			if len(c.Args) > 0 {
-				if name, ok := static(c.Args[0]); ok {
+				if name, ok := Static(c.Args[0]); ok {
 					sc.calls[name] = true
 				}
 			}
@@ -184,11 +184,11 @@ func logicTopLevelAssigned(tree *syntax.File) map[string]bool {
 // statement of its body, not inside an if, a case, a loop or a list, with
 // no return, exit or exec in the statements before: every call makes
 // another one, until bash runs out of stack.
-func logicInfiniteRecursion(in *inspector) {
-	if !in.on("infinite-recursion") {
+func logicInfiniteRecursion(in *Inspector) {
+	if !in.On("infinite-recursion") {
 		return
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -201,8 +201,8 @@ func logicInfiniteRecursion(in *inspector) {
 		}
 		for _, s := range body {
 			if call, ok := s.Cmd.(*syntax.CallExpr); ok && !s.Background && len(call.Args) > 0 {
-				if name, _ := static(call.Args[0]); name == fn.Name.Value {
-					in.add("infinite-recursion", s.Pos(), 1, fn.Name.Value+" calls itself on every path: it never stops; return before the call when the work is done")
+				if name, _ := Static(call.Args[0]); name == fn.Name.Value {
+					in.Add("infinite-recursion", s.Pos(), 1, fn.Name.Value+" calls itself on every path: it never stops; return before the call when the work is done")
 					break
 				}
 			}
@@ -223,7 +223,7 @@ func logicMayLeave(s *syntax.Stmt) bool {
 			return false
 		case *syntax.CallExpr:
 			if len(c.Args) > 0 {
-				switch name, _ := static(c.Args[0]); name {
+				switch name, _ := Static(c.Args[0]); name {
 				case "return", "exit", "exec":
 					leaves = true
 				}
@@ -240,19 +240,19 @@ func logicMayLeave(s *syntax.Stmt) bool {
 // The words true and false alone in a test are boolean-literal's; while
 // true and until false are unbounded-loop's; a literal next to an
 // expansion ([[ -n "$x " ]]) is ShellCheck's SC2157.
-func logicConstantCondition(in *inspector) {
-	if !in.on("constant-condition") {
+func logicConstantCondition(in *Inspector) {
+	if !in.On("constant-condition") {
 		return
 	}
 	report := func(pos syntax.Pos) {
-		in.add("constant-condition", pos, 1, "this condition is made of literals: its answer never changes")
+		in.Add("constant-condition", pos, 1, "this condition is made of literals: its answer never changes")
 	}
 	isBoolWord := func(w *syntax.Word) bool {
-		v, ok := static(w)
+		v, ok := Static(w)
 		return ok && (v == "true" || v == "false")
 	}
 	handled := map[syntax.Node]bool{}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.TestClause:
 			if w, ok := c.X.(*syntax.Word); ok && isBoolWord(w) {
@@ -265,7 +265,7 @@ func logicConstantCondition(in *inspector) {
 			if len(c.Args) < 2 {
 				return true
 			}
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			args := c.Args[1:]
 			if name == "[" {
 				args = args[:len(args)-1]
@@ -276,7 +276,7 @@ func logicConstantCondition(in *inspector) {
 				return true
 			}
 			for _, w := range args {
-				v, ok := static(w)
+				v, ok := Static(w)
 				if !ok || (len(v) == 2 && v[0] == '-' && !logicStringTestOperators[v]) {
 					return true // an expansion, or a file test (-f, -d…)
 				}
@@ -318,7 +318,7 @@ func logicConstantStatus(cond []*syntax.Stmt) (succeeds, constant bool) {
 		if len(c.Args) != 1 || len(c.Assigns) > 0 {
 			return false, false
 		}
-		switch v, _ := static(c.Args[0]); v {
+		switch v, _ := Static(c.Args[0]); v {
 		case "true", ":":
 			succeeds = true
 		case "false":
@@ -342,7 +342,7 @@ func logicConstantStatus(cond []*syntax.Stmt) (succeeds, constant bool) {
 func logicLiteralTest(x syntax.TestExpr) bool {
 	switch t := x.(type) {
 	case *syntax.Word:
-		_, ok := static(t)
+		_, ok := Static(t)
 		return ok
 	case *syntax.UnaryTest:
 		switch t.Op {
@@ -367,7 +367,7 @@ func logicLiteralTest(x syntax.TestExpr) bool {
 func logicLiteralArithm(x syntax.ArithmExpr) bool {
 	switch a := x.(type) {
 	case *syntax.Word:
-		v, ok := static(a)
+		v, ok := Static(a)
 		return ok && v != "" && strings.Trim(v, "0123456789") == ""
 	case *syntax.BinaryArithm:
 		if isArithmAssign(a.Op) {
@@ -399,14 +399,14 @@ var logicOppositeArithm = map[syntax.BinAritOperator]string{
 
 // logicInvertedCondition reports a negated comparison that has an opposite
 // operator: ! [[ a != b ]] is [[ a == b ]], ! (( a < b )) is (( a >= b )).
-func logicInvertedCondition(in *inspector) {
-	if !in.on("inverted-condition") {
+func logicInvertedCondition(in *Inspector) {
+	if !in.On("inverted-condition") {
 		return
 	}
 	report := func(pos syntax.Pos, op string) {
-		in.add("inverted-condition", pos, 1, "negated comparison: use "+op+" instead of the !")
+		in.Add("inverted-condition", pos, 1, "negated comparison: use "+op+" instead of the !")
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.Stmt:
 			if !c.Negated {
@@ -475,37 +475,37 @@ func logicUnparen(x syntax.ArithmExpr) syntax.ArithmExpr {
 //     if $flag: its value runs as a command, whatever it holds.
 //
 // [[ $flag == true ]] is the safe idiom, and is not reported.
-func logicBooleanLiteral(in *inspector) {
-	if !in.on("boolean-literal") {
+func logicBooleanLiteral(in *Inspector) {
+	if !in.On("boolean-literal") {
 		return
 	}
 	isBool := func(w *syntax.Word) bool {
-		v, ok := static(w)
+		v, ok := Static(w)
 		return ok && (v == "true" || v == "false")
 	}
-	flags := logicBooleanVariables(in.tree)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	flags := logicBooleanVariables(in.Tree)
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.TestClause:
 			if w, ok := c.X.(*syntax.Word); ok && isBool(w) {
-				in.add("boolean-literal", w.Pos(), 1, "[[ "+w.Lit()+" ]] is always true: a non-empty string; run the command, or compare a variable with == "+w.Lit())
+				in.Add("boolean-literal", w.Pos(), 1, "[[ "+w.Lit()+" ]] is always true: a non-empty string; run the command, or compare a variable with == "+w.Lit())
 			}
 		case *syntax.CallExpr:
 			if len(c.Args) == 0 {
 				return true
 			}
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			if (name == "[" && len(c.Args) == 3 || name == "test" && len(c.Args) == 2) && isBool(c.Args[1]) {
-				v, _ := static(c.Args[1])
+				v, _ := Static(c.Args[1])
 				test := "[ " + v + " ]"
 				if name == "test" {
 					test = "test " + v
 				}
-				in.add("boolean-literal", c.Args[1].Pos(), 1, test+" is always true: a non-empty string; run the command, or compare a variable with = "+v)
+				in.Add("boolean-literal", c.Args[1].Pos(), 1, test+" is always true: a non-empty string; run the command, or compare a variable with = "+v)
 			}
 			if len(c.Assigns) == 0 && len(c.Args) == 1 {
 				if v := logicPlainExpansionOf(c.Args[0]); v != "" && flags[v] {
-					in.add("boolean-literal", c.Pos(), 1, "$"+v+" runs its value as a command: test it with [[ $"+v+" == true ]]")
+					in.Add("boolean-literal", c.Pos(), 1, "$"+v+" runs its value as a command: test it with [[ $"+v+" == true ]]")
 				}
 			}
 		}
@@ -522,7 +522,7 @@ func logicBooleanVariables(tree *syntax.File) map[string]bool {
 		if a.Name == nil {
 			return
 		}
-		if v, ok := static(a.Value); ok && (v == "true" || v == "false") && a.Index == nil && !a.Append {
+		if v, ok := Static(a.Value); ok && (v == "true" || v == "false") && a.Index == nil && !a.Append {
 			flags[a.Name.Value] = true
 		} else if !a.Naked {
 			other[a.Name.Value] = true
@@ -554,11 +554,11 @@ func logicBooleanVariables(tree *syntax.File) map[string]bool {
 // logicSelfAssignment reports x=$x, x="${x}": the assignment changes
 // nothing. local x=$x and export X=$X are not reported: they copy the value
 // into a new scope, or export it.
-func logicSelfAssignment(in *inspector) {
-	if !in.on("self-assignment") {
+func logicSelfAssignment(in *Inspector) {
+	if !in.On("self-assignment") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) > 0 {
 			return true
@@ -568,7 +568,7 @@ func logicSelfAssignment(in *inspector) {
 				continue
 			}
 			if logicPlainExpansionOf(a.Value) == a.Name.Value {
-				in.add("self-assignment", a.Pos(), 1, a.Name.Value+" is assigned its own value: the line does nothing")
+				in.Add("self-assignment", a.Pos(), 1, a.Name.Value+" is assigned its own value: the line does nothing")
 			}
 		}
 		return true
@@ -598,11 +598,11 @@ func logicPlainExpansionOf(w *syntax.Word) string {
 // logicCaseWithoutDefault reports a case on an argument ($1, ${2}, "$@"…)
 // with no catch-all item: an unexpected argument falls through silently.
 // A pattern * anywhere in the case counts as the catch-all.
-func logicCaseWithoutDefault(in *inspector) {
-	if !in.on("case-without-default") {
+func logicCaseWithoutDefault(in *Inspector) {
+	if !in.On("case-without-default") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CaseClause)
 		if !ok || !logicHoldsArgument(c.Word) {
 			return true
@@ -612,7 +612,7 @@ func logicCaseWithoutDefault(in *inspector) {
 				return true
 			}
 		}
-		in.add("case-without-default", c.Case, 1, "case on an argument with no *) branch: an unexpected value passes silently; add *) with an error")
+		in.Add("case-without-default", c.Case, 1, "case on an argument with no *) branch: an unexpected value passes silently; add *) with an error")
 		return true
 	})
 }
@@ -620,7 +620,7 @@ func logicCaseWithoutDefault(in *inspector) {
 // logicCatchAll reports whether a case item matches anything: *).
 func logicCatchAll(item *syntax.CaseItem) bool {
 	for _, p := range item.Patterns {
-		if v, ok := static(p); ok && v == "*" && p.Lit() == "*" {
+		if v, ok := Static(p); ok && v == "*" && p.Lit() == "*" {
 			return true
 		}
 	}
@@ -649,18 +649,18 @@ func logicHoldsArgument(w *syntax.Word) bool {
 // logicCollapsibleIf reports an if with no elif or else whose body is only
 // another if with no elif or else: if a && b says the same with one level
 // of nesting less.
-func logicCollapsibleIf(in *inspector) {
-	if !in.on("collapsible-if") {
+func logicCollapsibleIf(in *Inspector) {
+	if !in.On("collapsible-if") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.IfClause)
-		if !ok || c.Else != nil || logicIsElse(in.src, c) || len(c.Then) != 1 {
+		if !ok || c.Else != nil || logicIsElse(in.Src, c) || len(c.Then) != 1 {
 			return true
 		}
 		inner, ok := c.Then[0].Cmd.(*syntax.IfClause)
 		if ok && inner.Else == nil && !c.Then[0].Negated && !c.Then[0].Background && len(c.Then[0].Redirs) == 0 {
-			in.add("collapsible-if", c.Position, 1, "this if only holds another if: join their conditions with &&")
+			in.Add("collapsible-if", c.Position, 1, "this if only holds another if: join their conditions with &&")
 		}
 		return true
 	})
@@ -671,14 +671,14 @@ func logicCollapsibleIf(in *inspector) {
 // test is the test. A side with a command substitution or $RANDOM may
 // differ and is not reported; two literals (test yes = yes) are
 // constant-condition's.
-func logicIdenticalOperands(in *inspector) {
-	if !in.on("identical-operands") {
+func logicIdenticalOperands(in *Inspector) {
+	if !in.On("identical-operands") {
 		return
 	}
 	report := func(pos syntax.Pos, op string) {
-		in.add("identical-operands", pos, 1, "both sides of "+op+" are the same: one of them is probably a typo")
+		in.Add("identical-operands", pos, 1, "both sides of "+op+" are the same: one of them is probably a typo")
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.BinaryTest:
 			if c.Op != syntax.TsReMatch && !logicLiteralTest(c.X) && logicStable(c.X) && logicPrint(c.X) == logicPrint(c.Y) {
@@ -698,7 +698,7 @@ func logicIdenticalOperands(in *inspector) {
 			if len(args) == 0 {
 				return true
 			}
-			name, _ := static(args[0])
+			name, _ := Static(args[0])
 			switch {
 			case name == "[" && len(args) == 5:
 				args = args[1:4]
@@ -707,8 +707,8 @@ func logicIdenticalOperands(in *inspector) {
 			default:
 				return true
 			}
-			op, _ := static(args[1])
-			if _, literal := static(args[0]); literal {
+			op, _ := Static(args[1])
+			if _, literal := Static(args[0]); literal {
 				return true // constant-condition's
 			}
 			if logicTestOperators[op] && logicStable(args[0]) && logicPrint(args[0]) == logicPrint(args[2]) {
@@ -771,13 +771,13 @@ func logicStable(node syntax.Node) bool {
 // earlier one of its chain: its branch never runs. Only conditions made of
 // tests count: a command (read, shift, a function) may answer differently
 // the second time.
-func logicDuplicateCondition(in *inspector) {
-	if !in.on("duplicate-condition") {
+func logicDuplicateCondition(in *Inspector) {
+	if !in.On("duplicate-condition") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.IfClause)
-		if !ok || logicIsElse(in.src, c) {
+		if !ok || logicIsElse(in.Src, c) {
 			return true
 		}
 		seen := map[string]bool{}
@@ -787,7 +787,7 @@ func logicDuplicateCondition(in *inspector) {
 			}
 			cond := logicPrintStmts(e.Cond)
 			if seen[cond] {
-				in.add("duplicate-condition", e.Position, 1, "this condition was already tested earlier in the chain: its branch never runs")
+				in.Add("duplicate-condition", e.Position, 1, "this condition was already tested earlier in the chain: its branch never runs")
 			}
 			seen[cond] = true
 		}
@@ -822,7 +822,7 @@ func logicPureStmt(s *syntax.Stmt) bool {
 		if len(c.Args) == 0 || len(c.Assigns) > 0 {
 			return false
 		}
-		if name, _ := static(c.Args[0]); name != "[" && name != "test" {
+		if name, _ := Static(c.Args[0]); name != "[" && name != "test" {
 			return false
 		}
 	default:
@@ -866,14 +866,14 @@ func logicPrintStmts(stmts []*syntax.Stmt) string {
 
 // logicIdenticalBranches reports a branch of an if chain or a case whose
 // body is the same as an earlier branch's.
-func logicIdenticalBranches(in *inspector) {
-	if !in.on("identical-branches") {
+func logicIdenticalBranches(in *Inspector) {
+	if !in.On("identical-branches") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.IfClause:
-			if c.Position.IsValid() && logicIsElse(in.src, c) {
+			if c.Position.IsValid() && logicIsElse(in.Src, c) {
 				return true // visited from its chain head
 			}
 			seen := map[string]bool{}
@@ -883,7 +883,7 @@ func logicIdenticalBranches(in *inspector) {
 				}
 				body := logicPrintStmts(e.Then)
 				if seen[body] {
-					in.add("identical-branches", e.Position, 1, "this branch does the same as an earlier one: merge their conditions")
+					in.Add("identical-branches", e.Position, 1, "this branch does the same as an earlier one: merge their conditions")
 				}
 				seen[body] = true
 			}
@@ -895,7 +895,7 @@ func logicIdenticalBranches(in *inspector) {
 				}
 				body := logicPrintStmts(item.Stmts)
 				if seen[body] {
-					in.add("identical-branches", item.Patterns[0].Pos(), 1, "this branch does the same as an earlier one: join their patterns (a|b)")
+					in.Add("identical-branches", item.Patterns[0].Pos(), 1, "this branch does the same as an earlier one: join their patterns (a|b)")
 				}
 				seen[body] = true
 			}
@@ -911,16 +911,16 @@ func logicIsElse(src []byte, c *syntax.IfClause) bool {
 	return off < len(src) && !strings.HasPrefix(string(src[off:]), "if")
 }
 
-func init() { registerFileCheck(logicLoopVariableModified) }
+func init() { RegisterFileCheck(logicLoopVariableModified) }
 
 // logicLoopVariableModified reports an assignment, in the body of a for
 // loop, to the loop's own variable: the next iteration overwrites it, and a
 // reader no longer knows which value the body works on.
-func logicLoopVariableModified(in *inspector) {
-	if !in.on("loop-variable-modified") {
+func logicLoopVariableModified(in *Inspector) {
+	if !in.On("loop-variable-modified") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		loop, ok := n.(*syntax.ForClause)
 		if !ok {
 			return true
@@ -931,7 +931,7 @@ func logicLoopVariableModified(in *inspector) {
 		}
 		name := iter.Name.Value
 		report := func(pos syntax.Pos) {
-			in.add("loop-variable-modified", pos, 1, name+" is the loop variable and is assigned in the loop: use another variable")
+			in.Add("loop-variable-modified", pos, 1, name+" is the loop variable and is assigned in the loop: use another variable")
 		}
 		for _, s := range loop.Do {
 			syntax.Walk(s, func(n syntax.Node) bool {
@@ -949,7 +949,7 @@ func logicLoopVariableModified(in *inspector) {
 					}
 					for _, a := range c.Args {
 						if a.Name == nil {
-							if v, _ := static(a.Value); strings.HasPrefix(v, "-") && strings.ContainsAny(v, "pfF") {
+							if v, _ := Static(a.Value); strings.HasPrefix(v, "-") && strings.ContainsAny(v, "pfF") {
 								return false // declare -p f, -f: no assignment
 							}
 						}
@@ -969,9 +969,9 @@ func logicLoopVariableModified(in *inspector) {
 						}
 						return true
 					}
-					builtin, _ := static(c.Args[0])
+					builtin, _ := Static(c.Args[0])
 					for _, w := range assignedBy(builtin, c.Args[1:]) {
-						if v, _ := static(w); v == name {
+						if v, _ := Static(w); v == name {
 							report(w.Pos())
 						}
 					}
@@ -995,26 +995,26 @@ func logicLoopVariableModified(in *inspector) {
 	})
 }
 
-func init() { registerFileCheck(logicArithmeticErrexit) }
+func init() { RegisterFileCheck(logicArithmeticErrexit) }
 
 // logicErrexit reports whether a script turns errexit on: in its shebang
 // (#!/bin/bash -e) or with a set at its top level.
-func logicErrexit(in *inspector) bool {
+func logicErrexit(in *Inspector) bool {
 	on := map[string]bool{}
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
-		setOptions(strings.Fields(strings.TrimPrefix(in.lines[0], "#!")), on)
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
+		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
 	}
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			continue
 		}
-		if name, _ := static(c.Args[0]); name != "set" {
+		if name, _ := Static(c.Args[0]); name != "set" {
 			continue
 		}
 		var args []string
 		for _, w := range c.Args[1:] {
-			v, _ := static(w)
+			v, _ := Static(w)
 			args = append(args, v)
 		}
 		setOptions(args, on)
@@ -1029,12 +1029,12 @@ func logicErrexit(in *inspector) bool {
 // written as statements they are asserts, stopping is what they mean. So
 // are commands in a condition or a list (|| true), and pre-increments
 // ((( ++i )), 0 only when i was -1).
-func logicArithmeticErrexit(in *inspector) {
-	if !in.on("arithmetic-errexit") || !logicErrexit(in) {
+func logicArithmeticErrexit(in *Inspector) {
+	if !in.On("arithmetic-errexit") || !logicErrexit(in) {
 		return
 	}
 	report := func(pos syntax.Pos) {
-		in.add("arithmetic-errexit", pos, 1, "this arithmetic command fails when its value is 0, and set -e stops the script: write i=$((i + 1)), or add || true")
+		in.Add("arithmetic-errexit", pos, 1, "this arithmetic command fails when its value is 0, and set -e stops the script: write i=$((i + 1)), or add || true")
 	}
 	var visit func(stmts []*syntax.Stmt)
 	visit = func(stmts []*syntax.Stmt) {
@@ -1074,7 +1074,7 @@ func logicArithmeticErrexit(in *inspector) {
 			}
 		}
 	}
-	visit(in.tree.Stmts)
+	visit(in.Tree.Stmts)
 }
 
 // logicMayBeZero reports whether an arithmetic expression, used as a
@@ -1099,13 +1099,13 @@ func logicMayBeZero(x syntax.ArithmExpr) bool {
 		}
 		return true
 	case *syntax.Word:
-		v, ok := static(a)
+		v, ok := Static(a)
 		return !ok || strings.Trim(v, "0") == ""
 	}
 	return true
 }
 
-func init() { registerFileCheck(logicMissingDoubleDash) }
+func init() { RegisterFileCheck(logicMissingDoubleDash) }
 
 // logicDashCommands take file operands; the value is how many operands
 // come before the files (chmod's mode, chown's owner).
@@ -1126,24 +1126,24 @@ var logicGrepValueOptions = map[string]bool{"-e": true, "-f": true, "-m": true, 
 // ever assigned a path starting with /, ./ or ~, or the output of mktemp,
 // pwd, realpath, readlink -f or dirname of such a path or of the script's
 // own, or loops over such paths.
-func logicMissingDoubleDash(in *inspector) {
-	if !in.on("missing-double-dash") {
+func logicMissingDoubleDash(in *Inspector) {
+	if !in.On("missing-double-dash") {
 		return
 	}
-	safe := logicSafePathVariables(in.tree)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	safe := logicSafePathVariables(in.Tree)
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		skip, ok := logicDashCommands[name]
 		if !ok {
 			return true
 		}
 		for i := 0; i < len(args); i++ {
 			w := args[i]
-			v, isStatic := static(w)
+			v, isStatic := Static(w)
 			if isStatic {
 				if v == "--" {
 					return true
@@ -1165,12 +1165,12 @@ func logicMissingDoubleDash(in *inspector) {
 			if lead := logicLeadingVariable(w); lead == "@" || lead == "*" {
 				return true // a wrapper passing its own arguments, options included
 			}
-			if prefix(w) == "" && !isStatic && !safe[logicLeadingVariable(w)] {
+			if Prefix(w) == "" && !isStatic && !safe[logicLeadingVariable(w)] {
 				what := "a file"
 				if name == "grep" && skip == 0 {
 					what = "the pattern"
 				}
-				in.add("missing-double-dash", w.Pos(), 1, fmt.Sprintf("%s takes %s from an expansion: a value starting with - is read as an option; put -- before it", name, what))
+				in.Add("missing-double-dash", w.Pos(), 1, fmt.Sprintf("%s takes %s from an expansion: a value starting with - is read as an option; put -- before it", name, what))
 				return true
 			}
 			if name == "grep" && skip == 0 {
@@ -1181,17 +1181,17 @@ func logicMissingDoubleDash(in *inspector) {
 	})
 }
 
-func init() { registerFileCheck(logicGlobWithoutNullglob) }
+func init() { RegisterFileCheck(logicGlobWithoutNullglob) }
 
 // logicGlobWithoutNullglob reports a for loop over a glob (for f in *.log)
 // in a file that never sets nullglob or failglob, when the body does not
 // start by checking the file exists: with no match, bash runs the body once
 // with the pattern itself, *.log, as the file name.
-func logicGlobWithoutNullglob(in *inspector) {
-	if !in.on("glob-without-nullglob") || logicSetsNullglob(in.tree) {
+func logicGlobWithoutNullglob(in *Inspector) {
+	if !in.On("glob-without-nullglob") || logicSetsNullglob(in.Tree) {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		loop, ok := n.(*syntax.ForClause)
 		if !ok {
 			return true
@@ -1207,7 +1207,7 @@ func logicGlobWithoutNullglob(in *inspector) {
 			if len(loop.Do) > 0 && logicChecksExists(loop.Do[0], iter.Name.Value) {
 				return true
 			}
-			in.add("glob-without-nullglob", loop.ForPos, 1, "with no match, the loop runs once on the pattern itself: shopt -s nullglob, or start the body with [[ -e $"+iter.Name.Value+" ]] || continue")
+			in.Add("glob-without-nullglob", loop.ForPos, 1, "with no match, the loop runs once on the pattern itself: shopt -s nullglob, or start the body with [[ -e $"+iter.Name.Value+" ]] || continue")
 			return true
 		}
 		return true
@@ -1223,12 +1223,12 @@ func logicSetsNullglob(tree *syntax.File) bool {
 		if !ok || len(c.Args) < 3 {
 			return !found
 		}
-		if name, _ := static(c.Args[0]); name != "shopt" {
+		if name, _ := Static(c.Args[0]); name != "shopt" {
 			return !found
 		}
 		set := false
 		for _, w := range c.Args[1:] {
-			switch v, _ := static(w); v {
+			switch v, _ := Static(w); v {
 			case "-s":
 				set = true
 			case "nullglob", "failglob":
@@ -1285,9 +1285,9 @@ func logicChecksExists(s *syntax.Stmt, name string) bool {
 			}
 		case *syntax.CallExpr:
 			if len(c.Args) >= 3 {
-				if name, _ := static(c.Args[0]); name == "[" || name == "test" {
+				if name, _ := Static(c.Args[0]); name == "[" || name == "test" {
 					for i, w := range c.Args[1 : len(c.Args)-1] {
-						if v, _ := static(w); logicFileTests[v] && mentions(c.Args[i+2]) {
+						if v, _ := Static(w); logicFileTests[v] && mentions(c.Args[i+2]) {
 							found = true
 						}
 					}
@@ -1299,17 +1299,17 @@ func logicChecksExists(s *syntax.Stmt, name string) bool {
 	return found
 }
 
-func init() { registerFileCheck(logicReadWithoutIFS) }
+func init() { RegisterFileCheck(logicReadWithoutIFS) }
 
 // logicReadWithoutIFS reports while read into one variable without IFS=:
 // read trims the blanks at both ends of every line (and with no -r, eats
 // backslashes). With several variables, splitting on IFS is the point and
 // nothing is reported; nor is read -a.
-func logicReadWithoutIFS(in *inspector) {
-	if !in.on("read-without-ifs") {
+func logicReadWithoutIFS(in *Inspector) {
+	if !in.On("read-without-ifs") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		loop, ok := n.(*syntax.WhileClause)
 		if !ok {
 			return true
@@ -1320,7 +1320,7 @@ func logicReadWithoutIFS(in *inspector) {
 				if !ok || len(c.Args) == 0 {
 					return true
 				}
-				if name, _ := static(c.Args[0]); name != "read" {
+				if name, _ := Static(c.Args[0]); name != "read" {
 					return true
 				}
 				for _, a := range c.Assigns {
@@ -1329,13 +1329,13 @@ func logicReadWithoutIFS(in *inspector) {
 					}
 				}
 				for _, w := range c.Args[1:] {
-					if v, _ := static(w); strings.HasPrefix(v, "-") && strings.Contains(v, "a") {
+					if v, _ := Static(w); strings.HasPrefix(v, "-") && strings.Contains(v, "a") {
 						return true // read -a: an array, split on purpose
 					}
 				}
 				if names := assignedBy("read", c.Args[1:]); len(names) == 1 {
-					v, _ := static(names[0])
-					in.add("read-without-ifs", c.Pos(), 1, "read trims the blanks around each line: write while IFS= read -r "+v)
+					v, _ := Static(names[0])
+					in.Add("read-without-ifs", c.Pos(), 1, "read trims the blanks around each line: write while IFS= read -r "+v)
 				}
 				return true
 			})
@@ -1344,7 +1344,7 @@ func logicReadWithoutIFS(in *inspector) {
 	})
 }
 
-func init() { registerFileCheck(logicErrorToStdout) }
+func init() { RegisterFileCheck(logicErrorToStdout) }
 
 // logicErrorWords start or mark an error message.
 var logicErrorWords = regexp.MustCompile(`(?i)^\s*(error|fatal|failed|failure|cannot|can't|could not|couldn't|unable to)\b|(?i)\berror:`)
@@ -1360,8 +1360,8 @@ var logicErrorWords = regexp.MustCompile(`(?i)^\s*(error|fatal|failed|failure|ca
 // Not reported: output redirected to stderr (>&2, 1>&2, >/dev/stderr),
 // itself or around its block, function or loop; output captured by $( … )
 // or piped; any other redirection, which sends it elsewhere on purpose.
-func logicErrorToStdout(in *inspector) {
-	if !in.on("error-to-stdout") {
+func logicErrorToStdout(in *Inspector) {
+	if !in.On("error-to-stdout") {
 		return
 	}
 	var visit func(stmts []*syntax.Stmt)
@@ -1378,7 +1378,7 @@ func logicErrorToStdout(in *inspector) {
 				if text, ok := logicMessage(c); ok {
 					failing := i+1 < len(stmts) && logicFailingExit(stmts[i+1])
 					if failing || logicErrorWords.MatchString(text) {
-						in.add("error-to-stdout", s.Pos(), 1, "error message written to standard output: add >&2")
+						in.Add("error-to-stdout", s.Pos(), 1, "error message written to standard output: add >&2")
 					}
 				}
 			case *syntax.Block:
@@ -1407,7 +1407,7 @@ func logicErrorToStdout(in *inspector) {
 			}
 		}
 	}
-	visit(in.tree.Stmts)
+	visit(in.Tree.Stmts)
 }
 
 // logicRedirectsStdout reports whether a statement sends its standard
@@ -1434,15 +1434,15 @@ func logicMessage(c *syntax.CallExpr) (string, bool) {
 	if len(c.Args) < 2 {
 		return "", false
 	}
-	name, _ := static(c.Args[0])
+	name, _ := Static(c.Args[0])
 	if name != "echo" && name != "printf" {
 		return "", false
 	}
 	for _, w := range c.Args[1:] {
-		if v, ok := static(w); ok && strings.HasPrefix(v, "-") && len(v) > 1 {
+		if v, ok := Static(w); ok && strings.HasPrefix(v, "-") && len(v) > 1 {
 			continue // echo -e, printf --
 		}
-		return prefix(w), true
+		return Prefix(w), true
 	}
 	return "", false
 }
@@ -1454,12 +1454,12 @@ func logicFailingExit(s *syntax.Stmt) bool {
 	if !ok || len(c.Args) != 2 {
 		return false
 	}
-	name, _ := static(c.Args[0])
-	status, ok := static(c.Args[1])
+	name, _ := Static(c.Args[0])
+	status, ok := Static(c.Args[1])
 	return (name == "exit" || name == "return") && ok && strings.Trim(status, "0") != "" && strings.Trim(status, "0123456789") == ""
 }
 
-func init() { registerFileCheck(logicIFSNotRestored) }
+func init() { RegisterFileCheck(logicIFSNotRestored) }
 
 // logicIFSNotRestored reports IFS changed for the rest of a script or of
 // a function's callers: at the top level, or in a function without local
@@ -1468,8 +1468,8 @@ func init() { registerFileCheck(logicIFSNotRestored) }
 // new IFS. Not reported: a prefix assignment (IFS=, read …), which lasts
 // one command; a subshell; and the strict-mode IFS=$'\n\t' at the top
 // level, set for the whole script on purpose.
-func logicIFSNotRestored(in *inspector) {
-	if !in.on("ifs-not-restored") {
+func logicIFSNotRestored(in *Inspector) {
+	if !in.On("ifs-not-restored") {
 		return
 	}
 	check := func(assigns []*syntax.Assign, restores []syntax.Pos, topLevel bool) {
@@ -1484,7 +1484,7 @@ func logicIFSNotRestored(in *inspector) {
 				}
 			}
 			if !restored {
-				in.add("ifs-not-restored", a.Pos(), 1, "IFS is changed for everything that follows: use local IFS, a prefix (IFS=, read …), or restore it")
+				in.Add("ifs-not-restored", a.Pos(), 1, "IFS is changed for everything that follows: use local IFS, a prefix (IFS=, read …), or restore it")
 			}
 		}
 	}
@@ -1504,9 +1504,9 @@ func logicIFSNotRestored(in *inspector) {
 				return false
 			case *syntax.CallExpr:
 				if len(c.Args) > 0 {
-					if name, _ := static(c.Args[0]); name == "unset" {
+					if name, _ := Static(c.Args[0]); name == "unset" {
 						for _, w := range c.Args[1:] {
-							if v, _ := static(w); v == "IFS" {
+							if v, _ := Static(w); v == "IFS" {
 								restores = append(restores, c.Pos())
 							}
 						}
@@ -1528,9 +1528,9 @@ func logicIFSNotRestored(in *inspector) {
 		})
 		return assigns, restores, local
 	}
-	assigns, restores, _ := collect(in.tree)
+	assigns, restores, _ := collect(in.Tree)
 	check(assigns, restores, true)
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		assigns, restores, local := collect(fn.Body)
 		if !local {
 			check(assigns, restores, false)
@@ -1566,7 +1566,7 @@ func logicAnsiValue(w *syntax.Word) string {
 	return ""
 }
 
-func init() { registerFileCheck(logicCurlWithoutFail) }
+func init() { RegisterFileCheck(logicCurlWithoutFail) }
 
 // logicCurlValueOptions are curl's short options followed by a value.
 const logicCurlValueOptions = "AbcCdDeEHKmoOQrTuUwXxyYzP"
@@ -1577,11 +1577,11 @@ const logicCurlValueOptions = "AbcCdDeEHKmoOQrTuUwXxyYzP"
 // is the output: the script carries on with it. Not reported: curl whose
 // status is checked by hand with -w '%{http_code}', and curl printing to
 // the terminal.
-func logicCurlWithoutFail(in *inspector) {
-	if !in.on("curl-without-fail") {
+func logicCurlWithoutFail(in *Inspector) {
+	if !in.On("curl-without-fail") {
 		return
 	}
-	replaced := replacedCommands(in.tree)
+	replaced := ReplacedCommands(in.Tree)
 	used := map[*syntax.CallExpr]bool{}
 	markAll := func(node syntax.Node) {
 		syntax.Walk(node, func(n syntax.Node) bool {
@@ -1591,7 +1591,7 @@ func logicCurlWithoutFail(in *inspector) {
 			return true
 		})
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.CmdSubst:
 			for _, s := range c.Stmts {
@@ -1608,18 +1608,18 @@ func logicCurlWithoutFail(in *inspector) {
 		}
 		return true
 	})
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		if name != "curl" || replaced["curl"] {
 			return true
 		}
 		fail, output, statusChecked := logicCurlOptions(args)
 		if !fail && !statusChecked && (used[c] || output) {
-			in.add("curl-without-fail", c.Pos(), 1, "curl exits 0 on an HTTP error and its error page becomes the output: add --fail (-f)")
+			in.Add("curl-without-fail", c.Pos(), 1, "curl exits 0 on an HTTP error and its error page becomes the output: add --fail (-f)")
 		}
 		return true
 	})
@@ -1629,7 +1629,7 @@ func logicCurlWithoutFail(in *inspector) {
 // file, and a -w that prints the HTTP status.
 func logicCurlOptions(args []*syntax.Word) (fail, output, statusChecked bool) {
 	for i := 0; i < len(args); i++ {
-		v, _ := static(args[i])
+		v, _ := Static(args[i])
 		switch {
 		case v == "--fail" || v == "--fail-with-body":
 			// --fail-early is not one: it only stops a run of several
@@ -1639,7 +1639,7 @@ func logicCurlOptions(args []*syntax.Word) (fail, output, statusChecked bool) {
 		case v == "--output" || v == "--remote-name" || v == "--remote-name-all" || strings.HasPrefix(v, "--output="):
 			output = true
 		case v == "--write-out" || strings.HasPrefix(v, "--write-out="):
-			if i+1 < len(args) && strings.Contains(prefix(args[i+1])+v, "http_code") {
+			if i+1 < len(args) && strings.Contains(Prefix(args[i+1])+v, "http_code") {
 				statusChecked = true
 			}
 		case strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--"):
@@ -1654,7 +1654,7 @@ func logicCurlOptions(args []*syntax.Word) (fail, output, statusChecked bool) {
 				if strings.IndexByte(logicCurlValueOptions, letter) >= 0 {
 					value := v[j+1:]
 					if value == "" && i+1 < len(args) {
-						value = prefix(args[i+1])
+						value = Prefix(args[i+1])
 						i++
 					}
 					if letter == 'w' && strings.Contains(value, "http_code") {
@@ -1681,7 +1681,7 @@ func logicSafeCommand(name string, args []*syntax.Word) bool {
 	switch name {
 	case "readlink":
 		for _, w := range args {
-			v, _ := static(w)
+			v, _ := Static(w)
 			if strings.HasPrefix(v, "--canonicalize") || (strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.ContainsAny(v, "fem")) {
 				return true
 			}
@@ -1690,7 +1690,7 @@ func logicSafeCommand(name string, args []*syntax.Word) bool {
 	case "dirname":
 		operands := 0
 		for _, w := range args {
-			if v, ok := static(w); ok && strings.HasPrefix(v, "-") {
+			if v, ok := Static(w); ok && strings.HasPrefix(v, "-") {
 				continue
 			}
 			operands++
@@ -1770,9 +1770,9 @@ func logicSafePathVariables(tree *syntax.File) map[string]bool {
 			}
 		case *syntax.CallExpr:
 			if len(c.Args) > 0 {
-				name, _ := static(c.Args[0])
+				name, _ := Static(c.Args[0])
 				for _, w := range assignedBy(name, c.Args[1:]) {
-					v, _ := static(w)
+					v, _ := Static(w)
 					unsafe[v] = true
 				}
 			}
@@ -1787,7 +1787,7 @@ func logicSafePathVariables(tree *syntax.File) map[string]bool {
 
 // logicSafePathWord reports whether a word cannot start with -.
 func logicSafePathWord(w *syntax.Word) bool {
-	p := prefix(w)
+	p := Prefix(w)
 	for _, start := range []string{"/", "./", "../", "~"} {
 		if strings.HasPrefix(p, start) {
 			return true
@@ -1809,7 +1809,7 @@ func logicSafePathWord(w *syntax.Word) bool {
 	if !ok {
 		return false
 	}
-	return logicSafeCommand(command(call))
+	return logicSafeCommand(Command(call))
 }
 
 // logicLeadingVariable returns the variable a word starts with: $f, "$f",

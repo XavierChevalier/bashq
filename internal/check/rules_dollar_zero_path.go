@@ -7,7 +7,7 @@ import (
 )
 
 func init() {
-	registerFileCheck(dollarZeroPathCheck)
+	RegisterFileCheck(dollarZeroPathCheck)
 }
 
 // dollarZeroPathCommands are the commands that turn "$0" into a location,
@@ -35,12 +35,12 @@ var dollarZeroPathShellGuards = []string{"BASH_SOURCE", "BASH_VERSION", "ZSH_VER
 // is the fallback of ${BASH_SOURCE[0]:-$0} or of a condition on
 // BASH_SOURCE, BASH_VERSION or ZSH_VERSION, and files whose shebang runs
 // another shell than bash, which has no BASH_SOURCE.
-func dollarZeroPathCheck(in *inspector) {
-	if !in.on("dollar-zero-path") {
+func dollarZeroPathCheck(in *Inspector) {
+	if !in.On("dollar-zero-path") {
 		return
 	}
-	if len(in.lines) > 0 {
-		if shell, _ := conventionsShebang(in.lines[0]); shell != "" && shell != "bash" {
+	if len(in.Lines) > 0 {
+		if shell, _ := conventionsShebang(in.Lines[0]); shell != "" && shell != "bash" {
 			return
 		}
 	}
@@ -51,9 +51,9 @@ func dollarZeroPathCheck(in *inspector) {
 			return
 		}
 		reported[p] = true
-		in.add("dollar-zero-path", p.Pos(), 1, form+" gives the "+what+" of the script bash runs, not of this file: it is wrong when this file is sourced, by a test or another script; use "+fix)
+		in.Add("dollar-zero-path", p.Pos(), 1, form+" gives the "+what+" of the script bash runs, not of this file: it is wrong when this file is sourced, by a test or another script; use "+fix)
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			stack = stack[:len(stack)-1]
 			return true
@@ -68,12 +68,12 @@ func dollarZeroPathCheck(in *inspector) {
 				return false // ${BASH_SOURCE[0]:-$0} falls back on purpose
 			}
 			if dollarZeroPathParam(x) && x.Exp != nil && x.Exp.Op == syntax.RemSmallSuffix {
-				if pattern, ok := static(x.Exp.Word); ok && pattern == "/*" {
+				if pattern, ok := Static(x.Exp.Word); ok && pattern == "/*" {
 					report(x, "${0%/*}", "directory", "${BASH_SOURCE[0]%/*}")
 				}
 			}
 		case *syntax.CallExpr:
-			name, args := command(x)
+			name, args := Command(x)
 			if what, ok := dollarZeroPathCommands[name]; ok {
 				for _, w := range args {
 					if p := dollarZeroPathWord(w); p != nil {
@@ -119,7 +119,7 @@ func dollarZeroPathWord(w *syntax.Word) *syntax.ParamExp {
 // for the shell, or for the run, where it is right: a script run
 // directly ([[ ${BASH_SOURCE[0]} == "$0" ]] && cd "$(dirname "$0")"), or
 // another shell than bash.
-func dollarZeroPathGuarded(in *inspector, stack []syntax.Node, p *syntax.ParamExp) bool {
+func dollarZeroPathGuarded(in *Inspector, stack []syntax.Node, p *syntax.ParamExp) bool {
 	for _, n := range stack {
 		switch x := n.(type) {
 		case *syntax.IfClause:
@@ -139,12 +139,12 @@ func dollarZeroPathGuarded(in *inspector, stack []syntax.Node, p *syntax.ParamEx
 
 // dollarZeroPathTestsShell reports whether the source of a node names one
 // of the variables that tell the shell or the run apart.
-func dollarZeroPathTestsShell(in *inspector, n syntax.Node) bool {
+func dollarZeroPathTestsShell(in *Inspector, n syntax.Node) bool {
 	start, end := n.Pos().Offset(), n.End().Offset()
-	if end > uint(len(in.src)) || start > end {
+	if end > uint(len(in.Src)) || start > end {
 		return false
 	}
-	text := string(in.src[start:end])
+	text := string(in.Src[start:end])
 	for _, name := range dollarZeroPathShellGuards {
 		if strings.Contains(text, name) {
 			return true

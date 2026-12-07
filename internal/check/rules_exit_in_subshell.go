@@ -7,7 +7,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(exitInSubshell) }
+func init() { RegisterFileCheck(exitInSubshell) }
 
 // exitInSubshellKind is the kind of subshell an exit or a return ends.
 type exitInSubshellKind int
@@ -28,7 +28,7 @@ type exitInSubshellBoundary struct {
 
 // exitInSubshellFile holds what the rule reads once per file.
 type exitInSubshellFile struct {
-	in     *inspector
+	in     *Inspector
 	parent map[syntax.Node]syntax.Node
 	// calls are the calls of each function name, for an exit at the end
 	// of a function: its status becomes the function's.
@@ -42,22 +42,22 @@ type exitInSubshellFile struct {
 // script, or the function, goes on after it: the status is neither
 // carried out (the end of the script or of the function, set -e, a
 // plain assignment) nor tested (if, ||, &&, !, $? on the next line).
-func exitInSubshell(in *inspector) {
-	if !in.on("exit-in-subshell") {
+func exitInSubshell(in *Inspector) {
+	if !in.On("exit-in-subshell") {
 		return
 	}
 	f := exitInSubshellRead(in)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			return true
 		}
-		name, _ := static(c.Args[0])
+		name, _ := Static(c.Args[0])
 		if name != "exit" && name != "return" {
 			return true
 		}
 		if msg := f.check(c, name); msg != "" {
-			in.add("exit-in-subshell", c.Pos(), 1, msg)
+			in.Add("exit-in-subshell", c.Pos(), 1, msg)
 		}
 		return true
 	})
@@ -65,12 +65,12 @@ func exitInSubshell(in *inspector) {
 
 // exitInSubshellRead builds the parent of every node, the calls of every
 // function name and the shell options of the file.
-func exitInSubshellRead(in *inspector) *exitInSubshellFile {
+func exitInSubshellRead(in *Inspector) *exitInSubshellFile {
 	f := &exitInSubshellFile{in: in, parent: map[syntax.Node]syntax.Node{}, calls: map[string][]*syntax.CallExpr{}}
 	opts := reliabilityShellOptions(in)
 	f.errexit, f.pipefail = opts["errexit"], opts["pipefail"]
 	var stack []syntax.Node
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			stack = stack[:len(stack)-1]
 			return true
@@ -90,14 +90,14 @@ func exitInSubshellRead(in *inspector) *exitInSubshellFile {
 // record notes a call: of a function, or a set or shopt that turns on an
 // option the rule reads.
 func (f *exitInSubshellFile) record(c *syntax.CallExpr) {
-	name, ok := static(c.Args[0])
+	name, ok := Static(c.Args[0])
 	if !ok {
 		return
 	}
 	f.calls[name] = append(f.calls[name], c)
 	var args []string
 	for _, w := range c.Args[1:] {
-		v, _ := static(w)
+		v, _ := Static(w)
 		args = append(args, v)
 	}
 	switch name {
@@ -150,7 +150,7 @@ func (f *exitInSubshellFile) check(c *syntax.CallExpr, name string) string {
 	}
 	zero := false
 	if len(c.Args) > 1 {
-		v, _ := static(c.Args[1])
+		v, _ := Static(c.Args[1])
 		zero = v == "0"
 	}
 	if f.ends(b, zero, false, name == "exit", 0) {
@@ -391,7 +391,7 @@ func (f *exitInSubshellFile) mid(st *syntax.Stmt, list []*syntax.Stmt, zero, los
 			continue
 		}
 		next := list[i+1]
-		text := string(f.in.src[next.Pos().Offset():next.End().Offset()])
+		text := string(f.in.Src[next.Pos().Offset():next.End().Offset()])
 		if strings.Contains(text, "$?") || strings.Contains(text, "${?}") || strings.Contains(text, "PIPESTATUS") {
 			return true
 		}

@@ -6,7 +6,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(signalTrapWithoutExit) }
+func init() { RegisterFileCheck(signalTrapWithoutExit) }
 
 // signalTrapWithoutExit reports the traps that set a handler on INT or TERM
 // when the handler does not end the script. Once a signal has a handler, it
@@ -20,18 +20,18 @@ func init() { registerFileCheck(signalTrapWithoutExit) }
 // that exits, may exit, re-raises or passes the signal on with kill, sets a
 // flag the script reads, or only prints a message is not reported; nor is
 // a trap in a subshell, or one that the traps right after it replace.
-func signalTrapWithoutExit(in *inspector) {
-	if !in.on("signal-trap-without-exit") {
+func signalTrapWithoutExit(in *Inspector) {
+	if !in.On("signal-trap-without-exit") {
 		return
 	}
 	funcs := map[string][]*syntax.FuncDecl{}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
 			funcs[fn.Name.Value] = append(funcs[fn.Name.Value], fn)
 		}
 	}
-	replaced := signalTrapWithoutExitReplaced(in.tree)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	replaced := signalTrapWithoutExitReplaced(in.Tree)
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch x := n.(type) {
 		case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst, *syntax.CoprocClause:
 			// The trap would be the subshell's.
@@ -45,7 +45,7 @@ func signalTrapWithoutExit(in *inspector) {
 			if !ok || action == nil {
 				return true
 			}
-			if v, ok := static(action); ok && (v == "" || v == "-") {
+			if v, ok := Static(action); ok && (v == "" || v == "-") {
 				return true // ignored, or reset
 			}
 			signal := signalTrapWithoutExitSignal(signals, replaced[x])
@@ -53,8 +53,8 @@ func signalTrapWithoutExit(in *inspector) {
 				return true
 			}
 			h := signalTrapWithoutExitHandler{funcs: funcs, seen: map[*syntax.FuncDecl]bool{}}
-			if h.reads(in.src, action); h.acts && !h.stops {
-				in.add("signal-trap-without-exit", x.Pos(), 1, signalTrapWithoutExitMessages[signal])
+			if h.reads(in.Src, action); h.acts && !h.stops {
+				in.Add("signal-trap-without-exit", x.Pos(), 1, signalTrapWithoutExitMessages[signal])
 			}
 		}
 		return true
@@ -80,11 +80,11 @@ func signalTrapWithoutExitParse(c *syntax.CallExpr) (action *syntax.Word, signal
 	if len(c.Args) < 2 {
 		return nil, nil, false
 	}
-	if name, _ := static(c.Args[0]); name != "trap" {
+	if name, _ := Static(c.Args[0]); name != "trap" {
 		return nil, nil, false
 	}
 	args := c.Args[1:]
-	if v, ok := static(args[0]); ok && strings.HasPrefix(v, "-") && v != "-" {
+	if v, ok := Static(args[0]); ok && strings.HasPrefix(v, "-") && v != "-" {
 		if v != "--" {
 			return nil, nil, false // -p, -l, -P
 		}
@@ -97,12 +97,12 @@ func signalTrapWithoutExitParse(c *syntax.CallExpr) (action *syntax.Word, signal
 		action = args[0]
 		args = args[1:]
 		// A number first resets every operand: trap 2 15.
-		if v, ok := static(action); ok && v != "" && strings.Trim(v, "0123456789") == "" {
+		if v, ok := Static(action); ok && v != "" && strings.Trim(v, "0123456789") == "" {
 			action, args = nil, append([]*syntax.Word{action}, args...)
 		}
 	}
 	for _, w := range args {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok {
 			continue
 		}
@@ -284,7 +284,7 @@ func (h *signalTrapWithoutExitHandler) call(c *syntax.CallExpr, locals map[strin
 		}
 		return
 	}
-	first, ok := static(c.Args[0])
+	first, ok := Static(c.Args[0])
 	if !ok {
 		h.stops = true // "$on_exit"
 		return
@@ -296,7 +296,7 @@ func (h *signalTrapWithoutExitHandler) call(c *syntax.CallExpr, locals map[strin
 		}
 		return
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	switch {
 	case name == "":
 		h.stops = true
@@ -324,7 +324,7 @@ func (h *signalTrapWithoutExitHandler) call(c *syntax.CallExpr, locals map[strin
 // signalTrapWithoutExitPrintfV reports whether printf assigns a variable.
 func signalTrapWithoutExitPrintfV(args []*syntax.Word) bool {
 	for _, w := range args {
-		if strings.HasPrefix(prefix(w), "-v") {
+		if strings.HasPrefix(Prefix(w), "-v") {
 			return true
 		}
 	}
@@ -338,7 +338,7 @@ func signalTrapWithoutExitLocals(fn *syntax.FuncDecl) map[string]bool {
 	if fn == nil {
 		return locals
 	}
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		if d, ok := n.(*syntax.DeclClause); ok && signalTrapWithoutExitLocal(d, true) {
 			for _, a := range d.Args {
 				if a.Name != nil {
@@ -362,7 +362,7 @@ func signalTrapWithoutExitLocal(d *syntax.DeclClause, inFunction bool) bool {
 			return false
 		}
 		for _, a := range d.Args {
-			if v := prefix(a.Value); a.Name == nil && a.Value != nil && strings.HasPrefix(v, "-") && strings.Contains(v, "g") {
+			if v := Prefix(a.Value); a.Name == nil && a.Value != nil && strings.HasPrefix(v, "-") && strings.Contains(v, "g") {
 				return false
 			}
 		}

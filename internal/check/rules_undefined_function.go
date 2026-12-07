@@ -11,7 +11,7 @@ import (
 )
 
 func init() {
-	registerProjectCheck(undefinedFunctionCheck)
+	RegisterProjectCheck(undefinedFunctionCheck)
 }
 
 // undefinedFunctionName matches a command name in a namespace, ns::name or
@@ -86,8 +86,8 @@ type undefinedFunctionScan struct {
 // undefinedFunctionCheck reports a call to a namespaced function (ns::name)
 // that no analysed file defines, when the namespace is the project's: some
 // function ns::… is defined. See rules/undefined-function/README.md for what keeps it silent.
-func undefinedFunctionCheck(p *workspace) {
-	if !p.on("undefined-function") {
+func undefinedFunctionCheck(p *Workspace) {
+	if !p.On("undefined-function") {
 		return
 	}
 	sc := &undefinedFunctionScan{
@@ -118,7 +118,7 @@ func undefinedFunctionCheck(p *workspace) {
 		if near := undefinedFunctionClosest(c.name, ns, sc.defined); near != "" {
 			msg = fmt.Sprintf("%s is not defined in any file: the call fails with command not found; did you mean %s?", c.name, near)
 		}
-		p.add(c.file, "undefined-function", c.line, c.col, 1, msg)
+		p.Add(c.file, "undefined-function", c.line, c.col, 1, msg)
 	}
 }
 
@@ -184,7 +184,7 @@ func (sc *undefinedFunctionScan) call(f *ProjectFile, c *syntax.CallExpr, at und
 		return
 	}
 	asCode(c.Args[0])
-	name, ok := static(c.Args[0])
+	name, ok := Static(c.Args[0])
 	if !ok {
 		return
 	}
@@ -195,7 +195,7 @@ func (sc *undefinedFunctionScan) call(f *ProjectFile, c *syntax.CallExpr, at und
 	switch name {
 	case "source", ".":
 		if len(args) > 0 {
-			if v, _ := static(args[0]); v == "--" {
+			if v, _ := Static(args[0]); v == "--" {
 				args = args[1:]
 			}
 		}
@@ -221,7 +221,7 @@ func (sc *undefinedFunctionScan) call(f *ProjectFile, c *syntax.CallExpr, at und
 				return
 			}
 		}
-		if cb, ok := static(args[k-1]); ok && undefinedFunctionName.MatchString(cb) {
+		if cb, ok := Static(args[k-1]); ok && undefinedFunctionName.MatchString(cb) {
 			asCode(args[k-1])
 			sc.add(f, cb, args[k-1].Pos(), at)
 		}
@@ -315,14 +315,14 @@ func undefinedFunctionCode(words []*syntax.Word) (string, bool) {
 // when it has none: trap -p, trap - INT (reset), trap INT.
 func undefinedFunctionTrapAction(args []*syntax.Word) *syntax.Word {
 	if len(args) > 0 {
-		if v, _ := static(args[0]); v == "--" {
+		if v, _ := Static(args[0]); v == "--" {
 			args = args[1:]
 		}
 	}
 	if len(args) < 2 {
 		return nil
 	}
-	if v, ok := static(args[0]); ok && strings.HasPrefix(v, "-") {
+	if v, ok := Static(args[0]); ok && strings.HasPrefix(v, "-") {
 		return nil
 	}
 	return args[0]
@@ -338,7 +338,7 @@ func undefinedFunctionEvalsOutput(args []*syntax.Word) bool {
 	if len(args) == 0 {
 		return false
 	}
-	if first := strings.Fields(prefix(args[0])); len(first) > 0 && undefinedFunctionNoDefs[first[0]] {
+	if first := strings.Fields(Prefix(args[0])); len(first) > 0 && undefinedFunctionNoDefs[first[0]] {
 		return false
 	}
 	for _, w := range args {
@@ -598,7 +598,7 @@ func undefinedFunctionPositional(w *syntax.Word) int {
 func undefinedFunctionRunners(files []*ProjectFile) map[string]int {
 	out := map[string]int{}
 	for _, f := range files {
-		for _, fn := range funcDecls(f.Tree) {
+		for _, fn := range FuncDecls(f.Tree) {
 			if fn.Name == nil {
 				continue
 			}
@@ -641,12 +641,12 @@ func undefinedFunctionRunsArg(fn *syntax.FuncDecl) int {
 			if !ok || len(c.Args) == 0 {
 				return true
 			}
-			switch name, _ := static(c.Args[0]); name {
+			switch name, _ := Static(c.Args[0]); name {
 			case "shift", "getopts":
 				unsure = true
 			case "set":
 				for _, w := range c.Args[1:] {
-					if v, ok := static(w); !ok || v == "--" || v == "-" || !strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "+") {
+					if v, ok := Static(w); !ok || v == "--" || v == "-" || !strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "+") {
 						unsure = true
 					}
 				}
@@ -674,13 +674,13 @@ func undefinedFunctionShift(s *syntax.Stmt) (int, bool) {
 	if !ok || s.Negated || s.Background || len(c.Args) == 0 || len(c.Args) > 2 {
 		return 0, false
 	}
-	if name, _ := static(c.Args[0]); name != "shift" {
+	if name, _ := Static(c.Args[0]); name != "shift" {
 		return 0, false
 	}
 	if len(c.Args) == 1 {
 		return 1, true
 	}
-	v, _ := static(c.Args[1])
+	v, _ := Static(c.Args[1])
 	n, err := strconv.Atoi(v)
 	return n, err == nil && n >= 0
 }

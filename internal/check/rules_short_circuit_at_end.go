@@ -7,38 +7,38 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(shortCircuitAtEnd) }
+func init() { RegisterFileCheck(shortCircuitAtEnd) }
 
 // shortCircuitAtEnd reports a function, or a file, whose last command is a
 // test && command list: when the test is false, the list, and so the
 // function, returns 1, which stops a set -e caller. The author meant "do
 // it when the test holds", not "fail when it does not".
-func shortCircuitAtEnd(in *inspector) {
-	if !in.on("short-circuit-at-end") {
+func shortCircuitAtEnd(in *Inspector) {
+	if !in.On("short-circuit-at-end") {
 		return
 	}
-	completers := shortCircuitAtEndCompleters(in.tree)
-	for _, fn := range funcDecls(in.tree) {
+	completers := shortCircuitAtEndCompleters(in.Tree)
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil || completers[fn.Name.Value] || shortCircuitAtEndCompletion(fn) {
 			continue
 		}
 		role := shortCircuitAtEndRole(fn.Name.Value)
 		for _, s := range shortCircuitAtEndLists(shortCircuitAtEndBody(fn), nil) {
 			if shortCircuitAtEndReported(role, shortCircuitAtEndKindOf(s.Cmd.(*syntax.BinaryCmd))) {
-				in.add("short-circuit-at-end", s.Pos(), 1, "the function ends with a test && command: it returns 1 when the test is false, which stops a set -e caller; use if … then … fi, or add return 0")
+				in.Add("short-circuit-at-end", s.Pos(), 1, "the function ends with a test && command: it returns 1 when the test is false, which stops a set -e caller; use if … then … fi, or add return 0")
 			}
 		}
 	}
-	if len(in.tree.Stmts) == 0 {
+	if len(in.Tree.Stmts) == 0 {
 		return
 	}
 	msg := "the script ends with a test && command: it exits 1 when the test is false, and a source of it returns 1, which stops a set -e caller; use if … then … fi"
 	if reliabilityLibrary(in) {
 		msg = "the library ends with a test && command: source returns 1 when the test is false, which stops a set -e script that sources it; use if … then … fi"
 	}
-	for _, s := range shortCircuitAtEndLists(in.tree.Stmts[len(in.tree.Stmts)-1], nil) {
+	for _, s := range shortCircuitAtEndLists(in.Tree.Stmts[len(in.Tree.Stmts)-1], nil) {
 		if shortCircuitAtEndReported(shortCircuitAtEndProcedure, shortCircuitAtEndKindOf(s.Cmd.(*syntax.BinaryCmd))) {
-			in.add("short-circuit-at-end", s.Pos(), 1, msg)
+			in.Add("short-circuit-at-end", s.Pos(), 1, msg)
 		}
 	}
 }
@@ -65,12 +65,12 @@ func shortCircuitAtEndCompleters(tree *syntax.File) map[string]bool {
 		if !ok || len(c.Args) == 0 {
 			return true
 		}
-		if name, _ := static(c.Args[0]); name != "complete" {
+		if name, _ := Static(c.Args[0]); name != "complete" {
 			return true
 		}
 		for i := 1; i+1 < len(c.Args); i++ {
-			if opt, _ := static(c.Args[i]); opt == "-F" {
-				fn, _ := static(c.Args[i+1])
+			if opt, _ := Static(c.Args[i]); opt == "-F" {
+				fn, _ := Static(c.Args[i+1])
 				names[fn] = true
 			}
 		}
@@ -100,7 +100,7 @@ func shortCircuitAtEndBody(fn *syntax.FuncDecl) *syntax.Stmt {
 // return 1 on purpose when they complete nothing.
 func shortCircuitAtEndCompletion(fn *syntax.FuncDecl) bool {
 	found := false
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.ParamExp:
 			found = found || (c.Param != nil && shortCircuitAtEndCompletionName(c.Param.Value))
@@ -108,7 +108,7 @@ func shortCircuitAtEndCompletion(fn *syntax.FuncDecl) bool {
 			found = found || (c.Name != nil && shortCircuitAtEndCompletionName(c.Name.Value))
 		case *syntax.CallExpr:
 			if len(c.Args) > 0 {
-				name, _ := static(c.Args[0])
+				name, _ := Static(c.Args[0])
 				found = found || shortCircuitAtEndCompletionName(name)
 			}
 		}
@@ -312,7 +312,7 @@ func shortCircuitAtEndTest(s *syntax.Stmt) bool {
 		if len(c.Args) == 0 {
 			return false
 		}
-		switch name, _ := static(c.Args[0]); name {
+		switch name, _ := Static(c.Args[0]); name {
 		case "[", "test", "type", "hash", "which":
 			return true
 		case "command":
@@ -334,8 +334,8 @@ func shortCircuitAtEndCommandV(c *syntax.CallExpr) bool {
 	if len(c.Args) < 2 {
 		return false
 	}
-	name, _ := static(c.Args[0])
-	opt, _ := static(c.Args[1])
+	name, _ := Static(c.Args[0])
+	opt, _ := Static(c.Args[1])
 	return name == "command" && (opt == "-v" || opt == "-V")
 }
 
@@ -417,7 +417,7 @@ func shortCircuitAtEndCallKind(c *syntax.CallExpr) int {
 	if shortCircuitAtEndCommandV(c) {
 		return shortCircuitAtEndNone
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	switch {
 	case name == "exit":
 		return shortCircuitAtEndEffect
@@ -470,7 +470,7 @@ var shortCircuitAtEndQuerySubcommands = map[string]string{
 // not a literal.
 func shortCircuitAtEndSubcommand(args []*syntax.Word) (string, bool) {
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok {
 			return "", false
 		}
@@ -488,7 +488,7 @@ func shortCircuitAtEndSubcommand(args []*syntax.Word) (string, bool) {
 // short option among letters.
 func shortCircuitAtEndHasOption(args []*syntax.Word, letters string) bool {
 	for _, w := range args {
-		v, _ := static(w)
+		v, _ := Static(w)
 		if len(v) > 1 && v[0] == '-' && v[1] != '-' && strings.ContainsAny(v[1:], letters) {
 			return true
 		}
@@ -503,7 +503,7 @@ func shortCircuitAtEndToStderr(s *syntax.Stmt) bool {
 		if r.N != nil && r.N.Value != "1" {
 			continue
 		}
-		v, _ := static(r.Word)
+		v, _ := Static(r.Word)
 		if (r.Op == syntax.DplOut && v == "2") || (r.Op == syntax.RdrOut && v == "/dev/stderr") {
 			return true
 		}
@@ -519,7 +519,7 @@ func shortCircuitAtEndPrints(action, test *syntax.Stmt) bool {
 	if !ok || len(action.Redirs) > 0 {
 		return false
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	words := shortCircuitAtEndWords(name)
 	if name != "echo" && name != "printf" && name != "cat" && (len(words) == 0 || words[len(words)-1] != "print") {
 		return false
@@ -547,7 +547,7 @@ func shortCircuitAtEndReads(n syntax.Node) map[string]bool {
 			}
 		case *syntax.ArithmCmd, *syntax.ArithmExp:
 			syntax.Walk(c, func(n syntax.Node) bool {
-				if w, ok := n.(*syntax.Word); ok && identifier.MatchString(w.Lit()) {
+				if w, ok := n.(*syntax.Word); ok && Identifier.MatchString(w.Lit()) {
 					read[w.Lit()] = true
 				}
 				return true

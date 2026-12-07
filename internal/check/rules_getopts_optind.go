@@ -7,7 +7,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(getoptsOptind) }
+func init() { RegisterFileCheck(getoptsOptind) }
 
 // getoptsOptind reports, once per function, the first getopts of a
 // function that does not reset OPTIND. getopts keeps its place in the
@@ -16,8 +16,8 @@ func init() { registerFileCheck(getoptsOptind) }
 // reads operands as options. local OPTIND, even without a value, starts
 // each call over. A function that runs once (main "$@") has no next call
 // and is not reported.
-func getoptsOptind(in *inspector) {
-	if !in.on("getopts-optind") {
+func getoptsOptind(in *Inspector) {
+	if !in.On("getopts-optind") {
 		return
 	}
 	f := getoptsOptindScan(in)
@@ -26,7 +26,7 @@ func getoptsOptind(in *inspector) {
 			continue
 		}
 		name := fn.Name.Value
-		in.add("getopts-optind", f.first[fn].Pos(), 1, fmt.Sprintf("getopts in %s without local OPTIND: the next call of %s starts where this one stopped, and ignores its options; add local OPTIND at the top of %s", name, name, name))
+		in.Add("getopts-optind", f.first[fn].Pos(), 1, fmt.Sprintf("getopts in %s without local OPTIND: the next call of %s starts where this one stopped, and ignores its options; add local OPTIND at the top of %s", name, name, name))
 	}
 }
 
@@ -63,7 +63,7 @@ type getoptsOptindRef struct {
 	list   syntax.Node      // the node that holds stmt: a list of commands
 }
 
-func getoptsOptindScan(in *inspector) *getoptsOptindFile {
+func getoptsOptindScan(in *Inspector) *getoptsOptindFile {
 	f := &getoptsOptindFile{
 		script: !reliabilityLibrary(in),
 		first:  map[*syntax.FuncDecl]*syntax.Word{},
@@ -71,13 +71,13 @@ func getoptsOptindScan(in *inspector) *getoptsOptindFile {
 		refs:   map[string][]getoptsOptindRef{},
 	}
 	names := map[string]bool{}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
 		names[fn.Name.Value] = true
 		local := false
-		walkBody(fn, true, func(n syntax.Node) bool {
+		WalkBody(fn, true, func(n syntax.Node) bool {
 			if w := getoptsOptindCall(n); w != nil && f.first[fn] == nil {
 				f.first[fn] = w
 			}
@@ -96,7 +96,7 @@ func getoptsOptindScan(in *inspector) *getoptsOptindFile {
 			f.unreset = append(f.unreset, fn)
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch n.(type) {
 		case *syntax.FuncDecl, *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
 			return false
@@ -112,17 +112,17 @@ func getoptsOptindScan(in *inspector) *getoptsOptindFile {
 	}
 	var dynamic []dynamicCall
 	var stack []syntax.Node
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			stack = stack[:len(stack)-1]
 			return true
 		}
 		switch c := n.(type) {
 		case *syntax.Word:
-			if v, ok := static(c); ok && names[v] {
+			if v, ok := Static(c); ok && names[v] {
 				ref := getoptsOptindWhere(stack)
 				if call, ok := stack[len(stack)-1].(*syntax.CallExpr); ok {
-					cmd, args := command(call)
+					cmd, args := Command(call)
 					ref.call = cmd == v && call.Args[len(call.Args)-len(args)-1] == c
 				}
 				f.refs[v] = append(f.refs[v], ref)
@@ -131,10 +131,10 @@ func getoptsOptindScan(in *inspector) *getoptsOptindFile {
 			// "cmd_$1" "$@" may call any function whose name starts
 			// with cmd_; "$@", any function.
 			if len(c.Args) > 0 {
-				if _, ok := static(c.Args[0]); !ok {
+				if _, ok := Static(c.Args[0]); !ok {
 					ref := getoptsOptindWhere(stack)
 					ref.call = true
-					dynamic = append(dynamic, dynamicCall{prefix(c.Args[0]), ref})
+					dynamic = append(dynamic, dynamicCall{Prefix(c.Args[0]), ref})
 				}
 			}
 		}
@@ -251,13 +251,13 @@ func getoptsOptindCall(n syntax.Node) *syntax.Word {
 	if !ok {
 		return nil
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	switch name {
 	case "getopts":
 		return c.Args[len(c.Args)-len(args)-1]
 	case "builtin":
 		if len(args) > 0 {
-			if v, _ := static(args[0]); v == "getopts" {
+			if v, _ := Static(args[0]); v == "getopts" {
 				return args[0]
 			}
 		}
@@ -299,16 +299,16 @@ func getoptsOptindReset(n syntax.Node) (reset, local bool) {
 			return true, false
 		}
 	case *syntax.CallExpr:
-		name, args := command(c)
+		name, args := Command(c)
 		if name == "unset" {
 			for _, w := range args {
-				if v, _ := static(w); v == "OPTIND" {
+				if v, _ := Static(w); v == "OPTIND" {
 					return true, false
 				}
 			}
 		}
 		for _, w := range assignedBy(name, args) {
-			if v, _ := static(w); v == "OPTIND" {
+			if v, _ := Static(w); v == "OPTIND" {
 				return true, false
 			}
 		}

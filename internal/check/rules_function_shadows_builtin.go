@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	registerFileCheck(functionShadowsBuiltin)
+	RegisterFileCheck(functionShadowsBuiltin)
 }
 
 // functionShadowsBuiltinBuiltins are the builtins of bash 5.2 (compgen -b)
@@ -47,17 +47,17 @@ var functionShadowsBuiltinKeywords = map[string]bool{
 // subshell), and a polyfill made under a condition that names it or the
 // bash version. In a script for another shell (#!/bin/sh), only the
 // builtins that shell has count.
-func functionShadowsBuiltin(in *inspector) {
-	if !in.on("function-shadows-builtin") {
+func functionShadowsBuiltin(in *Inspector) {
+	if !in.On("function-shadows-builtin") {
 		return
 	}
 	posix := false
-	if len(in.lines) > 0 {
-		shell, _ := conventionsShebang(strings.TrimSuffix(in.lines[0], "\r"))
+	if len(in.Lines) > 0 {
+		shell, _ := conventionsShebang(strings.TrimSuffix(in.Lines[0], "\r"))
 		posix = shell != "" && shell != "bash"
 	}
-	polyfills := functionShadowsBuiltinPolyfills(in.tree)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	polyfills := functionShadowsBuiltinPolyfills(in.Tree)
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch x := n.(type) {
 		case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst, *syntax.CoprocClause:
 			return false
@@ -86,7 +86,7 @@ func functionShadowsBuiltin(in *inspector) {
 // wraps the builtin.
 func functionShadowsBuiltinMessage(fn *syntax.FuncDecl, name string, posix bool) string {
 	fix := "rename it"
-	if identifier.MatchString(name) {
+	if Identifier.MatchString(name) {
 		fix += ", e.g. app::" + name
 	}
 	if functionShadowsBuiltinKeywords[name] {
@@ -100,15 +100,15 @@ func functionShadowsBuiltinMessage(fn *syntax.FuncDecl, name string, posix bool)
 }
 
 // functionShadowsBuiltinAdd reports a function, on its whole range.
-func functionShadowsBuiltinAdd(in *inspector, fn *syntax.FuncDecl, msg string) {
+func functionShadowsBuiltinAdd(in *Inspector, fn *syntax.FuncDecl, msg string) {
 	line := int(fn.Pos().Line())
-	for _, f := range in.file.Functions {
+	for _, f := range in.File.Functions {
 		if f.Line == line && f.Name == fn.Name.Value {
-			in.addFunc("function-shadows-builtin", f, 1, msg)
+			in.AddFunc("function-shadows-builtin", f, 1, msg)
 			return
 		}
 	}
-	in.add("function-shadows-builtin", fn.Name.Pos(), 1, msg)
+	in.Add("function-shadows-builtin", fn.Name.Pos(), 1, msg)
 }
 
 // functionShadowsBuiltinWrapper reports whether a function calls the
@@ -116,24 +116,24 @@ func functionShadowsBuiltinAdd(in *inspector, fn *syntax.FuncDecl, msg string) {
 // command -p cd. A name that cannot be read (builtin "$FUNCNAME") counts.
 func functionShadowsBuiltinWrapper(fn *syntax.FuncDecl, name string) bool {
 	found := false
-	walkBody(fn, false, func(n syntax.Node) bool {
+	WalkBody(fn, false, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if found || !ok || len(c.Args) < 2 {
 			return !found
 		}
-		first, _ := static(c.Args[0])
+		first, _ := Static(c.Args[0])
 		first = strings.TrimPrefix(first, `\`)
 		if first != "builtin" && first != "command" {
 			return true
 		}
 		args := c.Args[1:]
 		for len(args) > 1 {
-			if opt, _ := static(args[0]); opt != "--" && (first != "command" || opt != "-p") {
+			if opt, _ := Static(args[0]); opt != "--" && (first != "command" || opt != "-p") {
 				break
 			}
 			args = args[1:]
 		}
-		called, ok := static(args[0])
+		called, ok := Static(args[0])
 		found = !ok || called == name
 		return !found
 	})

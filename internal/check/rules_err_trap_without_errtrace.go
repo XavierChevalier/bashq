@@ -8,7 +8,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerProjectCheck(errTrapWithoutErrtrace) }
+func init() { RegisterProjectCheck(errTrapWithoutErrtrace) }
 
 // errTrapWithoutErrtraceMessage is the message of a finding.
 const errTrapWithoutErrtraceMessage = "trap … ERR without set -E does not fire inside functions, $( … ) or subshells: their errors skip the handler; add set -E (set -o errtrace)"
@@ -23,8 +23,8 @@ const errTrapWithoutErrtraceMessage = "trap … ERR without set -E does not fire
 // It is a project check: errtrace counts when it is turned on in a file
 // loaded with the file of the trap (one it sources, or one that sources
 // it), and the functions of these files run under its trap.
-func errTrapWithoutErrtrace(p *workspace) {
-	if !p.on("err-trap-without-errtrace") {
+func errTrapWithoutErrtrace(p *Workspace) {
+	if !p.On("err-trap-without-errtrace") {
 		return
 	}
 	traps := make([]*syntax.CallExpr, len(p.Files))
@@ -50,7 +50,7 @@ func errTrapWithoutErrtrace(p *workspace) {
 			continue
 		}
 		pos := traps[i].Pos()
-		p.add(f, "err-trap-without-errtrace", int(pos.Line()), int(pos.Col()), 1, errTrapWithoutErrtraceMessage)
+		p.Add(f, "err-trap-without-errtrace", int(pos.Line()), int(pos.Col()), 1, errTrapWithoutErrtraceMessage)
 	}
 }
 
@@ -114,12 +114,12 @@ func errTrapWithoutErrtraceScope(stack []syntax.Node) (fn *syntax.FuncDecl, sub 
 // trap - ERR and trap 2 ERR (reset), trap "" ERR (ignore), trap ERR,
 // trap -p, and an action bashq cannot read (trap "$handler" ERR).
 func errTrapWithoutErrtraceAction(c *syntax.CallExpr) (*syntax.Word, []string) {
-	name, args := command(c)
+	name, args := Command(c)
 	if name != "trap" {
 		return nil, nil
 	}
 	if len(args) > 0 {
-		if v, _ := static(args[0]); v == "--" {
+		if v, _ := Static(args[0]); v == "--" {
 			args = args[1:]
 		}
 	}
@@ -127,16 +127,16 @@ func errTrapWithoutErrtraceAction(c *syntax.CallExpr) (*syntax.Word, []string) {
 		return nil, nil
 	}
 	action := args[0]
-	if v, ok := static(action); ok {
+	if v, ok := Static(action); ok {
 		if v == "" || strings.HasPrefix(v, "-") || strings.Trim(v, "0123456789") == "" {
 			return nil, nil
 		}
-	} else if prefix(action) == "" {
+	} else if Prefix(action) == "" {
 		return nil, nil
 	}
 	var signals []string
 	for _, w := range args[1:] {
-		if v, ok := static(w); ok {
+		if v, ok := Static(w); ok {
 			signals = append(signals, strings.ToUpper(v))
 		}
 	}
@@ -194,11 +194,11 @@ func errTrapWithoutErrtraceOn(f *ProjectFile) bool {
 		if !ok || on {
 			return !on
 		}
-		name, words := command(c)
+		name, words := Command(c)
 		var args []string
 		for _, w := range words {
-			v, ok := static(w)
-			if !ok && strings.HasPrefix(prefix(w), "-") {
+			v, ok := Static(w)
+			if !ok && strings.HasPrefix(Prefix(w), "-") {
 				// set -$opts: bashq cannot read it; give it the benefit
 				// of the doubt.
 				v = "-E"
@@ -282,7 +282,7 @@ func errTrapWithoutErrtraceBlocks(loaded []*ProjectFile) []*errTrapWithoutErrtra
 				if fn != nil {
 					b = byDecl[fn]
 				}
-				if name, _ := command(x); b != nil && name != "" {
+				if name, _ := Command(x); b != nil && name != "" {
 					b.calls = append(b.calls, errTrapWithoutErrtraceCall{name: name, trap: errTrapWithoutErrtraceIsErr(x), sub: sub, end: x.End().Offset()})
 				}
 			}
@@ -430,7 +430,7 @@ func errTrapWithoutErrtraceSubshell(f *ProjectFile, covered func(n syntax.Node, 
 				return false
 			}
 		case *syntax.CallExpr:
-			if name, _ := command(x); name == "trap" {
+			if name, _ := Command(x); name == "trap" {
 				return false // its words run before the trap is set
 			}
 			if cs := errTrapWithoutErrtraceAssigned(x); cs != nil && stmt != nil && !stmt.Background {
@@ -510,7 +510,7 @@ func errTrapWithoutErrtraceSafe(stmts []*syntax.Stmt) bool {
 	if !ok {
 		return false
 	}
-	name, _ := command(c)
+	name, _ := Command(c)
 	return errTrapWithoutErrtraceSafeCommands[name]
 }
 

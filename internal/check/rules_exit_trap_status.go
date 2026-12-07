@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	registerFileCheck(exitTrapStatus)
+	RegisterFileCheck(exitTrapStatus)
 }
 
 // exitTrapStatus reports the exits of an EXIT trap that turn a failed run
@@ -24,17 +24,17 @@ func init() {
 // a variable the handler saved it in, the handler's arguments); an exit
 // with another status, which keeps a failure a failure; a return in a
 // handler function, which changes nothing.
-func exitTrapStatus(in *inspector) {
-	if !in.on("exit-trap-status") {
+func exitTrapStatus(in *Inspector) {
+	if !in.On("exit-trap-status") {
 		return
 	}
 	s := &exitTrapStatusScan{in: in, funcs: map[string][]*syntax.FuncDecl{}, reported: map[int]bool{}}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
 			s.funcs[fn.Name.Value] = append(s.funcs[fn.Name.Value], fn)
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok {
 			if action := exitTrapStatusAction(c); action != nil {
 				s.trap(action)
@@ -47,23 +47,23 @@ func exitTrapStatus(in *inspector) {
 // exitTrapStatusAction returns the action of a trap on EXIT (or 0); nil
 // for any other command, for trap -p, and for trap - EXIT, which resets it.
 func exitTrapStatusAction(c *syntax.CallExpr) *syntax.Word {
-	name, args := command(c)
+	name, args := Command(c)
 	if name != "trap" {
 		return nil
 	}
 	if len(args) > 0 {
-		if v, _ := static(args[0]); v == "--" {
+		if v, _ := Static(args[0]); v == "--" {
 			args = args[1:]
 		}
 	}
 	if len(args) < 2 {
 		return nil
 	}
-	if v, ok := static(args[0]); ok && strings.HasPrefix(v, "-") {
+	if v, ok := Static(args[0]); ok && strings.HasPrefix(v, "-") {
 		return nil
 	}
 	for _, w := range args[1:] {
-		if v, _ := static(w); strings.EqualFold(v, "EXIT") || v == "0" {
+		if v, _ := Static(w); strings.EqualFold(v, "EXIT") || v == "0" {
 			return args[0]
 		}
 	}
@@ -147,7 +147,7 @@ func exitTrapStatusText(src []byte, w *syntax.Word) (string, *exitTrapStatusBody
 
 // exitTrapStatusScan walks the code of the EXIT traps of a file.
 type exitTrapStatusScan struct {
-	in       *inspector
+	in       *Inspector
 	funcs    map[string][]*syntax.FuncDecl
 	reported map[int]bool // file offsets of the exits reported
 	// For the trap being walked: the functions already walked, and the
@@ -158,7 +158,7 @@ type exitTrapStatusScan struct {
 
 // trap walks the code a trap's action runs.
 func (s *exitTrapStatusScan) trap(action *syntax.Word) {
-	text, b, ok := exitTrapStatusText(s.in.src, action)
+	text, b, ok := exitTrapStatusText(s.in.Src, action)
 	if !ok {
 		return
 	}
@@ -263,7 +263,7 @@ func (s *exitTrapStatusScan) ifClause(c *syntax.IfClause, b *exitTrapStatusBody,
 // call checks an exit of a handler, and walks the functions of the file
 // it calls.
 func (s *exitTrapStatusScan) call(c *syntax.CallExpr, b *exitTrapStatusBody, guarded bool, before *syntax.Stmt) {
-	name, args := command(c)
+	name, args := Command(c)
 	if name != "exit" {
 		for _, fn := range s.funcs[name] {
 			if !s.seen[fn] {
@@ -276,7 +276,7 @@ func (s *exitTrapStatusScan) call(c *syntax.CallExpr, b *exitTrapStatusBody, gua
 	if guarded || len(args) == 0 {
 		return // a bare exit in an EXIT trap exits with the script's status
 	}
-	if v, ok := static(args[0]); ok {
+	if v, ok := Static(args[0]); ok {
 		if n, err := strconv.Atoi(v); err == nil && n%256 == 0 {
 			s.report(c, b, "exit "+v+" in the EXIT trap replaces the script's status: a failed run exits 0; save the status first, rc=$?, and exit \"$rc\"")
 		}
@@ -333,7 +333,7 @@ func (s *exitTrapStatusScan) unrelated(st *syntax.Stmt) bool {
 	if s.reads(st) {
 		return false // cleanup "$rc" may return it
 	}
-	name, args := command(c)
+	name, args := Command(c)
 	if name == "wait" && len(args) > 0 {
 		return false // wait "$pid" hands on the status of a job
 	}
@@ -352,12 +352,12 @@ func (s *exitTrapStatusScan) handsOn(name string, seen map[string]bool) bool {
 	seen[name] = true
 	found := false
 	for _, fn := range s.funcs[name] {
-		walkBody(fn, false, func(n syntax.Node) bool {
+		WalkBody(fn, false, func(n syntax.Node) bool {
 			switch x := n.(type) {
 			case *syntax.ParamExp:
 				found = found || exitTrapStatusIsStatus(x)
 			case *syntax.CallExpr:
-				callee, args := command(x)
+				callee, args := Command(x)
 				found = found || (callee == "return" && len(args) > 0) ||
 					(s.funcs[callee] != nil && s.handsOn(callee, seen))
 			}
@@ -418,8 +418,8 @@ func (s *exitTrapStatusScan) report(c *syntax.CallExpr, b *exitTrapStatusBody, m
 		return
 	}
 	s.reported[off] = true
-	before := string(s.in.src[:off])
-	s.in.addAt("exit-trap-status", 1+strings.Count(before, "\n"), off-strings.LastIndexByte(before, '\n'), 1, msg)
+	before := string(s.in.Src[:off])
+	s.in.AddAt("exit-trap-status", 1+strings.Count(before, "\n"), off-strings.LastIndexByte(before, '\n'), 1, msg)
 }
 
 // exitTrapStatusParam returns the expansion of a word that is only $?,

@@ -7,7 +7,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(exitStatusLostCheck) }
+func init() { RegisterFileCheck(exitStatusLostCheck) }
 
 // exitStatusLostFd1 says where a command's standard output goes.
 type exitStatusLostFd1 int
@@ -54,13 +54,13 @@ var exitStatusLostHelpers = regexp.MustCompile(`(?i)^(die|fatal|fail|failed|fail
 // that says it is not a failure (done, skipping); a -h or --help branch of
 // a case; a function a trap runs, where a bare exit keeps the script's
 // status.
-func exitStatusLostCheck(in *inspector) {
-	if !in.on("exit-status-lost") {
+func exitStatusLostCheck(in *Inspector) {
+	if !in.On("exit-status-lost") {
 		return
 	}
-	st := &exitStatusLostState{in: in, funcs: map[string]*syntax.FuncDecl{}, traps: exitStatusLostTraps(in.tree)}
+	st := &exitStatusLostState{in: in, funcs: map[string]*syntax.FuncDecl{}, traps: exitStatusLostTraps(in.Tree)}
 	defined := map[string]int{}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
 			defined[fn.Name.Value]++
 			st.funcs[fn.Name.Value] = fn
@@ -71,7 +71,7 @@ func exitStatusLostCheck(in *inspector) {
 			delete(st.funcs, name) // which one runs depends on the call
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			st.stack = st.stack[:len(st.stack)-1]
 			return true
@@ -106,7 +106,7 @@ func exitStatusLostCheck(in *inspector) {
 
 // exitStatusLostState is what the check knows of a file as it walks it.
 type exitStatusLostState struct {
-	in    *inspector
+	in    *Inspector
 	funcs map[string]*syntax.FuncDecl // the functions defined once
 	traps map[string]bool             // the words of the traps' commands
 	stack []syntax.Node               // the nodes from the file down to the current one
@@ -145,9 +145,9 @@ func (st *exitStatusLostState) check(prev, jump *syntax.Stmt) {
 		if name == "return" {
 			verb = "returns"
 		}
-		st.in.add("exit-status-lost", pos, 1, name+" after an error message "+verb+" the message's status, 0: the failure reports success; "+name+" 1")
+		st.in.Add("exit-status-lost", pos, 1, name+" after an error message "+verb+" the message's status, 0: the failure reports success; "+name+" 1")
 	case zero && failure:
-		st.in.add("exit-status-lost", pos, 1, name+" 0 after an error message: the failure reports success; "+name+" 1")
+		st.in.Add("exit-status-lost", pos, 1, name+" 0 after an error message: the failure reports success; "+name+" 1")
 	}
 }
 
@@ -192,7 +192,7 @@ func (st *exitStatusLostState) failurePath() bool {
 		}
 	case *syntax.CaseItem:
 		for _, p := range c.Patterns {
-			if v, _ := static(p); v == "*" {
+			if v, _ := Static(p); v == "*" {
 				return true
 			}
 		}
@@ -213,7 +213,7 @@ func exitStatusLostCommand(s *syntax.Stmt) bool {
 		}
 	case *syntax.CallExpr:
 		if len(c.Args) > 0 {
-			switch name, _ := static(c.Args[0]); name {
+			switch name, _ := Static(c.Args[0]); name {
 			case "[", "test", "true", "false", ":":
 				return false
 			}
@@ -232,14 +232,14 @@ func exitStatusLostJump(s *syntax.Stmt) (name string, bare, zero bool) {
 	if !ok || len(c.Args) == 0 || len(c.Args) > 2 {
 		return "", false, false
 	}
-	name, _ = static(c.Args[0])
+	name, _ = Static(c.Args[0])
 	if name != "exit" && name != "return" {
 		return "", false, false
 	}
 	if len(c.Args) == 1 {
 		return name, true, false
 	}
-	v, ok := static(c.Args[1])
+	v, ok := Static(c.Args[1])
 	return name, false, ok && v != "" && strings.Trim(v, "0") == ""
 }
 
@@ -260,17 +260,17 @@ func (st *exitStatusLostState) message(s *syntax.Stmt, depth int) (bool, exitSta
 		if len(c.Args) == 0 {
 			return false, 0, nil
 		}
-		first, _ := static(c.Args[0])
+		first, _ := Static(c.Args[0])
 		if first == "exec" {
 			return false, 0, nil // the shell is replaced: the jump never runs
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		switch name {
 		case "echo", "cat":
 			return true, own, exitStatusLostText(args)
 		case "printf":
 			for _, a := range args {
-				if v, _ := static(a); strings.HasPrefix(v, "-v") {
+				if v, _ := Static(a); strings.HasPrefix(v, "-v") {
 					return false, 0, nil // assigns a variable, prints nothing
 				}
 			}
@@ -349,7 +349,7 @@ func exitStatusLostHelp(n syntax.Node) bool {
 	found := false
 	syntax.Walk(n, func(n syntax.Node) bool {
 		if w, ok := n.(*syntax.Word); ok {
-			if v, _ := static(w); v == "-h" || strings.Contains(v, "help") {
+			if v, _ := Static(w); v == "-h" || strings.Contains(v, "help") {
 				found = true
 			}
 		}
@@ -412,7 +412,7 @@ func exitStatusLostRedirs(redirs []*syntax.Redirect) exitStatusLostFd1 {
 		if r.N != nil {
 			fd = r.N.Value
 		}
-		target, _ := static(r.Word)
+		target, _ := Static(r.Word)
 		switch r.Op {
 		case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.DplOut:
 		case syntax.RdrAll, syntax.AppAll:
@@ -488,11 +488,11 @@ func exitStatusLostTraps(tree *syntax.File) map[string]bool {
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		if name != "trap" || len(args) == 0 {
 			return true
 		}
-		if v, _ := static(args[0]); v == "--" && len(args) > 1 {
+		if v, _ := Static(args[0]); v == "--" && len(args) > 1 {
 			args = args[1:]
 		}
 		for _, text := range exitStatusLostText(args[:1]) {

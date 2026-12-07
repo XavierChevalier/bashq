@@ -11,17 +11,17 @@ import (
 )
 
 func init() {
-	registerFileCheck(reliabilityNetworkTimeout)
-	registerFileCheck(reliabilityTmpWithoutCleanup)
-	registerFileCheck(reliabilityBackgroundNotWaited)
-	registerFileCheck(reliabilityWaitWithoutStatus)
-	registerFileCheck(reliabilityLibrarySideEffects)
-	registerFileCheck(reliabilityExitInLibrary)
-	registerFileCheck(reliabilityPushdWithoutPopd)
-	registerFileCheck(reliabilityMissingArgCheck)
-	registerFileCheck(reliabilityBashVersion)
-	registerFileCheck(reliabilityMissingUsage)
-	registerFileCheck(reliabilityRetryWithoutBackoff)
+	RegisterFileCheck(reliabilityNetworkTimeout)
+	RegisterFileCheck(reliabilityTmpWithoutCleanup)
+	RegisterFileCheck(reliabilityBackgroundNotWaited)
+	RegisterFileCheck(reliabilityWaitWithoutStatus)
+	RegisterFileCheck(reliabilityLibrarySideEffects)
+	RegisterFileCheck(reliabilityExitInLibrary)
+	RegisterFileCheck(reliabilityPushdWithoutPopd)
+	RegisterFileCheck(reliabilityMissingArgCheck)
+	RegisterFileCheck(reliabilityBashVersion)
+	RegisterFileCheck(reliabilityMissingUsage)
+	RegisterFileCheck(reliabilityRetryWithoutBackoff)
 }
 
 // reliabilityTimeout is how a network command takes a timeout: long
@@ -61,23 +61,23 @@ var reliabilityTimeouts = map[string]reliabilityTimeout{
 
 // reliabilityNetworkTimeout reports the network commands that have no
 // timeout: the day the other end hangs, they hang the script.
-func reliabilityNetworkTimeout(in *inspector) {
-	if !in.on("network-timeout") {
+func reliabilityNetworkTimeout(in *Inspector) {
+	if !in.On("network-timeout") {
 		return
 	}
-	values := reliabilityOptionValues(in.tree)
-	replaced := replacedCommands(in.tree)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	values := reliabilityOptionValues(in.Tree)
+	replaced := ReplacedCommands(in.Tree)
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
 			return true
 		}
-		name, args := command(c)
+		name, args := Command(c)
 		spec, ok := reliabilityTimeouts[name]
 		if !ok || replaced[name] || reliabilityHasTimeout(spec, reliabilityExpand(args, values)) || (spec.remote && !reliabilityRemote(args)) {
 			return true
 		}
-		in.add("network-timeout", c.Pos(), 1, name+" has no timeout: it hangs the script when the other end does not answer; add "+spec.fix)
+		in.Add("network-timeout", c.Pos(), 1, name+" has no timeout: it hangs the script when the other end does not answer; add "+spec.fix)
 		return true
 	})
 }
@@ -101,7 +101,7 @@ func reliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
 			}
 			return true
 		}
-		if v, ok := static(a.Value); ok {
+		if v, ok := Static(a.Value); ok {
 			for _, f := range strings.Fields(v) {
 				values[a.Name.Value] = append(values[a.Name.Value], &syntax.Word{Parts: []syntax.WordPart{&syntax.Lit{Value: f}}})
 			}
@@ -136,7 +136,7 @@ func reliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []
 // reliabilityHasTimeout reports whether arguments hold a timeout option.
 func reliabilityHasTimeout(spec reliabilityTimeout, args []*syntax.Word) bool {
 	for _, w := range args {
-		v := prefix(w)
+		v := Prefix(w)
 		for _, long := range spec.long {
 			if v == long || strings.HasPrefix(v, long+"=") {
 				return true
@@ -160,7 +160,7 @@ func reliabilityHasTimeout(spec reliabilityTimeout, args []*syntax.Word) bool {
 // host:path, host::module, rsync://host/module.
 func reliabilityRemote(args []*syntax.Word) bool {
 	for _, w := range args {
-		v := prefix(w)
+		v := Prefix(w)
 		if strings.HasPrefix(v, "-") {
 			continue
 		}
@@ -174,8 +174,8 @@ func reliabilityRemote(args []*syntax.Word) bool {
 // reliabilityTmpWithoutCleanup reports the variables assigned a file or a
 // directory made by mktemp in a file that sets no trap to remove it: an
 // error, set -e or Ctrl-C leaves it behind.
-func reliabilityTmpWithoutCleanup(in *inspector) {
-	if !in.on("tmp-without-cleanup") {
+func reliabilityTmpWithoutCleanup(in *Inspector) {
+	if !in.On("tmp-without-cleanup") {
 		return
 	}
 	type made struct {
@@ -183,7 +183,7 @@ func reliabilityTmpWithoutCleanup(in *inspector) {
 		pos  syntax.Pos
 	}
 	var temps []made
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if a, ok := n.(*syntax.Assign); ok && a.Name != nil && a.Value != nil && reliabilityRunsMktemp(a.Value) {
 			temps = append(temps, made{a.Name.Value, a.Pos()})
 		}
@@ -199,7 +199,7 @@ func reliabilityTmpWithoutCleanup(in *inspector) {
 			continue
 		}
 		reported[t.name] = true
-		in.add("tmp-without-cleanup", t.pos, 1, t.name+" holds a file from mktemp that no trap removes: an error or Ctrl-C leaves it behind; add trap 'rm -rf \"$"+t.name+"\"' EXIT")
+		in.Add("tmp-without-cleanup", t.pos, 1, t.name+" holds a file from mktemp that no trap removes: an error or Ctrl-C leaves it behind; add trap 'rm -rf \"$"+t.name+"\"' EXIT")
 	}
 }
 
@@ -212,33 +212,33 @@ var reliabilityExitSignals = map[string]bool{"EXIT": true, "0": true, "SIGEXIT":
 // reliabilityExitTraps returns the code of the traps on exit of a file:
 // the text of their action, followed by the source of the functions of
 // the file it calls (trap cleanup EXIT).
-func reliabilityExitTraps(in *inspector) []string {
+func reliabilityExitTraps(in *Inspector) []string {
 	bodies := map[string]string{}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil {
-			bodies[fn.Name.Value] = string(in.src[fn.Pos().Offset():fn.End().Offset()])
+			bodies[fn.Name.Value] = string(in.Src[fn.Pos().Offset():fn.End().Offset()])
 		}
 	}
 	var out []string
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) < 3 {
 			return true
 		}
-		if name, _ := static(c.Args[0]); name != "trap" {
+		if name, _ := Static(c.Args[0]); name != "trap" {
 			return true
 		}
 		exit := false
 		for _, w := range c.Args[2:] {
-			if v, _ := static(w); reliabilityExitSignals[strings.ToUpper(v)] {
+			if v, _ := Static(w); reliabilityExitSignals[strings.ToUpper(v)] {
 				exit = true
 			}
 		}
 		if !exit {
 			return true
 		}
-		action := string(in.src[c.Args[1].Pos().Offset():c.Args[1].End().Offset()])
-		if _, ok := static(c.Args[1]); !ok && strings.TrimLeft(prefix(c.Args[1]), "\"'") == "" {
+		action := string(in.Src[c.Args[1].Pos().Offset():c.Args[1].End().Offset()])
+		if _, ok := Static(c.Args[1]); !ok && strings.TrimLeft(Prefix(c.Args[1]), "\"'") == "" {
 			// trap "$cleanup" EXIT: bashq cannot read the action; give it
 			// the benefit of the doubt.
 			action += "\nrm"
@@ -274,7 +274,7 @@ func reliabilityRunsMktemp(w *syntax.Word) bool {
 	found := false
 	syntax.Walk(w, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok {
-			if name, _ := command(c); name == "mktemp" {
+			if name, _ := Command(c); name == "mktemp" {
 				found = true
 			}
 		}
@@ -286,22 +286,22 @@ func reliabilityRunsMktemp(w *syntax.Word) bool {
 // reliabilityBackgroundNotWaited reports the commands run in the background
 // (cmd &) when nothing after them in the file waits for them: their
 // failure goes unnoticed, and the script may end before they do.
-func reliabilityBackgroundNotWaited(in *inspector) {
-	if !in.on("background-not-waited") {
+func reliabilityBackgroundNotWaited(in *Inspector) {
+	if !in.On("background-not-waited") {
 		return
 	}
 	// Where the file waits for, disowns or kills its jobs.
 	var handled []uint
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-			switch name, _ := static(c.Args[0]); name {
+			switch name, _ := Static(c.Args[0]); name {
 			case "wait", "disown", "kill":
 				handled = append(handled, c.Pos().Offset())
 			}
 		}
 		return true
 	})
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		s, ok := n.(*syntax.Stmt)
 		if !ok || !s.Background || reliabilityDetached(s) {
 			return true
@@ -311,7 +311,7 @@ func reliabilityBackgroundNotWaited(in *inspector) {
 				return true
 			}
 		}
-		in.add("background-not-waited", s.Pos(), 1, "command runs in the background and nothing waits for it: its failure goes unnoticed; wait for it, or disown it on purpose")
+		in.Add("background-not-waited", s.Pos(), 1, "command runs in the background and nothing waits for it: its failure goes unnoticed; wait for it, or disown it on purpose")
 		return true
 	})
 }
@@ -323,7 +323,7 @@ func reliabilityDetached(s *syntax.Stmt) bool {
 	if !ok || len(c.Args) == 0 {
 		return false
 	}
-	switch name, _ := static(c.Args[0]); name {
+	switch name, _ := Static(c.Args[0]); name {
 	case "nohup", "setsid", "daemonize", "start-stop-daemon":
 		return true
 	}
@@ -334,12 +334,12 @@ func reliabilityDetached(s *syntax.Stmt) bool {
 // not in a condition, not followed by a read of $?, in a file without
 // errexit. A wait without a pid always returns 0, so it is reported in
 // any case, when the file starts background commands.
-func reliabilityWaitWithoutStatus(in *inspector) {
-	if !in.on("wait-without-status") {
+func reliabilityWaitWithoutStatus(in *Inspector) {
+	if !in.On("wait-without-status") {
 		return
 	}
 	jobs := false
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if s, ok := n.(*syntax.Stmt); ok && s.Background {
 			jobs = true
 		}
@@ -354,7 +354,7 @@ func reliabilityWaitWithoutStatus(in *inspector) {
 			checked[c] = true
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.IfClause:
 			for _, s := range c.Cond {
@@ -374,7 +374,7 @@ func reliabilityWaitWithoutStatus(in *inspector) {
 		for _, list := range reliabilityStmtLists(n) {
 			for i, s := range list[:max(len(list)-1, 0)] {
 				next := list[i+1]
-				if strings.Contains(string(in.src[next.Pos().Offset():next.End().Offset()]), "$?") {
+				if strings.Contains(string(in.Src[next.Pos().Offset():next.End().Offset()]), "$?") {
 					mark(s)
 				}
 			}
@@ -382,20 +382,20 @@ func reliabilityWaitWithoutStatus(in *inspector) {
 		return true
 	})
 	errexit := reliabilityErrexit(in)
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			return true
 		}
-		if name, _ := static(c.Args[0]); name != "wait" {
+		if name, _ := Static(c.Args[0]); name != "wait" {
 			return true
 		}
 		if len(c.Args) == 1 {
-			in.add("wait-without-status", c.Pos(), 1, "wait without a pid always returns 0: the failures of the background commands are lost; wait for each pid and check it")
+			in.Add("wait-without-status", c.Pos(), 1, "wait without a pid always returns 0: the failures of the background commands are lost; wait for each pid and check it")
 			return true
 		}
 		if !checked[c] && !errexit {
-			in.add("wait-without-status", c.Pos(), 1, "the status of wait is not checked: a failed background command goes unnoticed; use wait \"$pid\" || …, or set -e")
+			in.Add("wait-without-status", c.Pos(), 1, "the status of wait is not checked: a failed background command goes unnoticed; use wait \"$pid\" || …, or set -e")
 		}
 		return true
 	})
@@ -426,26 +426,26 @@ func reliabilityStmtLists(n syntax.Node) [][]*syntax.Stmt {
 
 // reliabilityErrexit reports whether a file turns errexit on, in its
 // shebang or with a set at its top level.
-func reliabilityErrexit(in *inspector) bool { return reliabilityShellOptions(in)["errexit"] }
+func reliabilityErrexit(in *Inspector) bool { return reliabilityShellOptions(in)["errexit"] }
 
 // reliabilityShellOptions returns the options a file turns on, in its
 // shebang or with a set at its top level: errexit, nounset, pipefail….
-func reliabilityShellOptions(in *inspector) map[string]bool {
+func reliabilityShellOptions(in *Inspector) map[string]bool {
 	on := map[string]bool{}
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
-		setOptions(strings.Fields(strings.TrimPrefix(in.lines[0], "#!")), on)
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
+		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
 	}
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			continue
 		}
-		if name, _ := static(c.Args[0]); name != "set" {
+		if name, _ := Static(c.Args[0]); name != "set" {
 			continue
 		}
 		var args []string
 		for _, w := range c.Args[1:] {
-			v, _ := static(w)
+			v, _ := Static(w)
 			args = append(args, v)
 		}
 		setOptions(args, on)
@@ -458,15 +458,15 @@ func reliabilityShellOptions(in *inspector) map[string]bool {
 // of the script's arguments outside functions. A file without a shebang
 // that has no function, or that runs main "$@", is a script run with
 // bash x.sh.
-func reliabilityLibrary(in *inspector) bool {
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
+func reliabilityLibrary(in *Inspector) bool {
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
 		return false
 	}
-	if len(in.file.Functions) == 0 {
+	if len(in.File.Functions) == 0 {
 		return false
 	}
 	args := false
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		syntax.Walk(s, func(n syntax.Node) bool {
 			switch c := n.(type) {
 			case *syntax.FuncDecl:
@@ -484,21 +484,21 @@ func reliabilityLibrary(in *inspector) bool {
 
 // reliabilityLibrarySideEffects reports the statements a library runs at
 // its top level, when a script sources it.
-func reliabilityLibrarySideEffects(in *inspector) {
-	if !in.on("library-side-effects") || !reliabilityLibrary(in) {
+func reliabilityLibrarySideEffects(in *Inspector) {
+	if !in.On("library-side-effects") || !reliabilityLibrary(in) {
 		return
 	}
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		name := reliabilityOffender(s)
 		if name == "" {
 			continue
 		}
 		effect, ok := reliabilityEffects[name]
 		if !ok {
-			in.add("library-side-effects", s.Pos(), 1, name+" runs when a script sources this library: a library should only define functions and constants; move it into a function")
+			in.Add("library-side-effects", s.Pos(), 1, name+" runs when a script sources this library: a library should only define functions and constants; move it into a function")
 			continue
 		}
-		in.add("library-side-effects", s.Pos(), 1, name+" runs when a script sources this library: it "+effect+" of every script that does; a library should only define functions and constants")
+		in.Add("library-side-effects", s.Pos(), 1, name+" runs when a script sources this library: it "+effect+" of every script that does; a library should only define functions and constants")
 	}
 }
 
@@ -506,15 +506,15 @@ func reliabilityLibrarySideEffects(in *inspector) {
 // called from a script that sourced it, exit ends that script, which
 // cannot handle the error. In a subshell, ( … ) or $( … ), exit only ends
 // the subshell and is fine.
-func reliabilityExitInLibrary(in *inspector) {
-	if !in.on("exit-in-library") || !reliabilityLibrary(in) {
+func reliabilityExitInLibrary(in *Inspector) {
+	if !in.On("exit-in-library") || !reliabilityLibrary(in) {
 		return
 	}
-	for _, fn := range funcDecls(in.tree) {
-		walkBody(fn, true, func(n syntax.Node) bool {
+	for _, fn := range FuncDecls(in.Tree) {
+		WalkBody(fn, true, func(n syntax.Node) bool {
 			if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-				if name, _ := static(c.Args[0]); name == "exit" {
-					in.add("exit-in-library", c.Pos(), 1, "exit in a library function ends the script that sourced it, which cannot handle the error: return a status instead")
+				if name, _ := Static(c.Args[0]); name == "exit" {
+					in.Add("exit-in-library", c.Pos(), 1, "exit in a library function ends the script that sourced it, which cannot handle the error: return a status instead")
 				}
 			}
 			return true
@@ -526,8 +526,8 @@ func reliabilityExitInLibrary(in *inspector) {
 // outside functions, the pushd calls that no popd undoes: the caller is
 // left in another directory, and its relative paths break. Code in a
 // subshell is not counted: its directory dies with it.
-func reliabilityPushdWithoutPopd(in *inspector) {
-	if !in.on("pushd-without-popd") {
+func reliabilityPushdWithoutPopd(in *Inspector) {
+	if !in.On("pushd-without-popd") {
 		return
 	}
 	check := func(root syntax.Node) {
@@ -540,7 +540,7 @@ func reliabilityPushdWithoutPopd(in *inspector) {
 			case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
 				return false
 			case *syntax.CallExpr:
-				switch name, _ := static(reliabilityFirst(c)); name {
+				switch name, _ := Static(reliabilityFirst(c)); name {
 				case "pushd":
 					pushds = append(pushds, c.Pos())
 				case "popd":
@@ -551,13 +551,13 @@ func reliabilityPushdWithoutPopd(in *inspector) {
 		})
 		// The pushds left over are the last ones.
 		for _, pos := range pushds[min(popds, len(pushds)):] {
-			in.add("pushd-without-popd", pos, 1, "pushd with no popd: the caller is left in another directory; popd before returning, or cd in a subshell")
+			in.Add("pushd-without-popd", pos, 1, "pushd with no popd: the caller is left in another directory; popd before returning, or cd in a subshell")
 		}
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		check(fn)
 	}
-	check(in.tree)
+	check(in.Tree)
 }
 
 // reliabilityFirst returns the first word of a call, or nil.
@@ -571,12 +571,12 @@ func reliabilityFirst(c *syntax.CallExpr) *syntax.Word {
 // reliabilityMissingArgCheck reports, once per function, the first
 // positional parameter it reads without checking that the caller gave it:
 // an empty value then goes on silently (rm -rf "$1/" …).
-func reliabilityMissingArgCheck(in *inspector) {
+func reliabilityMissingArgCheck(in *Inspector) {
 	// With nounset, the shell already stops on a missing argument.
-	if !in.on("missing-arg-check") || reliabilityShellOptions(in)["nounset"] {
+	if !in.On("missing-arg-check") || reliabilityShellOptions(in)["nounset"] {
 		return
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -594,7 +594,7 @@ func reliabilityMissingArgCheck(in *inspector) {
 				return true
 			})
 		}
-		walkBody(fn, false, func(n syntax.Node) bool {
+		WalkBody(fn, false, func(n syntax.Node) bool {
 			switch c := n.(type) {
 			case *syntax.ParamExp:
 				if c.Param == nil {
@@ -621,26 +621,26 @@ func reliabilityMissingArgCheck(in *inspector) {
 					tested(w)
 				}
 			case *syntax.CallExpr:
-				name, _ := static(reliabilityFirst(c))
+				name, _ := Static(reliabilityFirst(c))
 				if name == "shift" {
 					all = true
 				}
 				if (name == "[" || name == "test") && len(c.Args) >= 3 {
 					for i, w := range c.Args[1 : len(c.Args)-1] {
-						if v, _ := static(w); v == "-z" || v == "-n" {
+						if v, _ := Static(w); v == "-z" || v == "-n" {
 							tested(c.Args[i+2])
 						}
 					}
 					// [ "$1" = "" ], [ "x$1" = "x" ]
 					for i := 2; i+1 < len(c.Args); i++ {
-						op, _ := static(c.Args[i])
+						op, _ := Static(c.Args[i])
 						if op != "=" && op != "==" && op != "!=" {
 							continue
 						}
-						if v, ok := static(c.Args[i+1]); ok && (v == "" || v == "x" || v == "X") {
+						if v, ok := Static(c.Args[i+1]); ok && (v == "" || v == "x" || v == "X") {
 							tested(c.Args[i-1])
 						}
-						if v, ok := static(c.Args[i-1]); ok && (v == "" || v == "x" || v == "X") {
+						if v, ok := Static(c.Args[i-1]); ok && (v == "" || v == "x" || v == "X") {
 							tested(c.Args[i+1])
 						}
 					}
@@ -651,10 +651,10 @@ func reliabilityMissingArgCheck(in *inspector) {
 				case syntax.TsMatch, syntax.TsMatchShort, syntax.TsNoMatch:
 					x, _ := c.X.(*syntax.Word)
 					y, _ := c.Y.(*syntax.Word)
-					if v, ok := static(y); ok && v == "" {
+					if v, ok := Static(y); ok && v == "" {
 						tested(x)
 					}
-					if v, ok := static(x); ok && v == "" {
+					if v, ok := Static(x); ok && v == "" {
 						tested(y)
 					}
 				}
@@ -668,7 +668,7 @@ func reliabilityMissingArgCheck(in *inspector) {
 			if checked[p.Param.Value] {
 				continue
 			}
-			in.add("missing-arg-check", p.Pos(), 1, fmt.Sprintf("%s reads $%s without checking that it was given: an empty value goes on silently; use ${%s:?…}, a default ${%s:-…}, or test $#",
+			in.Add("missing-arg-check", p.Pos(), 1, fmt.Sprintf("%s reads $%s without checking that it was given: an empty value goes on silently; use ${%s:?…}, a default ${%s:-…}, or test $#",
 				fn.Name.Value, p.Param.Value, p.Param.Value, p.Param.Value))
 			break
 		}
@@ -685,25 +685,25 @@ var reliabilityGuardOps = map[syntax.ParExpOperator]bool{
 
 // reliabilityBashVersion reports the bash features newer than the version
 // a project targets (option target, default 3.2: the bash of macOS).
-func reliabilityBashVersion(in *inspector) {
-	if !in.on("bash-version") {
+func reliabilityBashVersion(in *Inspector) {
+	if !in.On("bash-version") {
 		return
 	}
-	target, ok := reliabilityParseVersion(in.option("bash-version", "target"))
+	target, ok := reliabilityParseVersion(in.Option("bash-version", "target"))
 	if !ok {
 		return
 	}
-	why := "raise rules.bash-version.options.target if you no longer support bash " + in.option("bash-version", "target")
+	why := "raise rules.bash-version.options.target if you no longer support bash " + in.Option("bash-version", "target")
 	if target[0] < 4 {
 		why = "macOS still ships bash 3.2; raise rules.bash-version.options.target if you do not support it"
 	}
 	report := func(pos syntax.Pos, feature, version string) {
 		v, _ := reliabilityParseVersion(version)
 		if reliabilityNewer(v, target) {
-			in.add("bash-version", pos, 1, fmt.Sprintf("%s needs bash %s, newer than the %s targeted: %s", feature, version, in.option("bash-version", "target"), why))
+			in.Add("bash-version", pos, 1, fmt.Sprintf("%s needs bash %s, newer than the %s targeted: %s", feature, version, in.Option("bash-version", "target"), why))
 		}
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		switch c := n.(type) {
 		case *syntax.DeclClause:
 			if c.Variant.Value == "export" || c.Variant.Value == "readonly" {
@@ -748,19 +748,19 @@ func reliabilityBashVersion(in *inspector) {
 				report(c.OpPos, "[[ -v var ]]", "4.2")
 			}
 		case *syntax.CallExpr:
-			name, args := command(c)
+			name, args := Command(c)
 			switch name {
 			case "mapfile", "readarray":
 				report(c.Pos(), name, "4.0")
 			case "wait":
 				for _, w := range args {
-					if v, _ := static(w); strings.HasPrefix(v, "-") && strings.Contains(v, "n") {
+					if v, _ := Static(w); strings.HasPrefix(v, "-") && strings.Contains(v, "n") {
 						report(c.Pos(), "wait -n", "4.3")
 					}
 				}
 			case "shopt":
 				for _, w := range args {
-					if v, _ := static(w); v == "globstar" {
+					if v, _ := Static(w); v == "globstar" {
 						report(c.Pos(), "shopt globstar (**)", "4.0")
 					}
 				}
@@ -809,7 +809,7 @@ func reliabilityDeclFlags(c *syntax.DeclClause) []string {
 	var out []string
 	for _, a := range c.Args {
 		if a.Naked && a.Name == nil {
-			if v, ok := static(a.Value); ok && strings.HasPrefix(v, "-") {
+			if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") {
 				out = append(out, v)
 			}
 		}
@@ -842,23 +842,23 @@ func reliabilityNewer(a, b [2]int) bool {
 // takes arguments, at its top level or in its main function ($1, $#,
 // shift, getopts), and says nowhere how to call it: no usage, no -h or
 // --help.
-func reliabilityMissingUsage(in *inspector) {
-	if !in.on("missing-usage") || len(in.lines) == 0 || !strings.HasPrefix(in.lines[0], "#!") {
+func reliabilityMissingUsage(in *Inspector) {
+	if !in.On("missing-usage") || len(in.Lines) == 0 || !strings.HasPrefix(in.Lines[0], "#!") {
 		return
 	}
 	takes, help := false, false
 	// getopts 'vh' handles -h. A wrapper that hands "$@" to exec leaves
 	// the usage to the program it runs.
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 1 {
-			switch name, _ := static(c.Args[0]); name {
+			switch name, _ := Static(c.Args[0]); name {
 			case "getopts":
-				if spec, _ := static(c.Args[1]); strings.Contains(spec, "h") {
+				if spec, _ := Static(c.Args[1]); strings.Contains(spec, "h") {
 					help = true
 				}
 			case "exec":
 				for _, w := range c.Args[1:] {
-					if strings.Contains(string(in.src[w.Pos().Offset():w.End().Offset()]), "$@") {
+					if strings.Contains(string(in.Src[w.Pos().Offset():w.End().Offset()]), "$@") {
 						help = true
 					}
 				}
@@ -877,24 +877,24 @@ func reliabilityMissingUsage(in *inspector) {
 				}
 			}
 		case *syntax.CallExpr:
-			if name, _ := static(reliabilityFirst(c)); name == "getopts" || name == "shift" {
+			if name, _ := Static(reliabilityFirst(c)); name == "getopts" || name == "shift" {
 				takes = true
 			}
 		}
 		return !takes
 	}
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		syntax.Walk(s, visit)
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name != nil && fn.Name.Value == "main" {
-			walkBody(fn, false, visit)
+			WalkBody(fn, false, visit)
 		}
 	}
-	if !takes || help || reliabilityUsage.Match(in.src) {
+	if !takes || help || reliabilityUsage.Match(in.Src) {
 		return
 	}
-	in.addFile("missing-usage", 1, "script takes arguments and says nowhere how to call it: print a usage on -h, --help and bad arguments")
+	in.AddFile("missing-usage", 1, "script takes arguments and says nowhere how to call it: print a usage on -h, --help and bad arguments")
 }
 
 // reliabilityUsage matches a usage message or help option.
@@ -907,11 +907,11 @@ var reliabilityUsage = regexp.MustCompile(`(?i)usage|--help|(^|[\s'"(|])-h([\s'"
 // expansion ($((attempt * 2)), "$delay") is taken as a backoff. A loop
 // with no break and a test as condition (while [[ $i -lt 5 ]]) paces
 // work, it does not retry, and is not reported.
-func reliabilityRetryWithoutBackoff(in *inspector) {
-	if !in.on("retry-without-backoff") {
+func reliabilityRetryWithoutBackoff(in *Inspector) {
+	if !in.On("retry-without-backoff") {
 		return
 	}
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		var cond, body []*syntax.Stmt
 		until := false
 		switch c := n.(type) {
@@ -930,12 +930,12 @@ func reliabilityRetryWithoutBackoff(in *inspector) {
 				case *syntax.WhileClause, *syntax.ForClause, *syntax.FuncDecl:
 					return false // their own loops
 				case *syntax.CallExpr:
-					switch name, args := command(c); name {
+					switch name, args := Command(c); name {
 					case "break":
 						breaks = true
 					case "sleep":
 						if len(args) == 1 {
-							if v, ok := static(args[0]); ok && reliabilityDuration.MatchString(v) {
+							if v, ok := Static(args[0]); ok && reliabilityDuration.MatchString(v) {
 								sleeps = append(sleeps, c)
 							}
 						}
@@ -949,8 +949,8 @@ func reliabilityRetryWithoutBackoff(in *inspector) {
 			return true
 		}
 		for _, c := range sleeps {
-			v, _ := static(c.Args[len(c.Args)-1])
-			in.add("retry-without-backoff", c.Pos(), 1, "retry waits a constant "+v+" between tries: it hammers a service that struggles; back off, sleep $((2 ** attempt))")
+			v, _ := Static(c.Args[len(c.Args)-1])
+			in.Add("retry-without-backoff", c.Pos(), 1, "retry waits a constant "+v+" between tries: it hammers a service that struggles; back off, sleep $((2 ** attempt))")
 		}
 		return true
 	})
@@ -963,7 +963,7 @@ func reliabilityIsTest(s *syntax.Stmt) bool {
 	case *syntax.TestClause, *syntax.ArithmCmd:
 		return true
 	case *syntax.CallExpr:
-		name, _ := static(reliabilityFirst(c))
+		name, _ := Static(reliabilityFirst(c))
 		return name == "[" || name == "test"
 	}
 	return false
@@ -999,7 +999,7 @@ func reliabilityOffender(s *syntax.Stmt) string {
 		if len(c.Args) == 0 {
 			return ""
 		}
-		name, ok := static(c.Args[0])
+		name, ok := Static(c.Args[0])
 		if !ok {
 			return "a command"
 		}

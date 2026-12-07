@@ -11,7 +11,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(downloadWithoutChecksum) }
+func init() { RegisterFileCheck(downloadWithoutChecksum) }
 
 // downloadWithoutChecksumFile is a file as the script names it.
 type downloadWithoutChecksumFile struct {
@@ -36,13 +36,13 @@ type downloadWithoutChecksumEvent struct {
 // function, with no checksum or signature check in between, in source
 // order. HTTPS proves where the bytes come from, not that they are the
 // ones expected: a compromised server or mirror runs its code here.
-func downloadWithoutChecksum(in *inspector) {
-	if !in.on("download-without-checksum") {
+func downloadWithoutChecksum(in *Inspector) {
+	if !in.On("download-without-checksum") {
 		return
 	}
-	checks := downloadWithoutChecksumCheckingFunctions(in.tree)
+	checks := downloadWithoutChecksumCheckingFunctions(in.Tree)
 	var events []downloadWithoutChecksumEvent
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		st, ok := n.(*syntax.Stmt)
 		if !ok {
 			return true
@@ -53,8 +53,8 @@ func downloadWithoutChecksum(in *inspector) {
 		return true
 	})
 	sort.SliceStable(events, func(i, j int) bool { return events[i].pos.Offset() < events[j].pos.Offset() })
-	decls := funcDecls(in.tree)
-	assigned := downloadWithoutChecksumAssignments(in.tree)
+	decls := FuncDecls(in.Tree)
+	assigned := downloadWithoutChecksumAssignments(in.Tree)
 	pending := map[string]downloadWithoutChecksumEvent{}
 	for _, e := range events {
 		switch e.kind {
@@ -66,15 +66,15 @@ func downloadWithoutChecksum(in *inspector) {
 			d, ok := pending[e.file.key]
 			if !ok || (e.kind == 'x' && !downloadWithoutChecksumBinPath(d.file.key, false)) ||
 				downloadWithoutChecksumScope(decls, d.pos) != downloadWithoutChecksumScope(decls, e.pos) ||
-				downloadWithoutChecksumExclusive(in.tree, d.pos, e.pos) ||
+				downloadWithoutChecksumExclusive(in.Tree, d.pos, e.pos) ||
 				downloadWithoutChecksumReassigned(assigned, d.file.vars, d.pos, e.pos) {
 				continue
 			}
 			delete(pending, e.file.key)
 			if e.kind == 'r' {
-				in.add("download-without-checksum", e.pos, 1, fmt.Sprintf("%s is downloaded at line %d and run without a checksum or signature check: a tampered download runs with the script's rights; check it first, sha256sum -c", d.file.name, d.pos.Line()))
+				in.Add("download-without-checksum", e.pos, 1, fmt.Sprintf("%s is downloaded at line %d and run without a checksum or signature check: a tampered download runs with the script's rights; check it first, sha256sum -c", d.file.name, d.pos.Line()))
 			} else {
-				in.add("download-without-checksum", e.pos, 1, fmt.Sprintf("%s is downloaded at line %d and installed without a checksum or signature check: a tampered download is installed and runs on the host; check it first, sha256sum -c", d.file.name, d.pos.Line()))
+				in.Add("download-without-checksum", e.pos, 1, fmt.Sprintf("%s is downloaded at line %d and installed without a checksum or signature check: a tampered download is installed and runs on the host; check it first, sha256sum -c", d.file.name, d.pos.Line()))
 			}
 		}
 	}
@@ -96,7 +96,7 @@ func downloadWithoutChecksumEvents(st *syntax.Stmt, call *syntax.CallExpr, check
 			}
 		}
 	}
-	name, isStatic := static(words[0])
+	name, isStatic := Static(words[0])
 	name = path.Base(name)
 	args := words[1:]
 	if downloadWithoutChecksumIsCheck(name, isStatic, words[0], args, checks) {
@@ -135,7 +135,7 @@ func downloadWithoutChecksumEvents(st *syntax.Stmt, call *syntax.CallExpr, check
 // command itself, past sudo, env, exec and timeout.
 func downloadWithoutChecksumUnwrap(args []*syntax.Word) []*syntax.Word {
 	for len(args) > 0 {
-		name, ok := static(args[0])
+		name, ok := Static(args[0])
 		if !ok {
 			return args
 		}
@@ -144,7 +144,7 @@ func downloadWithoutChecksumUnwrap(args []*syntax.Word) []*syntax.Word {
 		case wrappers[name]:
 			args = args[1:]
 			for len(args) > 0 {
-				arg, ok := static(args[0])
+				arg, ok := Static(args[0])
 				if !ok || !(strings.HasPrefix(arg, "-") || (name == "env" && strings.Contains(arg, "="))) {
 					break
 				}
@@ -156,7 +156,7 @@ func downloadWithoutChecksumUnwrap(args []*syntax.Word) []*syntax.Word {
 		case name == "timeout":
 			args = args[1:]
 			for len(args) > 0 {
-				arg, ok := static(args[0])
+				arg, ok := Static(args[0])
 				if !ok || !strings.HasPrefix(arg, "-") {
 					break
 				}
@@ -216,7 +216,7 @@ var downloadWithoutChecksumInlineHash = regexp.MustCompile(`hashlib|Digest::|cre
 func downloadWithoutChecksumIsCheck(name string, isStatic bool, word *syntax.Word, args []*syntax.Word, checks map[string]bool) bool {
 	toolArgs, known := downloadWithoutChecksumToolArgs[name]
 	for _, w := range args {
-		v, ok := static(w)
+		v, ok := Static(w)
 		if !ok {
 			continue
 		}
@@ -239,7 +239,7 @@ func downloadWithoutChecksumIsCheck(name string, isStatic bool, word *syntax.Wor
 	if !isStatic {
 		return downloadWithoutChecksumCheckName.MatchString(downloadWithoutChecksumPrint(word))
 	}
-	raw, _ := static(word)
+	raw, _ := Static(word)
 	return !known && name != "hash" && !strings.Contains(raw, "/") && downloadWithoutChecksumCheckName.MatchString(name)
 }
 
@@ -249,7 +249,7 @@ func downloadWithoutChecksumIsCheck(name string, isStatic bool, word *syntax.Wor
 func downloadWithoutChecksumCheckingFunctions(tree *syntax.File) map[string]bool {
 	checks := map[string]bool{}
 	var decls []*syntax.FuncDecl
-	for _, fn := range funcDecls(tree) {
+	for _, fn := range FuncDecls(tree) {
 		if fn.Name != nil {
 			checks[fn.Name.Value] = false
 			decls = append(decls, fn)
@@ -265,7 +265,7 @@ func downloadWithoutChecksumCheckingFunctions(tree *syntax.File) map[string]bool
 			syntax.Walk(fn.Body, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok && !found {
 					if words := downloadWithoutChecksumUnwrap(call.Args); len(words) > 0 {
-						name, isStatic := static(words[0])
+						name, isStatic := Static(words[0])
 						found = downloadWithoutChecksumIsCheck(path.Base(name), isStatic, words[0], words[1:], checks)
 					}
 				}
@@ -311,7 +311,7 @@ func downloadWithoutChecksumSegments(w *syntax.Word) []downloadWithoutChecksumSe
 		case *syntax.ParamExp:
 			s := downloadWithoutChecksumSegment{name: downloadWithoutChecksumPrint(p)}
 			s.key = s.name
-			if p.Param == nil || !identifier.MatchString(p.Param.Value) {
+			if p.Param == nil || !Identifier.MatchString(p.Param.Value) {
 				s.special = true
 			} else {
 				s.variable = p.Param.Value
@@ -488,7 +488,7 @@ func downloadWithoutChecksumOptions(args []*syntax.Word, short string, long map[
 	var opts []downloadWithoutChecksumOption
 	var urls []*syntax.Word
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case !ok || v == "-" || !strings.HasPrefix(v, "-"):
 			urls = append(urls, args[i])
@@ -543,7 +543,7 @@ func downloadWithoutChecksumOutputs(name string, args []*syntax.Word, st *syntax
 		opts, urls = downloadWithoutChecksumOptions(args, downloadWithoutChecksumWgetShort, downloadWithoutChecksumWgetValues, true)
 	}
 	for _, u := range urls {
-		if downloadWithoutChecksumLocalURL.MatchString(prefix(u)) {
+		if downloadWithoutChecksumLocalURL.MatchString(Prefix(u)) {
 			return nil
 		}
 	}
@@ -715,7 +715,7 @@ func downloadWithoutChecksumInterpreterOf(name string) *downloadWithoutChecksumI
 // whether it runs its standard input instead.
 func downloadWithoutChecksumScript(spec downloadWithoutChecksumInterpreter, args []*syntax.Word) (*syntax.Word, bool) {
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case !ok:
 			return args[i], false
@@ -768,12 +768,12 @@ func downloadWithoutChecksumScript(spec downloadWithoutChecksumInterpreter, args
 // python3 -m pip …, or nil.
 func downloadWithoutChecksumPipModule(args []*syntax.Word) []*syntax.Word {
 	for i, w := range args {
-		v, _ := static(w)
+		v, _ := Static(w)
 		switch {
 		case v == "-mpip":
 			return args[i+1:]
 		case v == "-m" && i+1 < len(args):
-			if m, _ := static(args[i+1]); m == "pip" || m == "pip3" {
+			if m, _ := Static(args[i+1]); m == "pip" || m == "pip3" {
 				return args[i+2:]
 			}
 			return nil
@@ -798,7 +798,7 @@ func downloadWithoutChecksumPipInstall(args []*syntax.Word) []*syntax.Word {
 	var out []*syntax.Word
 	install := false
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case ok && downloadWithoutChecksumPipValues[v]:
 			i++
@@ -821,7 +821,7 @@ func downloadWithoutChecksumOperands(args []*syntax.Word, values map[string]bool
 	var out []*syntax.Word
 	found := len(subcommands) == 0
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		switch {
 		case ok && values[v]:
 			i++
@@ -858,7 +858,7 @@ func downloadWithoutChecksumInstalled(name string, args []*syntax.Word) ([]*synt
 	switch {
 	case name == "dpkg":
 		for _, w := range args {
-			if v, _ := static(w); v == "-i" || v == "--install" || v == "--unpack" {
+			if v, _ := Static(w); v == "-i" || v == "--install" || v == "--unpack" {
 				return downloadWithoutChecksumOperands(args, downloadWithoutChecksumInstallValues[name]), 'i'
 			}
 		}
@@ -875,7 +875,7 @@ func downloadWithoutChecksumInstalled(name string, args []*syntax.Word) ([]*synt
 		return out, 'i'
 	case name == "rpm":
 		for _, w := range args {
-			v, _ := static(w)
+			v, _ := Static(w)
 			cluster := strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.ContainsAny(v, "iUF") && !strings.ContainsAny(v, "qeVK")
 			if cluster || v == "--install" || v == "--upgrade" || v == "--freshen" || v == "--reinstall" {
 				return downloadWithoutChecksumOperands(args, downloadWithoutChecksumInstallValues[name]), 'i'
@@ -910,7 +910,7 @@ func downloadWithoutChecksumCopied(name string, args []*syntax.Word) []*syntax.W
 		return nil
 	}
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok || !strings.HasPrefix(v, "-") || v == "-" {
 			ops = append(ops, args[i])
 			continue
@@ -926,7 +926,7 @@ func downloadWithoutChecksumCopied(name string, args []*syntax.Word) []*syntax.W
 				dest = value(&i, text)
 			case "--mode":
 				if w := value(&i, text); w != nil {
-					mode, _ = static(w)
+					mode, _ = Static(w)
 				}
 			case "--owner", "--group", "--suffix":
 				if text == "" {
@@ -950,7 +950,7 @@ func downloadWithoutChecksumCopied(name string, args []*syntax.Word) []*syntax.W
 				dest = w
 			}
 			if c == 'm' && w != nil {
-				mode, _ = static(w)
+				mode, _ = Static(w)
 			}
 			break
 		}
@@ -999,7 +999,7 @@ func downloadWithoutChecksumExecutable(mode string) bool {
 // downloadWithoutChecksumChmod returns the files chmod makes executable.
 func downloadWithoutChecksumChmod(args []*syntax.Word) []*syntax.Word {
 	for i, w := range args {
-		v, ok := static(w)
+		v, ok := Static(w)
 		switch {
 		case ok && downloadWithoutChecksumMode.MatchString(v):
 			if downloadWithoutChecksumExecutable(v) {
@@ -1090,9 +1090,9 @@ func downloadWithoutChecksumAssignments(tree *syntax.File) map[string][]uint {
 		case *syntax.WordIter:
 			out[c.Name.Value] = append(out[c.Name.Value], c.Pos().Offset())
 		case *syntax.CallExpr:
-			if name, args := command(c); name == "read" {
+			if name, args := Command(c); name == "read" {
 				for _, w := range args {
-					if v, ok := static(w); ok && identifier.MatchString(v) {
+					if v, ok := Static(w); ok && Identifier.MatchString(v) {
 						out[v] = append(out[v], c.Pos().Offset())
 					}
 				}

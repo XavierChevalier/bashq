@@ -17,7 +17,7 @@ import (
 	"github.com/XavierChevalier/bashq/internal/discover"
 )
 
-func init() { registerFileCheck(sourceNotFound) }
+func init() { RegisterFileCheck(sourceNotFound) }
 
 // sourceNotFound reports source and . of a file anchored to the script's
 // own directory ("${BASH_SOURCE%/*}/lib/log.sh", "$(dirname "$0")/x.sh",
@@ -31,23 +31,23 @@ func init() { registerFileCheck(sourceNotFound) }
 // next to it (config.sh.example), git-ignored files, files outside the
 // repository, and files in an empty directory (a submodule not checked
 // out).
-func sourceNotFound(in *inspector) {
-	if !in.on("source-not-found") {
+func sourceNotFound(in *Inspector) {
+	if !in.On("source-not-found") {
 		return
 	}
 	// Only a script of its own on disk has a directory: not a snippet of a
 	// workflow (ci.yml#jobs.build), and not a symlink, which may be run
 	// from the directory of the link.
-	info, err := os.Lstat(in.file.Path)
+	info, err := os.Lstat(in.File.Path)
 	if err != nil || !info.Mode().IsRegular() {
 		return
 	}
-	self, err := filepath.Abs(in.file.Path)
+	self, err := filepath.Abs(in.File.Path)
 	if err != nil {
 		return
 	}
-	shebang := len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!")
-	s := sourceNotFoundScan(in.tree)
+	shebang := len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!")
+	s := sourceNotFoundScan(in.Tree)
 	r := &sourceNotFoundResolver{self: self, dollar0: shebang, library: !shebang, vars: s.vars, visiting: map[string]bool{}}
 	// A file the script sources may set the variables the script built
 	// its paths with: SCRIPT_DIR, set again by lib/common.sh. They are not
@@ -78,7 +78,7 @@ func sourceNotFound(in *inspector) {
 		if sourceNotFoundExcused(r, s.mentions, v.path, shown) {
 			continue
 		}
-		in.add("source-not-found", src.call.Pos(), 1, fmt.Sprintf("%s is sourced from the script's directory but does not exist: the script fails at this line; fix the path", shown))
+		in.Add("source-not-found", src.call.Pos(), 1, fmt.Sprintf("%s is sourced from the script's directory but does not exist: the script fails at this line; fix the path", shown))
 	}
 }
 
@@ -174,7 +174,7 @@ func sourceNotFoundScan(tree *syntax.File) *sourceNotFoundScanned {
 				s.mentions = append(s.mentions, sourceNotFoundMention{word: w, scope: scope, writes: sourceNotFoundWriters[name]})
 			}
 			for i, w := range args {
-				if v, _ := static(w); (name == "[" || name == "test") && logicFileTests[v] && i+1 < len(args) {
+				if v, _ := Static(w); (name == "[" || name == "test") && logicFileTests[v] && i+1 < len(args) {
 					s.mentions = append(s.mentions, sourceNotFoundMention{word: args[i+1], scope: scope, test: true})
 				}
 			}
@@ -183,7 +183,7 @@ func sourceNotFoundScan(tree *syntax.File) *sourceNotFoundScanned {
 				names = args
 			}
 			for _, w := range names {
-				if v, ok := static(w); ok {
+				if v, ok := Static(w); ok {
 					other(v)
 				}
 			}
@@ -237,7 +237,7 @@ func sourceNotFoundDecl(c *syntax.DeclClause, scope *syntax.FuncDecl, direct boo
 	plain := c.Variant.Value != "nameref"
 	for _, a := range c.Args {
 		if a.Name == nil {
-			if v, ok := static(a.Value); !ok || strings.TrimLeft(v, "-+rxg") != "" {
+			if v, ok := Static(a.Value); !ok || strings.TrimLeft(v, "-+rxg") != "" {
 				plain = false
 			}
 		}
@@ -359,9 +359,9 @@ func sourceNotFoundStops(s *syntax.Stmt) bool {
 // the wrappers and builtin, and its arguments. A leading backslash, which
 // skips aliases (\. "$DIR/nvm.sh"), is dropped.
 func sourceNotFoundCommand(c *syntax.CallExpr) (string, []*syntax.Word) {
-	name, args := command(c)
+	name, args := Command(c)
 	if name == "builtin" && len(args) > 0 {
-		next, ok := static(args[0])
+		next, ok := Static(args[0])
 		if !ok {
 			return "", nil
 		}
@@ -492,7 +492,7 @@ func (r *sourceNotFoundResolver) param(p *syntax.ParamExp, at int, scope *syntax
 			return fail, false
 		}
 		v = sourceNotFoundValue{path: r.self, named: true}
-	case identifier.MatchString(name):
+	case Identifier.MatchString(name):
 		var ok bool
 		if v, ok = r.variable(name, at, scope); !ok {
 			return fail, false
@@ -507,7 +507,7 @@ func (r *sourceNotFoundResolver) param(p *syntax.ParamExp, at int, scope *syntax
 	case syntax.ErrorUnset, syntax.ErrorUnsetOrNull, syntax.DefaultUnset, syntax.DefaultUnsetOrNull:
 		return v, true // set, and not empty: the value itself
 	case syntax.RemSmallSuffix:
-		pattern, ok := static(p.Exp.Word)
+		pattern, ok := Static(p.Exp.Word)
 		if !ok || pattern != "/*" || (!v.named && !v.canonical) {
 			return fail, false
 		}
@@ -640,7 +640,7 @@ func (r *sourceNotFoundResolver) cdPwd(cdStmt, pwdStmt *syntax.Stmt, at int, sco
 	}
 	physical := false
 	for _, a := range args {
-		switch v, _ := static(a); v {
+		switch v, _ := Static(a); v {
 		case "-P":
 			physical = true
 		case "-L":
@@ -681,7 +681,7 @@ func sourceNotFoundOperand(args []*syntax.Word, option func(string) bool) (*synt
 	var operands []*syntax.Word
 	options := true
 	for _, a := range args {
-		v, ok := static(a)
+		v, ok := Static(a)
 		switch {
 		case options && ok && v == "--":
 			options = false

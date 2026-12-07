@@ -10,7 +10,7 @@ import (
 // conditions counts the logical operators of every condition: the
 // condition of an if, elif, while or until, with the && and || between its
 // commands and those inside its tests, and every other [[ … ]] and (( … )).
-func (in *inspector) conditions() {
+func (in *Inspector) conditions() {
 	counted := map[syntax.Node]bool{}
 	var stmtOps func(s *syntax.Stmt) int
 	stmtOps = func(s *syntax.Stmt) int {
@@ -30,10 +30,10 @@ func (in *inspector) conditions() {
 			if len(c.Args) < 3 {
 				return 0
 			}
-			if name, _ := static(c.Args[0]); name == "[" || name == "test" {
+			if name, _ := Static(c.Args[0]); name == "[" || name == "test" {
 				n := 0
 				for _, w := range c.Args[2:] {
-					if v, _ := static(w); v == "-a" || v == "-o" {
+					if v, _ := Static(w); v == "-a" || v == "-o" {
 						n++
 					}
 				}
@@ -50,10 +50,10 @@ func (in *inspector) conditions() {
 	}
 	report := func(pos syntax.Pos, n int) {
 		if n > 0 {
-			in.add("condition-complexity", pos, n, fmt.Sprintf("condition has %d logical operators", n))
+			in.Add("condition-complexity", pos, n, fmt.Sprintf("condition has %d logical operators", n))
 		}
 	}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		switch c := node.(type) {
 		case *syntax.IfClause:
 			n := 0
@@ -119,8 +119,8 @@ func arithmOps(x syntax.ArithmExpr) int {
 // is a file with a shebang; a library, sourced by scripts, has none and
 // inherits their options. The options count when the shebang passes them
 // (#!/bin/bash -eu) or when a top-level set turns them on.
-func (in *inspector) strictMode() {
-	all := lines(in.src)
+func (in *Inspector) strictMode() {
+	all := lines(in.Src)
 	if len(all) == 0 || !strings.HasPrefix(all[0], "#!") {
 		return
 	}
@@ -134,17 +134,17 @@ func (in *inspector) strictMode() {
 	}
 	on := map[string]bool{}
 	setOptions(shebang, on)
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		c, ok := s.Cmd.(*syntax.CallExpr)
 		if !ok || len(c.Args) == 0 {
 			continue
 		}
-		if name, _ := static(c.Args[0]); name != "set" {
+		if name, _ := Static(c.Args[0]); name != "set" {
 			continue
 		}
 		var args []string
 		for _, w := range c.Args[1:] {
-			v, _ := static(w)
+			v, _ := Static(w)
 			args = append(args, v)
 		}
 		setOptions(args, on)
@@ -163,7 +163,7 @@ func (in *inspector) strictMode() {
 		fix = "set -euo pipefail"
 	}
 	in.found = append(in.found, Finding{
-		Rule: "strict-mode", Location: Location{Path: in.file.Path, Line: 1},
+		Rule: "strict-mode", Location: Location{Path: in.File.Path, Line: 1},
 		Message: fmt.Sprintf("script does not set %s: an error does not stop it; start it with %s", strings.Join(missing, ", "), fix),
 	})
 }

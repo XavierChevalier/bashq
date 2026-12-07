@@ -8,17 +8,17 @@ import (
 )
 
 func init() {
-	registerFileCheck(complexityReturns)
-	registerFileCheck(complexityCases)
-	registerFileCheck(complexityCaseBranches)
-	registerFileCheck(complexityNestedCases)
-	registerFileCheck(complexityNestedTernaries)
-	registerFileCheck(complexityPipelines)
-	registerFileCheck(complexitySubstitutions)
-	registerFileCheck(complexityEmbeddedPrograms)
-	registerFileCheck(complexityHeredocs)
-	registerFileCheck(complexityFile)
-	registerFileCheck(complexityGlobals)
+	RegisterFileCheck(complexityReturns)
+	RegisterFileCheck(complexityCases)
+	RegisterFileCheck(complexityCaseBranches)
+	RegisterFileCheck(complexityNestedCases)
+	RegisterFileCheck(complexityNestedTernaries)
+	RegisterFileCheck(complexityPipelines)
+	RegisterFileCheck(complexitySubstitutions)
+	RegisterFileCheck(complexityEmbeddedPrograms)
+	RegisterFileCheck(complexityHeredocs)
+	RegisterFileCheck(complexityFile)
+	RegisterFileCheck(complexityGlobals)
 }
 
 // complexityGlobals counts the global variables of a file
@@ -26,13 +26,13 @@ func init() {
 // assignments, declare, typeset, export, for loops), and those declared
 // with declare -g in a function, each name once. Names made readonly are
 // constants, not state, and do not count; nor does code in a subshell.
-func complexityGlobals(in *inspector) {
-	if !in.on("global-variables") {
+func complexityGlobals(in *Inspector) {
+	if !in.On("global-variables") {
 		return
 	}
 	globals := map[string]bool{}
 	constants := map[string]bool{}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		switch c := node.(type) {
 		case *syntax.Subshell, *syntax.CmdSubst, *syntax.ProcSubst:
 			return false
@@ -86,7 +86,7 @@ func complexityGlobals(in *inspector) {
 			n++
 		}
 	}
-	in.addFile("global-variables", n, fmt.Sprintf("file has %d global variables: pass values as arguments, or make the constants readonly", n))
+	in.AddFile("global-variables", n, fmt.Sprintf("file has %d global variables: pass values as arguments, or make the constants readonly", n))
 }
 
 // complexityDeclHas reports whether a declare clause has an option letter
@@ -96,7 +96,7 @@ func complexityDeclHas(d *syntax.DeclClause, letter byte) bool {
 		if a.Name != nil || !a.Naked {
 			continue
 		}
-		if v, ok := static(a.Value); ok && strings.HasPrefix(v, "-") && strings.IndexByte(v, letter) > 0 {
+		if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") && strings.IndexByte(v, letter) > 0 {
 			return true
 		}
 	}
@@ -121,22 +121,22 @@ func complexityDeclNames(d *syntax.DeclClause, globals, constants map[string]boo
 // complexityFile reports the cognitive complexity of a whole file, its
 // functions and its top level added up (file-complexity): many simple
 // functions can make a file that is hard to hold in mind.
-func complexityFile(in *inspector) {
-	if !in.on("file-complexity") {
+func complexityFile(in *Inspector) {
+	if !in.On("file-complexity") {
 		return
 	}
-	n := in.file.Cognitive
-	in.addFile("file-complexity", n, fmt.Sprintf("file has a cognitive complexity of %d in total: split it into libraries", n))
+	n := in.File.Cognitive
+	in.AddFile("file-complexity", n, fmt.Sprintf("file has a cognitive complexity of %d in total: split it into libraries", n))
 }
 
 // complexityHeredocs measures the body of every heredoc (heredoc-length),
 // in lines, at the redirection. A heredoc an interpreter reads as its
 // program is embedded-program-length's.
-func complexityHeredocs(in *inspector) {
-	if !in.on("heredoc-length") {
+func complexityHeredocs(in *Inspector) {
+	if !in.On("heredoc-length") {
 		return
 	}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		s, ok := node.(*syntax.Stmt)
 		if !ok {
 			return true
@@ -147,7 +147,7 @@ func complexityHeredocs(in *inspector) {
 		for _, r := range s.Redirs {
 			if r.Hdoc != nil {
 				n := complexityHeredocLines(in, r)
-				in.add("heredoc-length", r.OpPos, n, fmt.Sprintf("heredoc is %d lines long: move it to a template file", n))
+				in.Add("heredoc-length", r.OpPos, n, fmt.Sprintf("heredoc is %d lines long: move it to a template file", n))
 			}
 		}
 		return true
@@ -176,14 +176,14 @@ var complexityLanguages = map[string][2]string{
 // awk, sed, jq, perl -e, python -c…, or nil when the program comes from a
 // file (-f) or the call is to something else.
 func complexityProgram(c *syntax.CallExpr) (string, *syntax.Word) {
-	name, args := command(c)
+	name, args := Command(c)
 	lang, ok := complexityLanguages[name]
 	if !ok {
 		return "", nil
 	}
 	values := complexityValueOptions[lang[0]]
 	for i := 0; i < len(args); i++ {
-		v, isStatic := static(args[i])
+		v, isStatic := Static(args[i])
 		switch {
 		case !isStatic:
 			if lang[1] == "" {
@@ -215,16 +215,16 @@ func complexityProgram(c *syntax.CallExpr) (string, *syntax.Word) {
 // that a script holds (embedded-program-length), in lines: the program of
 // awk, sed and jq, of perl -e, python -c, ruby -e, node -e, php -r, and the
 // heredoc an interpreter reads on its standard input.
-func complexityEmbeddedPrograms(in *inspector) {
-	if !in.on("embedded-program-length") {
+func complexityEmbeddedPrograms(in *Inspector) {
+	if !in.On("embedded-program-length") {
 		return
 	}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		switch c := node.(type) {
 		case *syntax.CallExpr:
 			if lang, w := complexityProgram(c); w != nil {
 				n := int(w.End().Line()) - int(w.Pos().Line()) + 1
-				in.add("embedded-program-length", c.Pos(), n, fmt.Sprintf("%s program is %d lines long: move it to a file of its own", lang, n))
+				in.Add("embedded-program-length", c.Pos(), n, fmt.Sprintf("%s program is %d lines long: move it to a file of its own", lang, n))
 			}
 		case *syntax.Stmt:
 			call, ok := c.Cmd.(*syntax.CallExpr)
@@ -238,7 +238,7 @@ func complexityEmbeddedPrograms(in *inspector) {
 			for _, r := range c.Redirs {
 				if r.Hdoc != nil {
 					n := complexityHeredocLines(in, r)
-					in.add("embedded-program-length", call.Pos(), n, fmt.Sprintf("%s program is %d lines long: move it to a file of its own", lang, n))
+					in.Add("embedded-program-length", call.Pos(), n, fmt.Sprintf("%s program is %d lines long: move it to a file of its own", lang, n))
 				}
 			}
 		}
@@ -250,13 +250,13 @@ func complexityEmbeddedPrograms(in *inspector) {
 // interpreter that reads its program on its standard input (python3 -,
 // node, perl with no file), or "".
 func complexityStdinInterpreter(c *syntax.CallExpr) string {
-	name, args := command(c)
+	name, args := Command(c)
 	lang, ok := complexityLanguages[name]
 	if !ok || lang[1] == "" {
 		return ""
 	}
 	for _, w := range args {
-		v, isStatic := static(w)
+		v, isStatic := Static(w)
 		if !isStatic || v == lang[1] || v == "-m" || (v != "-" && !strings.HasPrefix(v, "-")) {
 			return "" // a program in an argument, a module, a file
 		}
@@ -265,22 +265,22 @@ func complexityStdinInterpreter(c *syntax.CallExpr) string {
 }
 
 // complexityHeredocLines returns the number of lines of a heredoc body.
-func complexityHeredocLines(in *inspector, r *syntax.Redirect) int {
-	body := string(in.src[r.Hdoc.Pos().Offset():r.Hdoc.End().Offset()])
+func complexityHeredocLines(in *Inspector, r *syntax.Redirect) int {
+	body := string(in.Src[r.Hdoc.Pos().Offset():r.Hdoc.End().Offset()])
 	return strings.Count(body, "\n")
 }
 
 // complexitySubstitutions measures how deep command and process
 // substitutions nest (substitution-depth): once per outermost one, at its
 // position, with the depth of its deepest branch.
-func complexitySubstitutions(in *inspector) {
-	if !in.on("substitution-depth") {
+func complexitySubstitutions(in *Inspector) {
+	if !in.On("substitution-depth") {
 		return
 	}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		if stmts, ok := complexitySubstStmts(node); ok {
 			n := 1 + complexityDepthIn(stmts)
-			in.add("substitution-depth", node.Pos(), n, fmt.Sprintf("command substitutions nested %d deep: give the inner results a name", n))
+			in.Add("substitution-depth", node.Pos(), n, fmt.Sprintf("command substitutions nested %d deep: give the inner results a name", n))
 			return false
 		}
 		return true
@@ -315,30 +315,30 @@ func complexityDepthIn(stmts []*syntax.Stmt) int {
 
 // complexityPipelines measures every pipeline: its number of stages
 // (pipeline-length), |& included.
-func complexityPipelines(in *inspector) {
-	if !in.on("pipeline-length") {
+func complexityPipelines(in *Inspector) {
+	if !in.On("pipeline-length") {
 		return
 	}
 	inner := map[*syntax.BinaryCmd]bool{}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		c, ok := node.(*syntax.BinaryCmd)
 		if !ok || (c.Op != syntax.Pipe && c.Op != syntax.PipeAll) || inner[c] {
 			return true
 		}
 		n := len(pipeline(c, inner))
-		in.add("pipeline-length", c.Pos(), n, fmt.Sprintf("pipeline has %d stages: name the steps with functions, or do the work in one awk", n))
+		in.Add("pipeline-length", c.Pos(), n, fmt.Sprintf("pipeline has %d stages: name the steps with functions, or do the work in one awk", n))
 		return true
 	})
 }
 
 // complexityNestedTernaries reports a ?: inside another one, in its
 // condition or in either of its values (nested-ternary), once.
-func complexityNestedTernaries(in *inspector) {
-	if !in.on("nested-ternary") {
+func complexityNestedTernaries(in *Inspector) {
+	if !in.On("nested-ternary") {
 		return
 	}
 	reported := map[*syntax.BinaryArithm]bool{}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		outer, ok := node.(*syntax.BinaryArithm)
 		if !ok || outer.Op != syntax.TernQuest {
 			return true
@@ -347,7 +347,7 @@ func complexityNestedTernaries(in *inspector) {
 			syntax.Walk(side, func(n syntax.Node) bool {
 				if inner, ok := n.(*syntax.BinaryArithm); ok && inner.Op == syntax.TernQuest && !reported[inner] {
 					reported[inner] = true
-					in.add("nested-ternary", inner.OpPos, 1, "nested ?: operators: use an if")
+					in.Add("nested-ternary", inner.OpPos, 1, "nested ?: operators: use an if")
 				}
 				return true
 			})
@@ -359,12 +359,12 @@ func complexityNestedTernaries(in *inspector) {
 // complexityNestedCases reports a case in a branch of another case
 // (nested-case), once, unless a function declared in between makes it the
 // function's own.
-func complexityNestedCases(in *inspector) {
-	if !in.on("nested-case") {
+func complexityNestedCases(in *Inspector) {
+	if !in.On("nested-case") {
 		return
 	}
 	reported := map[*syntax.CaseClause]bool{}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		outer, ok := node.(*syntax.CaseClause)
 		if !ok {
 			return true
@@ -378,7 +378,7 @@ func complexityNestedCases(in *inspector) {
 					case *syntax.CaseClause:
 						if !reported[inner] {
 							reported[inner] = true
-							in.add("nested-case", inner.Case, 1, "case inside a case: move the inner one to a function")
+							in.Add("nested-case", inner.Case, 1, "case inside a case: move the inner one to a function")
 						}
 						return false
 					}
@@ -393,11 +393,11 @@ func complexityNestedCases(in *inspector) {
 // complexityCaseBranches measures the length of every case branch
 // (case-branch-length), in lines, from its pattern to its ;; (or to its last
 // command when it has none).
-func complexityCaseBranches(in *inspector) {
-	if !in.on("case-branch-length") {
+func complexityCaseBranches(in *Inspector) {
+	if !in.On("case-branch-length") {
 		return
 	}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		c, ok := node.(*syntax.CaseClause)
 		if !ok {
 			return true
@@ -412,55 +412,55 @@ func complexityCaseBranches(in *inspector) {
 				end = item.OpPos
 			}
 			n := int(end.Line()) - int(start.Line()) + 1
-			in.add("case-branch-length", start, n, fmt.Sprintf("case branch %s) is %d lines long", complexityPatterns(in, item), n))
+			in.Add("case-branch-length", start, n, fmt.Sprintf("case branch %s) is %d lines long", complexityPatterns(in, item), n))
 		}
 		return true
 	})
 }
 
 // complexityPatterns returns the patterns of a case branch as written.
-func complexityPatterns(in *inspector, item *syntax.CaseItem) string {
+func complexityPatterns(in *Inspector, item *syntax.CaseItem) string {
 	first, last := item.Patterns[0], item.Patterns[len(item.Patterns)-1]
-	return string(in.src[first.Pos().Offset():last.End().Offset()])
+	return string(in.Src[first.Pos().Offset():last.End().Offset()])
 }
 
 // complexityCases measures every case: its number of branches
 // (case-too-many-branches). A branch is one pattern list, a|b) included.
-func complexityCases(in *inspector) {
-	if !in.on("case-too-many-branches") {
+func complexityCases(in *Inspector) {
+	if !in.On("case-too-many-branches") {
 		return
 	}
-	syntax.Walk(in.tree, func(node syntax.Node) bool {
+	syntax.Walk(in.Tree, func(node syntax.Node) bool {
 		if c, ok := node.(*syntax.CaseClause); ok {
-			in.add("case-too-many-branches", c.Case, len(c.Items), fmt.Sprintf("case has %d branches", len(c.Items)))
+			in.Add("case-too-many-branches", c.Case, len(c.Items), fmt.Sprintf("case has %d branches", len(c.Items)))
 		}
 		return true
 	})
 }
 
 // complexityAddFunc records a candidate about a whole function declaration.
-func complexityAddFunc(in *inspector, rule string, fn *syntax.FuncDecl, value int, msg string) {
+func complexityAddFunc(in *Inspector, rule string, fn *syntax.FuncDecl, value int, msg string) {
 	in.found = append(in.found, Finding{
 		Rule:     rule,
-		Location: Location{Path: in.file.Path, Line: int(fn.Pos().Line()), EndLine: int(fn.End().Line())},
+		Location: Location{Path: in.File.Path, Line: int(fn.Pos().Line()), EndLine: int(fn.End().Line())},
 		Function: fn.Name.Value, Value: value, Message: msg,
 	})
 }
 
 // complexityReturns counts the return and exit of every function
 // (too-many-returns): each is a way out a reader has to keep in mind.
-func complexityReturns(in *inspector) {
-	if !in.on("too-many-returns") {
+func complexityReturns(in *Inspector) {
+	if !in.On("too-many-returns") {
 		return
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
 		n := 0
-		walkBody(fn, false, func(node syntax.Node) bool {
+		WalkBody(fn, false, func(node syntax.Node) bool {
 			if c, ok := node.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-				if name, _ := static(c.Args[0]); name == "return" || name == "exit" {
+				if name, _ := Static(c.Args[0]); name == "return" || name == "exit" {
 					n++
 				}
 			}

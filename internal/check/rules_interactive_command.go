@@ -10,7 +10,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(interactiveCommand) }
+func init() { RegisterFileCheck(interactiveCommand) }
 
 // interactiveCommandKind is how a command waits for a person.
 type interactiveCommandKind int
@@ -66,21 +66,21 @@ type interactiveCommandFinding struct {
 // interactiveCommand reports the commands that wait for an answer or need
 // a terminal: in CI, cron, a Dockerfile or over ssh nobody answers, and
 // the script hangs or fails.
-func interactiveCommand(in *inspector) {
-	if !in.on("interactive-command") {
+func interactiveCommand(in *Inspector) {
+	if !in.On("interactive-command") {
 		return
 	}
 	defined := map[string]bool{} // functions and bashx mocks: not the real command
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		defined[fn.Name.Value] = true
 	}
 	fed := map[string]bool{} // functions called with input piped in or read from a file
-	interactiveCommandWalk(in.tree, func(c *syntax.CallExpr, stack []syntax.Node) {
-		name, args := command(c)
+	interactiveCommandWalk(in.Tree, func(c *syntax.CallExpr, stack []syntax.Node) {
+		name, args := Command(c)
 		switch name {
 		case "mock", "test::mock", "test::mock_command":
 			if len(args) > 0 {
-				if v, ok := static(args[0]); ok {
+				if v, ok := Static(args[0]); ok {
 					defined[v] = true
 				}
 			}
@@ -89,20 +89,20 @@ func interactiveCommand(in *inspector) {
 			fed[name] = true
 		}
 	})
-	values := reliabilityOptionValues(in.tree)
-	aware := interactiveCommandAware(in.tree)
+	values := reliabilityOptionValues(in.Tree)
+	aware := interactiveCommandAware(in.Tree)
 	var found []interactiveCommandFinding
-	interactiveCommandWalk(in.tree, func(c *syntax.CallExpr, stack []syntax.Node) {
-		name, args := command(c)
+	interactiveCommandWalk(in.Tree, func(c *syntax.CallExpr, stack []syntax.Node) {
+		name, args := Command(c)
 		if name == "" && len(c.Args) > 1 && interactiveCommandSudo(c.Args[0]) {
-			name, args = command(&syntax.CallExpr{Args: c.Args[1:]}) // $SUDO apt-get install
+			name, args = Command(&syntax.CallExpr{Args: c.Args[1:]}) // $SUDO apt-get install
 		}
 		answered, redirected := interactiveCommandStdin(stack, fed)
 		if name == "read" && !redirected && interactiveCommandReadsStdin(args) {
 			aware = true // the script asks a person itself
 		}
 		tool, ok := interactiveCommandTools[name]
-		if !ok || defined[name] || (tool.set != nil && tool.set.Match(in.src)) {
+		if !ok || defined[name] || (tool.set != nil && tool.set.Match(in.Src)) {
 			return
 		}
 		words, ok := interactiveCommandArgs(args, values)
@@ -120,7 +120,7 @@ func interactiveCommand(in *inspector) {
 	})
 	for _, f := range found {
 		if f.certain || !aware {
-			in.add("interactive-command", f.pos, 1, f.msg)
+			in.Add("interactive-command", f.pos, 1, f.msg)
 		}
 	}
 }
@@ -173,7 +173,7 @@ func interactiveCommandStdin(stack []syntax.Node, fed map[string]bool) (answered
 				}
 				switch r.Op {
 				case syntax.RdrIn, syntax.RdrInOut, syntax.DplIn, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc:
-					v, _ := static(r.Word)
+					v, _ := Static(r.Word)
 					closed := (r.Op == syntax.RdrIn && v == "/dev/null") || (r.Op == syntax.DplIn && v == "-")
 					answered, redirected = answered || !closed, true
 				}
@@ -239,7 +239,7 @@ func interactiveCommandTerminalTest(cond syntax.Node) bool {
 		case *syntax.UnaryTest:
 			found = found || x.Op == syntax.TsFdTerm
 		case *syntax.CallExpr:
-			name, args := command(x)
+			name, args := Command(x)
 			found = found || name == "tty" || ((name == "[" || name == "test") && interactiveCommandHasWord(args, "-t"))
 		case *syntax.ParamExp:
 			found = found || (x.Param != nil && interactiveCommandGuardName.MatchString(x.Param.Value))
@@ -258,16 +258,16 @@ func interactiveCommandAware(tree *syntax.File) bool {
 		switch x := n.(type) {
 		case *syntax.UnaryTest:
 			if w, ok := x.X.(*syntax.Word); ok && x.Op == syntax.TsFdTerm {
-				v, _ := static(w)
+				v, _ := Static(w)
 				aware = aware || v == "0"
 			}
 		case *syntax.CallExpr:
-			name, args := command(x)
+			name, args := Command(x)
 			aware = aware || name == "tty"
 			if name == "[" || name == "test" {
 				for i := 0; i+1 < len(args); i++ {
-					a, _ := static(args[i])
-					b, _ := static(args[i+1])
+					a, _ := Static(args[i])
+					b, _ := Static(args[i+1])
 					aware = aware || (a == "-t" && b == "0")
 				}
 			}
@@ -292,7 +292,7 @@ func interactiveCommandReadsStdin(args []*syntax.Word) bool {
 
 func interactiveCommandHasWord(args []*syntax.Word, word string) bool {
 	for _, w := range args {
-		if v, _ := static(w); v == word {
+		if v, _ := Static(w); v == word {
 			return true
 		}
 	}
@@ -312,7 +312,7 @@ var interactiveCommandOptionName = regexp.MustCompile(`(?i)opt|flag|^args?$|_arg
 func interactiveCommandArgs(args []*syntax.Word, values map[string][]*syntax.Word) ([]string, bool) {
 	var out []string
 	for _, w := range reliabilityExpand(args, values) {
-		if v, ok := static(w); ok {
+		if v, ok := Static(w); ok {
 			out = append(out, v)
 			continue
 		}
@@ -324,7 +324,7 @@ func interactiveCommandArgs(args []*syntax.Word, values map[string][]*syntax.Wor
 			}
 		}
 		if len(parts) != 1 {
-			out = append(out, prefix(w)+"$")
+			out = append(out, Prefix(w)+"$")
 			continue
 		}
 		switch p := parts[0].(type) {
@@ -339,7 +339,7 @@ func interactiveCommandArgs(args []*syntax.Word, values map[string][]*syntax.Wor
 			}
 			out = append(out, "$")
 		default:
-			out = append(out, prefix(w)+"$")
+			out = append(out, Prefix(w)+"$")
 		}
 	}
 	return out, true
@@ -353,11 +353,11 @@ func interactiveCommandOneWord(p *syntax.ParamExp) bool {
 		return false
 	}
 	if w, ok := p.Index.(*syntax.Word); ok {
-		if v, _ := static(w); v == "@" || v == "*" {
+		if v, _ := Static(w); v == "@" || v == "*" {
 			return false
 		}
 	}
-	if p.Exp != nil && p.Exp.Word != nil && strings.HasPrefix(prefix(p.Exp.Word), "-") {
+	if p.Exp != nil && p.Exp.Word != nil && strings.HasPrefix(Prefix(p.Exp.Word), "-") {
 		return false
 	}
 	return !interactiveCommandOptionName.MatchString(p.Param.Value)

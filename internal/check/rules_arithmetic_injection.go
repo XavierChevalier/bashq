@@ -10,7 +10,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(arithmeticInjection) }
+func init() { RegisterFileCheck(arithmeticInjection) }
 
 const arithmeticInjectionRule = "arithmetic-injection"
 
@@ -22,8 +22,8 @@ const arithmeticInjectionRule = "arithmetic-injection"
 // a value such as a[$(cmd)] runs cmd. A value checked to be a number
 // before, in the same function, is not reported, nor are the bashx test
 // functions (test_*), whose arguments are the rows of their table.
-func arithmeticInjection(in *inspector) {
-	if !in.on(arithmeticInjectionRule) {
+func arithmeticInjection(in *Inspector) {
+	if !in.On(arithmeticInjectionRule) {
 		return
 	}
 	a := arithmeticInjectionAnalyze(in)
@@ -38,7 +38,7 @@ func arithmeticInjection(in *inspector) {
 				continue
 			}
 			reported[u.name] = true
-			in.add(arithmeticInjectionRule, u.pos, 1, arithmeticInjectionMessage(u.name, s.fn == nil))
+			in.Add(arithmeticInjectionRule, u.pos, 1, arithmeticInjectionMessage(u.name, s.fn == nil))
 		}
 	}
 }
@@ -117,7 +117,7 @@ type arithmeticInjectionKey struct {
 }
 
 type arithmeticInjectionFile struct {
-	in          *inspector
+	in          *Inspector
 	scopes      []*arithmeticInjectionScope
 	funcs       map[string][]*arithmeticInjectionScope
 	calls       map[string][]arithmeticInjectionCall
@@ -136,7 +136,7 @@ type arithmeticInjectionFile struct {
 // arithmeticInjectionBuiltinArrays are the indexed arrays bash sets.
 var arithmeticInjectionBuiltinArrays = []string{"BASH_ARGC", "BASH_ARGV", "BASH_LINENO", "BASH_REMATCH", "BASH_SOURCE", "BASH_VERSINFO", "COMP_WORDS", "DIRSTACK", "FUNCNAME", "GROUPS", "PIPESTATUS"}
 
-func arithmeticInjectionAnalyze(in *inspector) *arithmeticInjectionFile {
+func arithmeticInjectionAnalyze(in *Inspector) *arithmeticInjectionFile {
 	a := &arithmeticInjectionFile{
 		in: in, funcs: map[string][]*arithmeticInjectionScope{}, calls: map[string][]arithmeticInjectionCall{},
 		mentioned: map[string]bool{}, leavers: map[string]bool{}, indexed: map[string]bool{}, assoc: map[string]bool{},
@@ -146,10 +146,10 @@ func arithmeticInjectionAnalyze(in *inspector) *arithmeticInjectionFile {
 	for _, name := range arithmeticInjectionBuiltinArrays {
 		a.indexed[name] = true
 	}
-	top := &arithmeticInjectionScope{to: len(in.src) + 1}
+	top := &arithmeticInjectionScope{to: len(in.Src) + 1}
 	a.scopes = append(a.scopes, top)
-	tested := arithmeticInjectionTableFunctions(in.tree)
-	for _, fn := range funcDecls(in.tree) {
+	tested := arithmeticInjectionTableFunctions(in.Tree)
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -158,9 +158,9 @@ func arithmeticInjectionAnalyze(in *inspector) *arithmeticInjectionFile {
 			trusted: strings.HasPrefix(name, "test_") || tested[name]}
 		a.scopes = append(a.scopes, s)
 		a.funcs[name] = append(a.funcs[name], s)
-		walkBody(fn, true, func(n syntax.Node) bool {
+		WalkBody(fn, true, func(n syntax.Node) bool {
 			if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
-				if v, _ := static(c.Args[0]); v == "exit" {
+				if v, _ := Static(c.Args[0]); v == "exit" {
 					a.leavers[name] = true
 				}
 			}
@@ -200,8 +200,8 @@ func arithmeticInjectionTableFunctions(tree *syntax.File) map[string]bool {
 	out := map[string]bool{}
 	syntax.Walk(tree, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 1 {
-			if v, _ := static(c.Args[0]); v == "test::cases" {
-				if fn, ok := static(c.Args[1]); ok {
+			if v, _ := Static(c.Args[0]); v == "test::cases" {
+				if fn, ok := Static(c.Args[1]); ok {
 					out[fn] = true
 				}
 			}
@@ -217,7 +217,7 @@ func arithmeticInjectionTableFunctions(tree *syntax.File) map[string]bool {
 func (a *arithmeticInjectionFile) facts() {
 	inFunc := 0
 	var stack []syntax.Node
-	syntax.Walk(a.in.tree, func(n syntax.Node) bool {
+	syntax.Walk(a.in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			if _, ok := stack[len(stack)-1].(*syntax.FuncDecl); ok {
 				inFunc--
@@ -259,7 +259,7 @@ func (a *arithmeticInjectionFile) facts() {
 			}
 			a.mention(c.Value)
 			if c.Value != nil && c.Index == nil {
-				if v, ok := static(c.Value); ok {
+				if v, ok := Static(c.Value); ok {
 					a.statics[c.Name.Value] = append(a.statics[c.Name.Value], v)
 				} else {
 					a.dynamic[c.Name.Value] = true
@@ -269,17 +269,17 @@ func (a *arithmeticInjectionFile) facts() {
 			if len(c.Args) == 0 {
 				break
 			}
-			name, _ := static(c.Args[0])
+			name, _ := Static(c.Args[0])
 			switch name {
 			case "read":
 				for _, w := range optionNames(c.Args[1:], "adinNptu", "a", false) {
-					if v, ok := static(w); ok {
+					if v, ok := Static(w); ok {
 						a.indexed[v] = true
 					}
 				}
 			case "mapfile", "readarray":
 				if names := optionNames(c.Args[1:], "dnOsuCc", "", true); len(names) > 0 {
-					if v, ok := static(names[len(names)-1]); ok {
+					if v, ok := Static(names[len(names)-1]); ok {
 						a.indexed[v] = true
 					}
 				}
@@ -289,8 +289,8 @@ func (a *arithmeticInjectionFile) facts() {
 				if len(c.Args) < 2 {
 					break
 				}
-				if _, ok := static(c.Args[1]); !ok {
-					for _, tok := range arithmeticInjectionToken.FindAllString(prefix(c.Args[1]), -1) {
+				if _, ok := Static(c.Args[1]); !ok {
+					for _, tok := range arithmeticInjectionToken.FindAllString(Prefix(c.Args[1]), -1) {
 						a.mentioned[tok] = true
 					}
 				}
@@ -304,7 +304,7 @@ func (a *arithmeticInjectionFile) facts() {
 // the value of a variable or an array: handler=on_error, steps=(build
 // test). The function may be called from there with anything.
 func (a *arithmeticInjectionFile) mention(w *syntax.Word) {
-	if v, ok := static(w); ok && len(a.funcs[v]) > 0 {
+	if v, ok := Static(w); ok && len(a.funcs[v]) > 0 {
 		a.mentioned[v] = true
 	}
 }
@@ -316,10 +316,10 @@ var arithmeticInjectionToken = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_:.-]*`)
 // children of a node, as with syntax.Walk.
 func (a *arithmeticInjectionFile) walk(s *arithmeticInjectionScope, visit func(syntax.Node) bool) {
 	if s.fn != nil {
-		walkBody(s.fn, false, visit)
+		WalkBody(s.fn, false, visit)
 		return
 	}
-	syntax.Walk(a.in.tree, func(n syntax.Node) bool {
+	syntax.Walk(a.in.Tree, func(n syntax.Node) bool {
 		if _, ok := n.(*syntax.FuncDecl); ok {
 			return false
 		}
@@ -353,13 +353,13 @@ func (a *arithmeticInjectionFile) collect(s *arithmeticInjectionScope) {
 			}
 		case *syntax.BinaryArithm:
 			if isArithmAssign(c.Op) {
-				if w, ok := c.X.(*syntax.Word); ok && identifier.MatchString(w.Lit()) {
+				if w, ok := c.X.(*syntax.Word); ok && Identifier.MatchString(w.Lit()) {
 					s.assign(w.Lit(), &arithmeticInjectionAssign{pos: int(c.Pos().Offset()), at: int(c.End().Offset())})
 				}
 			}
 		case *syntax.UnaryArithm:
 			if c.Op == syntax.Inc || c.Op == syntax.Dec {
-				if w, ok := c.X.(*syntax.Word); ok && identifier.MatchString(w.Lit()) {
+				if w, ok := c.X.(*syntax.Word); ok && Identifier.MatchString(w.Lit()) {
 					s.assign(w.Lit(), &arithmeticInjectionAssign{pos: int(c.Pos().Offset()), at: int(c.End().Offset())})
 				}
 			}
@@ -401,7 +401,7 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 		}
 		return
 	}
-	name, _ := static(c.Args[0])
+	name, _ := Static(c.Args[0])
 	args := c.Args[1:]
 	switch name {
 	case "read":
@@ -409,7 +409,7 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 	case "getopts":
 		s.assign("OPTARG", &arithmeticInjectionAssign{pos: at, at: at, kind: arithmeticInjectionInput})
 		if len(args) >= 2 {
-			if v, ok := static(args[1]); ok {
+			if v, ok := Static(args[1]); ok {
 				s.assign(v, &arithmeticInjectionAssign{pos: at, at: at})
 			}
 		}
@@ -420,14 +420,14 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 			targets = args
 		}
 		for _, w := range targets {
-			if v, ok := static(w); ok {
+			if v, ok := Static(w); ok {
 				s.assign(v, &arithmeticInjectionAssign{pos: at, at: at})
 			}
 		}
 	case "mapfile", "readarray":
 		array := "MAPFILE"
 		if names := optionNames(args, "dnOsuCc", "", true); len(names) > 0 {
-			array, _ = static(names[len(names)-1])
+			array, _ = Static(names[len(names)-1])
 		}
 		as := &arithmeticInjectionAssign{pos: at, at: at, kind: arithmeticInjectionInput}
 		if len(optionNames(args, "dnOsuCc", "u", false)) == 0 {
@@ -437,7 +437,7 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 	case "shift":
 		n := 1
 		if len(args) > 0 {
-			v, _ := static(args[0])
+			v, _ := Static(args[0])
 			var err error
 			if n, err = strconv.Atoi(v); err != nil {
 				n = -1
@@ -455,7 +455,7 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 		if len(args) == 0 {
 			break
 		}
-		action, ok := static(args[0])
+		action, ok := Static(args[0])
 		if !ok {
 			break
 		}
@@ -465,7 +465,7 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 		}
 		syntax.Walk(code, func(n syntax.Node) bool {
 			if inner, ok := n.(*syntax.CallExpr); ok && len(inner.Args) > 0 {
-				if fn, _ := static(inner.Args[0]); len(a.funcs[fn]) > 0 {
+				if fn, _ := Static(inner.Args[0]); len(a.funcs[fn]) > 0 {
 					a.calls[fn] = append(a.calls[fn], arithmeticInjectionCall{s, inner.Args[1:], at})
 				}
 			}
@@ -479,7 +479,7 @@ func (a *arithmeticInjectionFile) call(s *arithmeticInjectionScope, c *syntax.Ca
 	// retry 3 fetch "$url": a function given to another command, which
 	// calls it with the arguments that follow.
 	for i, w := range args {
-		if v, ok := static(w); ok && len(a.funcs[v]) > 0 {
+		if v, ok := Static(w); ok && len(a.funcs[v]) > 0 {
 			a.calls[v] = append(a.calls[v], arithmeticInjectionCall{s, args[i+1:], at})
 			break
 		}
@@ -495,7 +495,7 @@ func (a *arithmeticInjectionFile) read(s *arithmeticInjectionScope, c *syntax.Ca
 	as := &arithmeticInjectionAssign{pos: at, at: at, kind: arithmeticInjectionInput}
 	array, fd := "", false
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok || v == "--" || len(v) < 2 || v[0] != '-' {
 			break
 		}
@@ -506,7 +506,7 @@ func (a *arithmeticInjectionFile) read(s *arithmeticInjectionScope, c *syntax.Ca
 			value := v[j+1:]
 			if value == "" && i+1 < len(args) {
 				i++
-				value, _ = static(args[i])
+				value, _ = Static(args[i])
 			}
 			switch v[j] {
 			case 'n', 'N':
@@ -532,7 +532,7 @@ func (a *arithmeticInjectionFile) read(s *arithmeticInjectionScope, c *syntax.Ca
 		s.assign("REPLY", as)
 	}
 	for _, w := range names {
-		if v, ok := static(w); ok {
+		if v, ok := Static(w); ok {
 			s.assign(v, as)
 		}
 	}
@@ -751,7 +751,7 @@ func (a *arithmeticInjectionFile) arith(s *arithmeticInjectionScope, x syntax.Ar
 		if e == nil {
 			return
 		}
-		if lit := e.Lit(); identifier.MatchString(lit) {
+		if lit := e.Lit(); Identifier.MatchString(lit) {
 			s.uses = append(s.uses, arithmeticInjectionUse{lit, e.Pos()})
 			return
 		}
@@ -801,7 +801,7 @@ func arithmeticInjectionValueOf(p *syntax.ParamExp) string {
 		}
 		return name
 	}
-	if identifier.MatchString(name) {
+	if Identifier.MatchString(name) {
 		return name
 	}
 	return ""
@@ -1087,12 +1087,12 @@ func (a *arithmeticInjectionFile) callCond(c *syntax.CallExpr, anyFunc bool) []s
 	if len(c.Args) == 0 {
 		return nil
 	}
-	name, _ := static(c.Args[0])
+	name, _ := Static(c.Args[0])
 	var out []string
 	switch {
 	case name == "[" || name == "test":
 		for i := 2; i+1 < len(c.Args); i++ {
-			switch op, _ := static(c.Args[i]); op {
+			switch op, _ := Static(c.Args[i]); op {
 			case "-eq", "-ne", "-lt", "-le", "-gt", "-ge":
 				for _, w := range []*syntax.Word{c.Args[i-1], c.Args[i+1]} {
 					if v := arithmeticInjectionPlainName(w); v != "" {
@@ -1104,13 +1104,13 @@ func (a *arithmeticInjectionFile) callCond(c *syntax.CallExpr, anyFunc bool) []s
 	case name == "printf":
 		args := c.Args[1:]
 		for len(args) > 0 {
-			if v, _ := static(args[0]); v == "-v" && len(args) > 1 {
+			if v, _ := Static(args[0]); v == "-v" && len(args) > 1 {
 				args = args[2:]
 				continue
 			}
 			break
 		}
-		if len(args) > 0 && arithmeticInjectionIntFormat.MatchString(prefix(args[0])) {
+		if len(args) > 0 && arithmeticInjectionIntFormat.MatchString(Prefix(args[0])) {
 			for _, w := range args[1:] {
 				out = append(out, arithmeticInjectionNames(w)...)
 			}
@@ -1149,7 +1149,7 @@ func (a *arithmeticInjectionFile) leaves(st *syntax.Stmt) int {
 		if len(c.Args) == 0 {
 			return 0
 		}
-		name, _ := static(c.Args[0])
+		name, _ := Static(c.Args[0])
 		switch name {
 		case "return", "exit":
 			return 2

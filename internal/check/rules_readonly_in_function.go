@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	registerFileCheck(readonlyInFunction)
+	RegisterFileCheck(readonlyInFunction)
 }
 
 // readonlyInFunctionHooks are the hooks of a bashx test file: bashx runs
@@ -21,12 +21,12 @@ var readonlyInFunctionHooks = map[string]bool{"before_all": true, "before_each":
 // call of the function assigns again and fails on ("NAME: readonly
 // variable"). In a bashx test file (*.test.sh), the cases and the hooks are
 // skipped: each case runs in a subshell of its own, before_all once.
-func readonlyInFunction(in *inspector) {
-	if !in.on("readonly-in-function") {
+func readonlyInFunction(in *Inspector) {
+	if !in.On("readonly-in-function") {
 		return
 	}
-	testFile := strings.HasSuffix(in.file.Path, ".test.sh")
-	for _, fn := range funcDecls(in.tree) {
+	testFile := strings.HasSuffix(in.File.Path, ".test.sh")
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -68,9 +68,9 @@ type readonlyInFunctionScan struct {
 // include guard, [[ -v NAME ]] || readonly NAME=…), or by a test on a global
 // the function sets itself, around them or before a return (the run-once
 // guard, [[ -n ${loaded:-} ]] && return; loaded=1).
-func readonlyInFunctionBody(in *inspector, fn *syntax.FuncDecl) {
+func readonlyInFunctionBody(in *Inspector, fn *syntax.FuncDecl) {
 	s := &readonlyInFunctionScan{locals: map[string]uint{}, globals: map[string]bool{}}
-	walkBody(fn, true, s.visit)
+	WalkBody(fn, true, s.visit)
 	flags := map[string]bool{}
 	for name := range s.globals {
 		if _, local := s.locals[name]; !local {
@@ -85,7 +85,7 @@ func readonlyInFunctionBody(in *inspector, fn *syntax.FuncDecl) {
 		if s.guarded(k.name, at, flags) {
 			continue
 		}
-		in.add("readonly-in-function", k.pos, 1, fmt.Sprintf(
+		in.Add("readonly-in-function", k.pos, 1, fmt.Sprintf(
 			"%s in a function makes %s a global constant: the second call fails with \"readonly variable\"; use local -r, or move it to the top level",
 			k.command, k.name))
 	}
@@ -136,7 +136,7 @@ func (s *readonlyInFunctionScan) condition(start, from, to syntax.Pos, nodes ...
 					names[x.Param.Value] = true // $NAME, ${NAME:-}, ${NAME+x}
 				}
 			case *syntax.Word:
-				if v, ok := static(x); ok {
+				if v, ok := Static(x); ok {
 					name, _, _ := strings.Cut(v, "[")
 					names[name] = true // -v NAME, -v 'NAME[k]', (( NAME ))
 				}
@@ -162,7 +162,7 @@ func (s *readonlyInFunctionScan) call(c *syntax.CallExpr) {
 		}
 		return
 	}
-	switch name, _ := static(c.Args[0]); name {
+	switch name, _ := Static(c.Args[0]); name {
 	case "[", "test":
 		s.condition(c.Pos(), c.Pos(), c.Pos(), c)
 	case "return", "exit":
@@ -178,7 +178,7 @@ func (s *readonlyInFunctionScan) declaration(d *syntax.DeclClause) {
 	var flags []string
 	for _, a := range d.Args {
 		if a.Naked && a.Name == nil {
-			if v, ok := static(a.Value); ok && strings.HasPrefix(v, "-") {
+			if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") {
 				flags = append(flags, v)
 			}
 		}

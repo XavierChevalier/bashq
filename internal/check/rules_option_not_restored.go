@@ -9,7 +9,7 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-func init() { registerFileCheck(optionNotRestoredCheck) }
+func init() { RegisterFileCheck(optionNotRestoredCheck) }
 
 // optionNotRestoredOption is a shell option the rule watches: reported
 // when a function turns it to on, and left alone the other way.
@@ -100,7 +100,7 @@ func optionNotRestoredVar(w *syntax.Word) bool {
 		part = dq.Parts[0]
 	}
 	pe, ok := part.(*syntax.ParamExp)
-	return ok && pe.Param != nil && identifier.MatchString(pe.Param.Value) && pe.Index == nil && !pe.Length && !pe.Excl
+	return ok && pe.Param != nil && Identifier.MatchString(pe.Param.Value) && pe.Index == nil && !pe.Length && !pe.Excl
 }
 
 // optionNotRestoredFlags reads the letters of one option word of set
@@ -131,10 +131,10 @@ func optionNotRestoredSet(args []*syntax.Word) optionNotRestoredEffect {
 	var e optionNotRestoredEffect
 	words := []string{"set"}
 	for i := 0; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok {
 			// set -$saved, set "$opts": a restore bashq cannot read.
-			p := prefix(args[i])
+			p := Prefix(args[i])
 			if strings.HasPrefix(p, "-") || strings.HasPrefix(p, "+") || optionNotRestoredVar(args[i]) {
 				e.anySet = true
 			}
@@ -152,7 +152,7 @@ func optionNotRestoredSet(args []*syntax.Word) optionNotRestoredEffect {
 		var next []string
 		dynamicName := false
 		for _, w := range args[i+1:] {
-			n, ok := static(w)
+			n, ok := Static(w)
 			if !ok {
 				dynamicName = true
 				break
@@ -180,9 +180,9 @@ func optionNotRestoredShopt(args []*syntax.Word) optionNotRestoredEffect {
 	set, unset, setOptions, dynamicFlag, dynamicName := false, false, false, false, false
 	i := 0
 	for ; i < len(args); i++ {
-		v, ok := static(args[i])
+		v, ok := Static(args[i])
 		if !ok {
-			if strings.HasPrefix(prefix(args[i]), "-") || i == 0 && optionNotRestoredVar(args[i]) {
+			if strings.HasPrefix(Prefix(args[i]), "-") || i == 0 && optionNotRestoredVar(args[i]) {
 				dynamicFlag = true // shopt "$flag" nullglob, shopt -$f nullglob
 				continue
 			}
@@ -201,7 +201,7 @@ func optionNotRestoredShopt(args []*syntax.Word) optionNotRestoredEffect {
 		setOptions = setOptions || strings.Contains(v, "o")
 	}
 	for _, w := range args[i:] {
-		name, ok := static(w)
+		name, ok := Static(w)
 		if !ok {
 			dynamicName = true
 			continue
@@ -224,7 +224,7 @@ func optionNotRestoredParse(c *syntax.CallExpr) (optionNotRestoredEffect, bool) 
 	if len(c.Args) == 0 {
 		return optionNotRestoredEffect{}, false
 	}
-	switch name, _ := static(c.Args[0]); name {
+	switch name, _ := Static(c.Args[0]); name {
 	case "set":
 		return optionNotRestoredSet(c.Args[1:]), true
 	case "shopt":
@@ -302,7 +302,7 @@ func optionNotRestoredEvents(root syntax.Node, effects map[string]optionNotResto
 				return
 			}
 			for _, a := range c.Args {
-				if v, _ := static(a.Value); a.Name == nil && v == "-" {
+				if v, _ := Static(a.Value); a.Name == nil && v == "-" {
 					out = append(out, optionNotRestoredEvent{offset: c.Pos().Offset(), localDash: true})
 				}
 			}
@@ -317,7 +317,7 @@ func optionNotRestoredEvents(root syntax.Node, effects map[string]optionNotResto
 				out = append(out, ev)
 				return
 			}
-			name, ok := static(c.Args[0])
+			name, ok := Static(c.Args[0])
 			switch {
 			case !ok && len(c.Args) == 1 && optionNotRestoredVar(c.Args[0]):
 				// $restore, holding the output of shopt -p or set +o.
@@ -350,7 +350,7 @@ func optionNotRestoredEvents(root syntax.Node, effects map[string]optionNotResto
 // read ("$(shopt -p nullglob)") counts as a restore of every option.
 func optionNotRestoredReturnTrap(args []*syntax.Word, effects map[string]optionNotRestoredEffect, self string) (optionNotRestoredEffect, bool) {
 	if len(args) > 0 {
-		if v, _ := static(args[0]); v == "--" {
+		if v, _ := Static(args[0]); v == "--" {
 			args = args[1:]
 		}
 	}
@@ -359,14 +359,14 @@ func optionNotRestoredReturnTrap(args []*syntax.Word, effects map[string]optionN
 	}
 	onReturn := false
 	for _, w := range args[1:] {
-		if v, _ := static(w); strings.EqualFold(v, "RETURN") {
+		if v, _ := Static(w); strings.EqualFold(v, "RETURN") {
 			onReturn = true
 		}
 	}
 	if !onReturn {
 		return optionNotRestoredEffect{}, false
 	}
-	action, ok := static(args[0])
+	action, ok := Static(args[0])
 	if !ok {
 		return optionNotRestoredEffect{anySet: true, anyShopt: true}, true
 	}
@@ -399,14 +399,14 @@ type optionNotRestoredFacts struct {
 	effects map[string]optionNotRestoredEffect
 }
 
-func optionNotRestoredReadFacts(in *inspector) optionNotRestoredFacts {
+func optionNotRestoredReadFacts(in *Inspector) optionNotRestoredFacts {
 	f := optionNotRestoredFacts{
 		onSomewhere: map[string]bool{}, onTopLevel: map[string]bool{},
 		handlers: map[string]bool{}, calls: map[string]bool{}, effects: map[string]optionNotRestoredEffect{},
 	}
-	if len(in.lines) > 0 && strings.HasPrefix(in.lines[0], "#!") {
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
 		f.shebang = true
-		fields := strings.Fields(strings.TrimPrefix(in.lines[0], "#!"))
+		fields := strings.Fields(strings.TrimPrefix(in.Lines[0], "#!"))
 		for i, w := range fields {
 			if len(w) > 1 && (w[0] == '-' || w[0] == '+') && w != "--" {
 				changes, _ := optionNotRestoredFlags(w, fields[i+1:])
@@ -417,7 +417,7 @@ func optionNotRestoredReadFacts(in *inspector) optionNotRestoredFacts {
 			}
 		}
 	}
-	for _, s := range in.tree.Stmts {
+	for _, s := range in.Tree.Stmts {
 		if c, ok := s.Cmd.(*syntax.CallExpr); ok {
 			if e, ok := optionNotRestoredParse(c); ok {
 				for _, ch := range e.changes {
@@ -432,7 +432,7 @@ func optionNotRestoredReadFacts(in *inspector) optionNotRestoredFacts {
 	}
 	var sites []site
 	var stack []syntax.Node
-	syntax.Walk(in.tree, func(n syntax.Node) bool {
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		if n == nil {
 			stack = stack[:len(stack)-1]
 			return true
@@ -447,7 +447,7 @@ func optionNotRestoredReadFacts(in *inspector) optionNotRestoredFacts {
 				f.onSomewhere[ch.name] = f.onSomewhere[ch.name] || ch.on
 			}
 		}
-		name, ok := static(c.Args[0])
+		name, ok := Static(c.Args[0])
 		if !ok {
 			return true
 		}
@@ -457,7 +457,7 @@ func optionNotRestoredReadFacts(in *inspector) optionNotRestoredFacts {
 		case "trap":
 			if len(c.Args) > 1 {
 				// The action, past a --, and the signals.
-				action := string(in.src[c.Args[1].Pos().Offset():c.Args[len(c.Args)-1].End().Offset()])
+				action := string(in.Src[c.Args[1].Pos().Offset():c.Args[len(c.Args)-1].End().Offset()])
 				for _, word := range strings.FieldsFunc(action, func(r rune) bool {
 					return !(r == '_' || r == ':' || r == '-' || r == '.' || unicode.IsLetter(r) || unicode.IsDigit(r))
 				}) {
@@ -491,7 +491,7 @@ func optionNotRestoredReadFacts(in *inspector) optionNotRestoredFacts {
 			f.calls[s.name] = sub
 		}
 	}
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
@@ -560,7 +560,7 @@ func optionNotRestoredTest(s *syntax.Stmt) bool {
 	case *syntax.TestClause, *syntax.ArithmCmd:
 		return true
 	case *syntax.CallExpr:
-		name, _ := static(reliabilityFirst(c))
+		name, _ := Static(reliabilityFirst(c))
 		return name == "[" || name == "test"
 	}
 	return false
@@ -593,19 +593,19 @@ func optionNotRestoredConfig(s *syntax.Stmt) bool {
 	case *syntax.CallExpr:
 		if len(c.Args) == 0 {
 			for _, a := range c.Assigns {
-				if _, ok := static(a.Value); a.Array != nil || a.Index != nil || a.Value != nil && !ok {
+				if _, ok := Static(a.Value); a.Array != nil || a.Index != nil || a.Value != nil && !ok {
 					return false
 				}
 			}
 			return true
 		}
-		switch name, _ := static(c.Args[0]); name {
+		switch name, _ := Static(c.Args[0]); name {
 		case "set", "shopt", "trap", "umask", "return", "exit", "true", ":":
 			return len(c.Assigns) == 0
 		}
 	case *syntax.DeclClause:
 		for _, a := range c.Args {
-			if _, ok := static(a.Value); a.Array != nil || a.Value != nil && !ok {
+			if _, ok := Static(a.Value); a.Array != nil || a.Value != nil && !ok {
 				return false
 			}
 		}
@@ -699,7 +699,7 @@ func optionNotRestoredFromArguments(path []syntax.Node) bool {
 		case *syntax.CaseClause:
 			for _, item := range c.Items {
 				for _, p := range item.Patterns {
-					if strings.HasPrefix(prefix(p), "-") {
+					if strings.HasPrefix(Prefix(p), "-") {
 						return true
 					}
 				}
@@ -707,7 +707,7 @@ func optionNotRestoredFromArguments(path []syntax.Node) bool {
 		case *syntax.WhileClause:
 			for _, s := range c.Cond {
 				if call, ok := s.Cmd.(*syntax.CallExpr); ok {
-					if name, _ := static(reliabilityFirst(call)); name == "getopts" {
+					if name, _ := Static(reliabilityFirst(call)); name == "getopts" {
 						return true
 					}
 				}
@@ -747,17 +747,17 @@ func optionNotRestoredConditional(path []syntax.Node, call syntax.Node) bool {
 // calls that leave an option changed for the callers: a strict-mode
 // option turned off, or an option that changes later commands turned on,
 // with no restore after it in the function.
-func optionNotRestoredCheck(in *inspector) {
-	if !in.on("option-not-restored") {
+func optionNotRestoredCheck(in *Inspector) {
+	if !in.On("option-not-restored") {
 		return
 	}
 	facts := optionNotRestoredReadFacts(in)
-	for _, fn := range funcDecls(in.tree) {
+	for _, fn := range FuncDecls(in.Tree) {
 		if fn.Name == nil {
 			continue
 		}
 		name := fn.Name.Value
-		all, setUp := optionNotRestoredRole(name, in.file.Path)
+		all, setUp := optionNotRestoredRole(name, in.File.Path)
 		if all || facts.handlers[name] || facts.calls[name] || optionNotRestoredExits(fn) {
 			continue
 		}
@@ -792,7 +792,7 @@ func optionNotRestoredCheck(in *inspector) {
 			if len(off)+len(on) == 0 || optionNotRestoredLast(ev.path) || optionNotRestoredFromArguments(ev.path) {
 				continue
 			}
-			in.add("option-not-restored", ev.call.Pos(), 1, ev.effect.text+" in "+name+" is not undone: "+
+			in.Add("option-not-restored", ev.call.Pos(), 1, ev.effect.text+" in "+name+" is not undone: "+
 				optionNotRestoredStays(off, on)+" for the callers and the rest of the script; "+optionNotRestoredFix(ev.effect))
 		}
 	}
@@ -809,13 +809,13 @@ func optionNotRestoredExits(fn *syntax.FuncDecl) bool {
 	if !ok || len(last.Args) == 0 {
 		return false
 	}
-	if name, _ := static(last.Args[0]); name != "exit" && (name != "exec" || len(last.Args) < 2) {
+	if name, _ := Static(last.Args[0]); name != "exit" && (name != "exec" || len(last.Args) < 2) {
 		return false
 	}
 	returns := false
-	walkBody(fn, true, func(n syntax.Node) bool {
+	WalkBody(fn, true, func(n syntax.Node) bool {
 		if c, ok := n.(*syntax.CallExpr); ok {
-			if name, _ := static(reliabilityFirst(c)); name == "return" {
+			if name, _ := Static(reliabilityFirst(c)); name == "return" {
 				returns = true
 			}
 		}
