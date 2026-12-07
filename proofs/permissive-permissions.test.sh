@@ -7,7 +7,7 @@
 # reason: that the sticky bit of chmod 1777 keeps users from removing each
 # other's files.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write setup.sh <<'SH'

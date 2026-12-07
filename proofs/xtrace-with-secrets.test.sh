@@ -3,7 +3,7 @@
 # standard error, expansions done, before it runs it: a secret in a command
 # or an assignment is printed. set +x stops it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write publish.sh <<'SH'

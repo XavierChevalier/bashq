@@ -6,7 +6,7 @@
 # The terminal is a pseudo-terminal of python3 (pty): it runs the script,
 # types the password once the prompt is shown, and records the screen.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write setup.sh <<'SH'

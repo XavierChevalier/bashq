@@ -11,7 +11,7 @@
 # that bash seeds $RANDOM from its process ID and the time (both can only
 # be chosen with tools a proof does not install).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write provision.sh <<'SH'

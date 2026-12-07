@@ -7,7 +7,7 @@
 # logger is sent to a python3 syslog socket of the test (logger -u), not to
 # the system's syslog.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

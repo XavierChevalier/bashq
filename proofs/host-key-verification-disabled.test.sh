@@ -9,7 +9,7 @@
 # namespace as a user "deploy" of its own: sshd refuses to run as root
 # without its privilege separation user and directory.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write sync.sh <<'SH'

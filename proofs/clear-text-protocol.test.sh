@@ -8,7 +8,7 @@
 # a poisoned DNS would send it, and the scripts are run unchanged. The
 # server records the bytes it receives and answers a script of its own.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write fetch.sh <<'SH'

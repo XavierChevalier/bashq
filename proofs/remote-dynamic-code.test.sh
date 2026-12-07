@@ -11,7 +11,7 @@
 # docker/podman exec (a daemon) and kubectl/oc exec (a cluster); the sh -c
 # they run parses the string the way the sh -c of find and xargs does.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

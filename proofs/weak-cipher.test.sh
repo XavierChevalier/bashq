@@ -7,7 +7,7 @@
 # Not run: decrypting DES, 3DES, RC4 or Blowfish without the key, which
 # needs far more than the seconds a proof has.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'
