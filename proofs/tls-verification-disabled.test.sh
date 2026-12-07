@@ -90,8 +90,8 @@ test_curl_insecure_takes_a_certificate_nobody_trusts() {
   proof::requires curl
   _serve
   capture curl -fsS "${URL}"
-  assert "${STATUS}" == 60
-  assert "${STDERR}" contains "SSL certificate problem"
+  assert "${STATUS}" == 60 # CURLE_PEER_FAILED_VERIFICATION
+  assert "${STDERR}" contains "certificate"
   capture bash "${BAD}"
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "served by 127.0.0.1"
@@ -138,7 +138,9 @@ test_git_ssl_verify_false_takes_it() {
   proof::requires git
   _serve
   capture git ls-remote "${URL}repo.git"
-  assert "${STDERR}" contains "server certificate verification failed"
+  # OpenSSL: "server certificate verification failed"; GnuTLS (Ubuntu
+  # 26.04): "SSL certificate verification failed".
+  assert "${STDERR}" matches 'certificate verification failed'
   assert requests.log !has "repo.git"
   capture git -c http.sslVerify=false ls-remote "${URL}repo.git"
   assert "${STDERR}" contains "repository '${URL}repo.git/' not found" # past TLS
@@ -184,6 +186,7 @@ test_pip_trusted_host_takes_it() {
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --index-url "${URL}simple" nothing-here
   assert requests.log !has "/simple/"
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --trusted-host 127.0.0.1 --index-url "${URL}simple" nothing-here
+  echo "pip: ${STATUS} ${STDOUT} ${STDERR}"
   assert requests.log has "/simple/nothing-here/"
   : >requests.log
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --cert ca.pem --index-url "${URL}simple" nothing-here
