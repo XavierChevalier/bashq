@@ -3,6 +3,7 @@ package check
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -84,6 +85,28 @@ func TestEveryRuleIsDocumented(t *testing.T) {
 		}
 		if !strings.Contains(string(doc), "| [`"+r.Name+"`](#"+r.Name+") |") {
 			t.Errorf("docs/rules.md has no row for %s in its table", r.Name)
+		}
+	}
+}
+
+// TestEveryRuleIsProved checks that each rule has its proof, a bashx test
+// file that runs the code the rule reports (proofs/README.md), and that no
+// proof is left for a rule that is gone.
+func TestEveryRuleIsProved(t *testing.T) {
+	names := map[string]bool{}
+	for _, r := range Catalog {
+		names[r.Name] = true
+		if _, err := os.Stat("../../proofs/" + r.Name + ".test.sh"); err != nil {
+			t.Errorf("rule %s has no proof: write proofs/%s.test.sh", r.Name, r.Name)
+		}
+	}
+	files, err := filepath.Glob("../../proofs/*.test.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if rule := strings.TrimSuffix(filepath.Base(f), ".test.sh"); !names[rule] {
+			t.Errorf("proofs/%s.test.sh proves no rule of the catalog", rule)
 		}
 	}
 }

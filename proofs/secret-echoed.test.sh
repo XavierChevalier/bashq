@@ -130,3 +130,16 @@ test_alternate_and_default_values_together_print_the_token() {
   capture bash -c 'echo "GITHUB_TOKEN is ${GITHUB_TOKEN:+set}${GITHUB_TOKEN:-missing}"'
   assert "${STDOUT}" == "GITHUB_TOKEN is setghp_example7f3d0c2a"
 }
+
+test_an_alternate_value_prints_its_word_never_the_secret() {
+  local file
+  file="$(proof::write status.sh <<'SH'
+#!/usr/bin/env bash
+echo "GITHUB_TOKEN: ${GITHUB_TOKEN:+set}"
+SH
+)"
+  proof::silent secret-echoed "${file}"
+  GITHUB_TOKEN=ghp_secret capture bash "${file}"
+  assert "${STDOUT}" == "GITHUB_TOKEN: set"
+  assert "${STDOUT}" !contains "ghp_secret"
+}

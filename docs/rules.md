@@ -3265,7 +3265,9 @@ Not reported:
   is how a secret should be passed;
 - a redirection to another file: writing a secret into a configuration or
   a credentials file (`> "$HOME/.token"`, `>> .env`) is how it is stored;
-- `printf -v var …`, and `$( echo … )`, whose output is captured.
+- `printf -v var …`, and `$( echo … )`, whose output is captured;
+- `${TOKEN:+set}` and `${TOKEN+set}`, which print their word, never the
+  value.
 
 **Fix it.** Say that the secret is set, not what it is:
 

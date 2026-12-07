@@ -351,7 +351,15 @@ func securitynetOptionValue(args []*syntax.Word, values string, letter byte) str
 func securitynetSecretRef(w *syntax.Word) string {
 	found := ""
 	syntax.Walk(w, func(n syntax.Node) bool {
-		if p, ok := n.(*syntax.ParamExp); ok && p.Param != nil && found == "" && secretName.MatchString(p.Param.Value) {
+		p, ok := n.(*syntax.ParamExp)
+		if !ok || p.Param == nil || found != "" {
+			return found == ""
+		}
+		// ${TOKEN:+set} expands to its word, never to the value.
+		if p.Exp != nil && (p.Exp.Op == syntax.AlternateUnset || p.Exp.Op == syntax.AlternateUnsetOrNull) {
+			return true
+		}
+		if secretName.MatchString(p.Param.Value) {
 			found = p.Param.Value
 		}
 		return found == ""
