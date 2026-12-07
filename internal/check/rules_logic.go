@@ -807,7 +807,6 @@ func logicPureStmt(s *syntax.Stmt) bool {
 	if s.Background || len(s.Redirs) > 0 {
 		return false
 	}
-	pure := true
 	switch c := s.Cmd.(type) {
 	case *syntax.BinaryCmd:
 		if c.Op != syntax.AndStmt && c.Op != syntax.OrStmt {
@@ -825,26 +824,8 @@ func logicPureStmt(s *syntax.Stmt) bool {
 	default:
 		return false
 	}
-	syntax.Walk(s, func(n syntax.Node) bool {
-		switch x := n.(type) {
-		case *syntax.CmdSubst, *syntax.ProcSubst:
-			pure = false
-		case *syntax.UnaryArithm:
-			if x.Op == syntax.Inc || x.Op == syntax.Dec {
-				pure = false
-			}
-		case *syntax.BinaryArithm:
-			if isArithmAssign(x.Op) {
-				pure = false
-			}
-		case *syntax.ParamExp:
-			if x.Param != nil && x.Param.Value == "RANDOM" {
-				pure = false
-			}
-		}
-		return pure
-	})
-	return pure
+	// No $( … ), increment, assignment or $RANDOM, also bare in (( )).
+	return logicStable(s)
 }
 
 // logicPrint prints nodes canonically, comments aside: two pieces of code

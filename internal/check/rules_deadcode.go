@@ -2,6 +2,7 @@ package check
 
 import (
 	"fmt"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -383,8 +384,8 @@ func deadcodeUnusedFunction(p *workspace) {
 const deadcodeMinCommands = 3
 
 // deadcodeIdenticalFunctions reports a function whose body is the same as
-// an earlier one's, printed canonically (formatting and quoting style do
-// not matter; comments do), in any file of the project. Bodies under three
+// an earlier one's, printed canonically (formatting does not matter;
+// quoting and comments do), in any file of the project. Bodies under three
 // commands are not compared.
 func deadcodeIdenticalFunctions(p *workspace) {
 	if !p.on("identical-functions") {
@@ -447,24 +448,19 @@ type deadcodeDef struct {
 	decl *syntax.FuncDecl
 }
 
-// deadcodeTopDefs returns the functions a file defines at its top level,
-// by name, in source order. Definitions inside an if or a function are
-// alternatives or nested helpers, not counted.
-func deadcodeTopDefs(f *ProjectFile) map[string][]*syntax.FuncDecl {
-	out := map[string][]*syntax.FuncDecl{}
-	for _, s := range f.Tree.Stmts {
-		if fn, ok := s.Cmd.(*syntax.FuncDecl); ok && fn.Name != nil {
-			out[fn.Name.Value] = append(out[fn.Name.Value], fn)
-		}
-	}
-	return out
+// deadcodeSourceCall is a source x or . x that loads a file of the
+// project, at its offset in the file that runs it.
+type deadcodeSourceCall struct {
+	offset uint
+	file   *ProjectFile
 }
 
-// deadcodeSourced returns, for every file, the files of the project it
-// sources: source x and . x, matched on the literal end of the path
-// ("${dir}/lib/log.sh" matches lib/log.sh).
-func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
-	out := map[*ProjectFile][]*ProjectFile{}
+// deadcodeSourceCalls returns, for every file, the source x and . x it runs
+// that load files of the project, in source order, matched on the literal
+// end of the path ("${dir}/lib/log.sh" matches lib/log.sh). When several
+// files match and one is at that path beside the file, it is that one.
+func deadcodeSourceCalls(files []*ProjectFile) map[*ProjectFile][]deadcodeSourceCall {
+	out := map[*ProjectFile][]deadcodeSourceCall{}
 	for _, f := range files {
 		syntax.Walk(f.Tree, func(n syntax.Node) bool {
 			c, ok := n.(*syntax.CallExpr)
@@ -478,15 +474,79 @@ func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
 			if suffix == "" || strings.HasSuffix(suffix, "/") {
 				return true
 			}
+			var matches, besides []*ProjectFile
+			beside := path.Join(path.Dir(filepath.ToSlash(f.File.Path)), suffix)
 			for _, g := range files {
 				p := filepath.ToSlash(g.File.Path)
 				if g != f && (p == suffix || strings.HasSuffix(p, "/"+suffix)) {
-					out[f] = append(out[f], g)
+					matches = append(matches, g)
+					if p == beside {
+						besides = append(besides, g)
+					}
 				}
+			}
+			// Two tools that each have their lib/log.sh: each sources the
+			// one beside it.
+			if len(besides) > 0 {
+				matches = besides
+			}
+			for _, g := range matches {
+				out[f] = append(out[f], deadcodeSourceCall{c.Pos().Offset(), g})
 			}
 			return true
 		})
 	}
+	return out
+}
+
+// deadcodeSourced returns, for every file, the files of the project it
+// sources.
+func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
+	out := map[*ProjectFile][]*ProjectFile{}
+	for f, calls := range deadcodeSourceCalls(files) {
+		for _, c := range calls {
+			out[f] = append(out[f], c.file)
+		}
+	}
+	return out
+}
+
+// deadcodeLoadOrder returns the functions defined at the top level of a
+// file and of the files it sources, transitively, in the order bash
+// defines them when it runs the file: those of a sourced file where the
+// source is. Definitions inside an if or a function are alternatives or
+// nested helpers, not counted. A file already loaded is not loaded again.
+func deadcodeLoadOrder(root *ProjectFile, calls map[*ProjectFile][]deadcodeSourceCall) []deadcodeDef {
+	type event struct {
+		offset uint
+		decl   *syntax.FuncDecl
+		file   *ProjectFile
+	}
+	var out []deadcodeDef
+	loaded := map[*ProjectFile]bool{}
+	var load func(f *ProjectFile)
+	load = func(f *ProjectFile) {
+		loaded[f] = true
+		var events []event
+		for _, s := range f.Tree.Stmts {
+			if fn, ok := s.Cmd.(*syntax.FuncDecl); ok && fn.Name != nil {
+				events = append(events, event{offset: fn.Pos().Offset(), decl: fn})
+			}
+		}
+		for _, c := range calls[f] {
+			events = append(events, event{offset: c.offset, file: c.file})
+		}
+		sort.SliceStable(events, func(i, j int) bool { return events[i].offset < events[j].offset })
+		for _, e := range events {
+			switch {
+			case e.decl != nil:
+				out = append(out, deadcodeDef{f, e.decl})
+			case !loaded[e.file]:
+				load(e.file)
+			}
+		}
+	}
+	load(root)
 	return out
 }
 
@@ -537,38 +597,27 @@ func deadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
 // deadcodeDuplicateFunction reports a function defined twice where both
 // definitions are loaded together: twice at the top level of one file, or
 // in two files of which one sources the other, or that a third one
-// sources. The later definition silently replaces the first. Two
+// sources. The later definition, in the order bash loads them (a sourced
+// file's where the source is), silently replaces the first. Two
 // independent scripts that both define usage are not reported.
 func deadcodeDuplicateFunction(p *workspace) {
 	if !p.on("duplicate-function") {
 		return
 	}
+	calls := deadcodeSourceCalls(p.Files)
 	reported := map[*syntax.FuncDecl]bool{}
-	for _, group := range deadcodeGroups(p.Files) {
+	for _, root := range p.Files {
 		defs := map[string][]deadcodeDef{}
-		for _, f := range group {
-			for name, decls := range deadcodeTopDefs(f) {
-				for _, d := range decls {
-					defs[name] = append(defs[name], deadcodeDef{f, d})
-				}
+		var names []string
+		for _, d := range deadcodeLoadOrder(root, calls) {
+			name := d.decl.Name.Value
+			if defs[name] == nil {
+				names = append(names, name)
 			}
+			defs[name] = append(defs[name], d)
 		}
-		names := make([]string, 0, len(defs))
-		for name := range defs {
-			names = append(names, name)
-		}
-		sort.Strings(names)
 		for _, name := range names {
 			ds := defs[name]
-			if len(ds) < 2 {
-				continue
-			}
-			sort.Slice(ds, func(i, j int) bool {
-				if ds[i].file.File.Path != ds[j].file.File.Path {
-					return ds[i].file.File.Path < ds[j].file.File.Path
-				}
-				return ds[i].decl.Pos().Offset() < ds[j].decl.Pos().Offset()
-			})
 			first := ds[0]
 			for _, d := range ds[1:] {
 				if reported[d.decl] {

@@ -978,7 +978,10 @@ Two definitions run together when they are both at the top level of one
 file, or in two files of which one sources the other (directly or not),
 or that a third one sources. Sourcing is read from `source x` and `. x`,
 matched on the literal end of the path (`"$(dirname "$0")/lib/log.sh"`
-matches `lib/log.sh`). Not reported:
+matches `lib/log.sh`; of several, the one beside the script). The later
+definition is the one bash runs last: a sourced file's definitions come
+where the `source` is, so a library sourced after the script's own `log`
+replaces it. Not reported:
 
 - two independent scripts that each define `usage` or `main`;
 - alternatives in the branches of an `if`
@@ -1037,8 +1040,9 @@ or the conditions should be merged.
 backup.sh:14 warning this branch does the same as an earlier one: merge their conditions [identical-branches]
 ```
 
-Bodies are compared once printed canonically, so indentation, quoting style
-and comments do not matter. The later branch is reported. Empty `case`
+Bodies are compared once printed canonically, so indentation, line breaks
+and comments do not matter; quoting does (`echo "$2"` and `echo $2` print
+`1  2` differently). The later branch is reported. Empty `case`
 items and items that fall through (`;&`, `;;&`) are not compared.
 
 **Fix it.** Merge the conditions (`if a || b; then`) or the patterns
@@ -1063,9 +1067,10 @@ ShellCheck's (SC2221, SC2222).
 
 ## identical-operands
 
-Both sides of an operator are the same: `[[ $a == $a ]]` is always true,
-`(( n - n ))` always 0, `[[ -f $f ]] || [[ -f $f ]]` is one test. One side
-is probably a typo.
+Both sides of an operator are the same: `[[ "$a" == "$a" ]]` is always
+true, `(( n - n ))` always 0, `[[ -f $f ]] || [[ -f $f ]]` is one test. One
+side is probably a typo. (`[[ $a == $a ]]` is reported too; unquoted, its
+right side is a pattern, so it is false when `$a` is `[ab]`.)
 
 ```text
 backup.sh:9:9 warning both sides of == are the same: one of them is probably a typo [identical-operands]
@@ -1118,7 +1123,8 @@ esac
 ## self-assignment
 
 A variable is assigned its own value: `x=$x`, `x="${x}"`. The line does
-nothing.
+nothing to a set variable. An unset one becomes set and empty (say so with
+`x=${x-}`), or, under `set -u`, the line stops the script.
 
 ```text
 backup.sh:7 warning x is assigned its own value: the line does nothing [self-assignment]
