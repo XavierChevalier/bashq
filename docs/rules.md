@@ -3128,7 +3128,9 @@ Reported in the arguments of `ssh`, `scp`, `sftp`, `autossh`, `sshfs`,
 `rsync` (in `-e "ssh -o …"`), `mosh` and `git`, and in the value of
 `GIT_SSH_COMMAND` and `RSYNC_RSH`: `StrictHostKeyChecking=no` (or `off`,
 `false`, `StrictHostKeyChecking no`, glued `-oStrictHostKeyChecking=no`)
-and `UserKnownHostsFile=/dev/null`. One finding per command.
+and `UserKnownHostsFile=/dev/null`, which forgets every key: each
+connection is a first one, trusted with `accept-new`, asked about again on
+a terminal (without one, it is refused). One finding per command.
 
 Not reported: `StrictHostKeyChecking=accept-new`, which trusts a host on
 the first connection only and still rejects a changed key, and `=yes`.
@@ -3211,8 +3213,10 @@ A password or a token is in the arguments of a command. Every user of the
 machine can read the arguments of every process (`ps`, `/proc/*/cmdline`),
 and CI systems, audit logs and shell histories record them. It does not
 matter whether the secret is written in the script or comes from a
-variable: once expanded, it is on the command line. The severity is
-`error`.
+variable: once expanded, it is on the command line. Some tools, `curl -u`
+for one, blank a password in their own arguments once started: it is
+there until then, and anything that records the commands run (auditd,
+`strace`) still sees it. The severity is `error`.
 
 ```text
 backup.sh:7:13 error mysqldump --password puts a secret on the command line, where any user can read it with ps: set MYSQL_PWD or use --defaults-extra-file [secret-on-command-line]
@@ -3266,8 +3270,10 @@ Not reported:
 **Fix it.** Say that the secret is set, not what it is:
 
 ```bash
-echo "GITHUB_TOKEN is ${GITHUB_TOKEN:+set}${GITHUB_TOKEN:-missing}"
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then echo "GITHUB_TOKEN is set"; else echo "GITHUB_TOKEN is missing"; fi
 ```
+
+Not `${GITHUB_TOKEN:-missing}`: when the token is set, that is the token.
 
 ## secret-read-visible
 
@@ -3296,7 +3302,8 @@ publish.sh:3:1 warning set -x prints the commands it runs, NPM_TOKEN included: t
 ```
 
 The file is read in source order. `set -x`, `set -o xtrace` (also grouped:
-`set -eux`) and `-x` in the shebang turn tracing on; `set +x` and
+`set -eux`) and `-x` in the shebang (when the script runs as a program,
+`./publish.sh`: `bash publish.sh` ignores the shebang) turn tracing on; `set +x` and
 `set +o xtrace` turn it off. A `set -x` is reported, once, when a secret
 variable (named like one, see [`hardcoded-secret`](#hardcoded-secret)) is
 read or assigned while it is on. A secret used between `set +x` and the
