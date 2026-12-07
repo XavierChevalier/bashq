@@ -40,6 +40,15 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # The pages of docs/rules/ run their examples in this job
+      # (TestRulePages): the commands they use.
+      - name: The commands the rule pages run
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh
+          pip install --user shellcheck-py==0.11.0.1
+          go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
+          echo "$(go env GOPATH)/bin" >>"${GITHUB_PATH}"
       - run: go test -race -coverpkg=./... -coverprofile=coverage.out ./...
       - name: Coverage summary
         run: |
