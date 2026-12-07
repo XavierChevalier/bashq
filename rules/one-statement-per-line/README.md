@@ -16,24 +16,17 @@ in the wrong directory when `cd` fails.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 cd build; touch built
 ```
 
-There is no `build` directory: `cd` fails, `touch` runs anyway, in the
-current directory, and the script succeeds.
+When there is no `build` directory, `cd` fails with an error, `touch` runs
+anyway and creates `built` in the current directory, and the script exits
+with status 0, as if all went well.
 
-```console
-$ bashq check --rule one-statement-per-line backup.sh
+```text
 backup.sh:2:11 note several commands on one line: put each on its own line [one-statement-per-line]
-
-✗ 1 issue: one-statement-per-line 1 (1 file, 0 functions)
-$ bash backup.sh; echo "exit status: $?"
-backup.sh: line 2: cd: build: …
-exit status: 0
-$ ls built
-built
 ```
 
 ## How to fix it
@@ -43,43 +36,30 @@ with `&&`, so that it does not run when the first failed.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 cd build && touch built
 ```
 
-```console
-$ rm built
-$ bashq check --rule one-statement-per-line backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ ls built 2>/dev/null || echo "no built here"
-no built here
-$ mkdir build && bash backup.sh; echo "exit status: $?"
-exit status: 0
-$ ls build; ls built 2>/dev/null || echo "no built here"
-built
-no built here
-```
+Without a `build` directory, `touch` does not run, no `built` is created,
+and the script exits with status 1. Once `build` exists, the script
+succeeds and creates `build/built`, never `built` in the current directory.
 
 ## What bashq reports
 
 Two commands of one list on one line, separated by `;` or `&`. One finding
-per line, on its second command:
+per line, on its second command: in this `loop.sh`, one finding on line 2,
+at `b=2`, and one on line 3, at the second `echo`.
 
-```bash file=loop.sh
+```bash
 #!/usr/bin/env bash
 a=1; b=2; c=3
 for f in x; do echo "$f"; echo "$a$b$c"; done
 ```
 
-```console
-$ bashq check --rule one-statement-per-line loop.sh
+```text
 loop.sh:2:6 note several commands on one line: put each on its own line [one-statement-per-line]
 loop.sh:3:27 note several commands on one line: put each on its own line [one-statement-per-line]
-
-✗ 2 issues: one-statement-per-line 2 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -92,7 +72,7 @@ line, read as one unit:
 - a case branch, `-h) usage; exit 0 ;;`;
 - a command substitution, `$(cd "$dir"; pwd)`.
 
-```bash file=groups.sh
+```bash
 #!/usr/bin/env bash
 die() { echo "$*" >&2; exit 1; }
 cd "$1" || { echo "no dir" >&2; return 1; }
@@ -103,11 +83,6 @@ esac
 here="$(cd "$1"; pwd)"
 make && make install
 ls | wc -l
-```
-
-```console
-$ bashq check --rule one-statement-per-line groups.sh
-✓ No issues (1 file, 1 function)
 ```
 
 ## Resources

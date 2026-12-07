@@ -33,10 +33,12 @@ test_bashq_reports_the_third_copy() {
 }
 
 test_each_copy_after_the_max_is_reported() {
-  { cat "${BAD}"; echo "du -sh /srv/app/current"; } >"${BAD}.4"
-  proof::check duplicated-string "${BAD}.4"
-  assert "${STDOUT}" contains "is written 3 times (first on line 2)"
-  assert "${STDOUT}" contains "is written 4 times (first on line 2)"
+  local script
+  script="$({ cat "${BAD}"; echo "du -sh /srv/app/current"; } | proof::write copies.sh)"
+  proof::check duplicated-string "${script}"
+  assert "${STDOUT}" contains "copies.sh:4:15 note \"/srv/app/current\" is written 3 times (first on line 2)"
+  assert "${STDOUT}" contains "copies.sh:5:8 note \"/srv/app/current\" is written 4 times (first on line 2)"
+  assert "$(grep -c '\[duplicated-string\]' <<<"${STDOUT}")" -eq 2
 }
 
 test_arguments_assigned_values_and_redirection_targets_count() {
@@ -50,6 +52,7 @@ SH
 )"
   proof::reports duplicated-string "${script}"
   assert "${STDOUT}" contains "counted.sh:4:6 note \"/var/log/app.log\" is written 3 times (first on line 2)"
+  assert "$(grep -c '\[duplicated-string\]' <<<"${STDOUT}")" -eq 1
 }
 
 test_names_options_urls_heredocs_short_and_expanded_strings_do_not_count() {

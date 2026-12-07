@@ -20,31 +20,20 @@ length.
 `args` stands for the command that takes the options (`rsync`, `tar`…): it
 prints each argument it gets between brackets.
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 args() { printf '[%s]\n' "$@"; }
 opts="--exclude *.log --label 'my app'"
 args $opts src dst
 ```
 
-With two log files in the directory, `*.log` becomes their names, and
-`'my app'` becomes two words that keep their quotes:
+With two log files, `debug.log` and `error.log`, in the directory, `*.log`
+becomes their names, and `'my app'` becomes two words that keep their
+quotes: `args` gets `--exclude`, `debug.log`, `error.log`, `--label`,
+`'my`, `app'`, `src` and `dst`.
 
-```console
-$ touch debug.log error.log
-$ bashq check --rule string-as-array sync.sh
+```text
 sync.sh:4:6 warning $opts splits a string of options into words: make it an array, opts=(…), and pass "${opts[@]}" [string-as-array]
-
-✗ 1 issue: string-as-array 1 (1 file, 1 function)
-$ bash sync.sh
-[--exclude]
-[debug.log]
-[error.log]
-[--label]
-['my]
-[app']
-[src]
-[dst]
 ```
 
 ## How to fix it
@@ -54,24 +43,15 @@ each word stays whole.
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 args() { printf '[%s]\n' "$@"; }
 opts=(--exclude '*.log' --label 'my app')
 args "${opts[@]}" src dst
 ```
 
-```console
-$ bashq check --rule string-as-array sync.sh
-✓ No issues (1 file, 1 function)
-$ bash sync.sh
-[--exclude]
-[*.log]
-[--label]
-[my app]
-[src]
-[dst]
-```
+`args` gets `--exclude`, `*.log`, `--label`, `my app`, `src` and `dst`,
+whatever files the directory holds.
 
 ## What bashq reports
 
@@ -80,17 +60,14 @@ them (`opts="-a -v --delete"`, `cmd="ls -l"`), and expanded unquoted,
 alone, as an argument (`rsync $opts src dst`) or as the command
 (`$cmd /srv`):
 
-```bash file=cmd.sh
+```bash
 #!/usr/bin/env bash
 cmd="ls -l"
 $cmd /srv
 ```
 
-```console
-$ bashq check --rule string-as-array cmd.sh
+```text
 cmd.sh:3:1 warning $cmd splits a string into a command and its options: make it an array, cmd=(…), and run "${cmd[@]}" [string-as-array]
-
-✗ 1 issue: string-as-array 1 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -99,18 +76,13 @@ A quoted expansion, which passes the string as one word; an expansion with
 an operator (`${opts:-}`); a value built from other variables, which bashq
 cannot read.
 
-```bash file=exempt.sh
+```bash
 #!/usr/bin/env bash
 opts="-a -v --delete"
 rsync "$opts" src dst
 rsync ${opts:-} src dst
 flags="$base -v"
 rsync $flags src dst
-```
-
-```console
-$ bashq check --rule string-as-array exempt.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

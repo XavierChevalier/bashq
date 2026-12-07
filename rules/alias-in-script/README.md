@@ -16,53 +16,27 @@ arguments: they are only appended to its text.
 
 ### Noncompliant code example
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 alias ll='ls -l'
 ll "$1"
 ```
 
-The script does not expand the alias, and finds no command `ll`:
+The script does not expand the alias: bash looks for a command `ll`, finds
+none, and the script fails with `ll: command not found` and status 127.
 
-```console
-$ mkdir dist && touch dist/app.tgz
-$ bashq check --rule alias-in-script build.sh
+```text
 build.sh:2:1 warning alias ll: a script does not expand aliases by default; define a function [alias-in-script]
-
-✗ 1 issue: alias-in-script 1 (1 file, 0 functions)
-$ bash build.sh dist; echo "exit status: $?"
-build.sh: line 3: ll: command not found
-exit status: 127
 ```
 
-`expand_aliases` makes it work, but only when the alias is read on an
-earlier line than its use:
+`shopt -s expand_aliases` makes it work, but only when the alias is read on
+an earlier line than its use. `alias ll='ls -l'; ll dist` on one line still
+fails with `command not found`: bash read the whole line before the alias
+existed. So does a function defined before the alias and called after it:
+its body was read with the plain name `ll`.
 
-```console
-$ bash -c "shopt -s expand_aliases
-> alias ll='ls -l'
-> ll dist" | grep -c app.tgz
-1
-$ bash -c "shopt -s expand_aliases
-> alias ll='ls -l'; ll dist"; echo "exit status: $?"
-…: line 2: ll: command not found
-exit status: 127
-$ bash -c "shopt -s expand_aliases
-> list() { ll dist; }
-> alias ll='ls -l'
-> list"; echo "exit status: $?"
-…: line 2: ll: command not found
-exit status: 127
-```
-
-The arguments of an alias are not `$1`: they come after its text.
-
-```console
-$ bash -c "shopt -s expand_aliases
-> alias greet='echo \"hello, \$1!\"'
-> greet world"
-hello, ! world
-```
+The arguments of an alias are not `$1`: they come after its text. With
+`alias greet='echo "hello, $1!"'`, `greet world` prints `hello, ! world`.
 
 ## How to fix it
 
@@ -71,20 +45,14 @@ after its definition, and takes its arguments as `$1`, `$2`, `$@`.
 
 ### Compliant solution
 
-```bash file=build.sh
+```bash
 #!/usr/bin/env bash
 ll() { ls -l "$@"; }
 ll "$1"
 ```
 
-```console
-$ bashq check --rule alias-in-script build.sh
-✓ No issues (1 file, 1 function)
-$ bash build.sh dist | grep -c app.tgz
-1
-$ bash -c 'greet() { echo "hello, $1!"; }; greet world'
-hello, world!
-```
+The script lists the directory it is given. And
+`greet() { echo "hello, $1!"; }` makes `greet world` print `hello, world!`.
 
 ## What bashq reports
 
@@ -95,21 +63,11 @@ A call to `alias` that defines one or more aliases, `alias name=value`.
 `alias` alone, which lists the aliases, `alias name`, which prints one, and
 `unalias`: they define nothing.
 
-```bash file=list.sh
+```bash
 #!/usr/bin/env bash
 alias
 alias ll
 unalias ll
-```
-
-```console
-$ bashq check --rule alias-in-script list.sh
-✓ No issues (1 file, 0 functions)
-$ bash -c "alias ll='ls -l' la='ls -a'; alias"
-alias la='ls -a'
-alias ll='ls -l'
-$ bash -c "alias ll='ls -l' la='ls -a'; alias ll"
-alias ll='ls -l'
 ```
 
 ## Resources

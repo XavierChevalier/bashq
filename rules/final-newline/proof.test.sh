@@ -53,3 +53,19 @@ test_the_next_edit_shows_a_change_on_a_line_nobody_touched() {
   assert "${STDOUT}" !contains "tar -czf"
   assert "${STDOUT}" contains "> echo done"
 }
+
+test_the_file_stops_right_after_the_last_word() {
+  assert "$(tail -c 4 "${BAD}")" == "data"
+  assert "$(tail -c 1 "${BAD}" | wc -l)" -eq 0
+  assert "$(tail -c 1 "${FIXED}" | wc -l)" -eq 1
+}
+
+test_one_finding_per_file_on_line_1() {
+  proof::check final-newline "${BAD}" "${FIXED}" "${EMPTY}"
+  assert "$(grep -c '\[final-newline\]' <<<"${STDOUT}")" -eq 1
+  assert "${STDOUT}" contains "backup.sh:1 note"
+}
+
+test_an_empty_file_has_no_line() {
+  assert "$(wc -l <"${EMPTY}")" -eq 0
+}

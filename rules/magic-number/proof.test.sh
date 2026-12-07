@@ -52,10 +52,11 @@ test "$n" -ne 17
 SH
 )"
   proof::check magic-number "${script}"
-  local number
-  for number in 11 12 13 14 15 16 17; do
-    assert "${STDOUT}" contains "note ${number} is a magic number"
+  local found
+  for found in 2:8:11 3:18:12 4:5:13 5:19:14 6:11:15 7:12:16 8:15:17; do
+    assert "${STDOUT}" contains "read.sh:${found%:*} note ${found##*:} is a magic number: name it with a readonly constant [magic-number]"
   done
+  assert "$(grep -c '\[magic-number\]' <<<"${STDOUT}")" -eq 7
 }
 
 test_small_numbers_names_counts_statuses_and_arguments_are_not_reported() {
@@ -106,4 +107,11 @@ test_dollar_question_holds_126_127_and_128_plus_a_signal() {
   assert "${STDOUT}" == 127
   capture bash -c 'sleep 5 & kill -TERM "$!"; wait "$!"; echo "$?"'
   assert "${STDOUT}" == 143 # 128 + 15, SIGTERM
+}
+
+test_over_the_limit_the_script_gives_up() {
+  capture bash "${BAD}" 6
+  assert "${STDERR}" == "giving up"
+  capture bash "${FIXED}" 6
+  assert "${STDERR}" == "giving up"
 }

@@ -15,46 +15,23 @@ a line at the end shows a change on a line nobody touched.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+`backup.sh`, whose last byte is the `a` of `data`, with no line feed after
+it:
+
+```bash
 #!/usr/bin/env bash
 echo "backing up"
 tar -czf backup.tgz data
 ```
 
-<!--
-A file block always ends with a line feed: take it away.
+`wc -l` counts 2 lines in it, and a `while IFS= read -r line` loop reads
+the first two lines only: `read` meets the end of the file before a line
+feed and fails, so the `tar` line never reaches the body. When an edit adds
+`echo done` at the end, the editor first has to end the `tar` line, so the
+diff shows that line as removed and added again, beside the new one.
 
-```bash run
-printf '%s' "$(<backup.sh)" >backup.tmp && mv backup.tmp backup.sh
-```
--->
-
-The file stops right after `data`, with no line feed: the `echo` that
-follows `tail` prints on the same line.
-
-```console
-$ tail -n 1 backup.sh; echo " <- end of the file"
-tar -czf backup.tgz data <- end of the file
-$ bashq check --rule final-newline backup.sh
+```text
 backup.sh:1 note file does not end with a line feed: add one [final-newline]
-
-✗ 1 issue: final-newline 1 (1 file, 0 functions)
-$ wc -l <backup.sh
-2
-$ while IFS= read -r line; do echo "read: $line"; done <backup.sh
-read: #!/usr/bin/env bash
-read: echo "backing up"
-```
-
-An edit adds a line at the end; the editor has to end the last line first,
-so the diff shows the `tar` line as changed (`-` removed, `+` added):
-
-```console
-$ { cat backup.sh; printf '\necho done\n'; } >backup.sh.new
-$ diff backup.sh backup.sh.new | grep '^[<>]' | tr '<>' '-+'
-- tar -czf backup.tgz data
-+ tar -czf backup.tgz data
-+ echo done
 ```
 
 ## How to fix it
@@ -64,25 +41,16 @@ Add a line feed after the last line. Most editors can do it on save
 
 ### Compliant solution
 
-```bash file=backup.sh
+The same lines, the last one ended by a line feed:
+
+```bash
 #!/usr/bin/env bash
 echo "backing up"
 tar -czf backup.tgz data
 ```
 
-```console
-$ bashq check --rule final-newline backup.sh
-✓ No issues (1 file, 0 functions)
-$ wc -l <backup.sh
-3
-$ while IFS= read -r line; do echo "read: $line"; done <backup.sh
-read: #!/usr/bin/env bash
-read: echo "backing up"
-read: tar -czf backup.tgz data
-$ { cat backup.sh; printf 'echo done\n'; } >backup.sh.new
-$ diff backup.sh backup.sh.new | grep '^[<>]' | tr '<>' '-+'
-+ echo done
-```
+`wc -l` counts 3 lines, the `while read` loop reads all three, and adding
+`echo done` at the end shows a diff of that one line.
 
 ## What bashq reports
 
@@ -90,15 +58,7 @@ A file whose last byte is not a line feed, once per file, on line 1.
 
 ## What is not reported
 
-An empty file: it has no line to lose.
-
-```console
-$ : >empty.sh
-$ bashq check --rule final-newline empty.sh
-✓ No issues (1 file, 0 functions)
-$ wc -l <empty.sh
-0
-```
+An empty file: it has no line to lose (`wc -l` counts 0).
 
 ## Resources
 

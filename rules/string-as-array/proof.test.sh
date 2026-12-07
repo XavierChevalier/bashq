@@ -33,7 +33,7 @@ test_bashq_reports_the_split_string() {
 
 test_bashq_reports_a_string_run_as_a_command() {
   proof::reports string-as-array "$(printf '#!/usr/bin/env bash\ncmd="ls -l"\n$cmd /srv\n' | proof::write cmd.sh)"
-  assert "${STDOUT}" contains "\$cmd splits a string into a command and its options: make it an array, cmd=(…), and run \"\${cmd[@]}\""
+  assert "${STDOUT}" contains "cmd.sh:3:1 warning \$cmd splits a string into a command and its options: make it an array, cmd=(…), and run \"\${cmd[@]}\""
 }
 
 test_quoted_expansions_operators_and_built_values_are_not_reported() {
@@ -66,4 +66,10 @@ test_the_array_passes_each_word_whole() {
   touch debug.log error.log
   capture bash "${FIXED}"
   assert "${STDOUT}" == $'[--exclude]\n[*.log]\n[--label]\n[my app]\n[src]\n[dst]'
+}
+
+test_the_split_string_gives_eight_arguments() {
+  touch debug.log error.log
+  capture bash "${BAD}"
+  assert "${STDOUT}" == $'[--exclude]\n[debug.log]\n[error.log]\n[--label]\n[\'my]\n[app\']\n[src]\n[dst]'
 }

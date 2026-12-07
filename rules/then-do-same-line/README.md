@@ -16,7 +16,7 @@ layout convention: bash runs both layouts the same.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 file="$1"
 if [[ -f "${file}" ]]
@@ -29,17 +29,11 @@ do
 done
 ```
 
-```console
-$ bashq check --rule then-do-same-line backup.sh
+bashq reports the `then` on line 4 and the `do` on line 8:
+
+```text
 backup.sh:4:1 note then is alone on its line: put it after the condition, `; then` [then-do-same-line]
 backup.sh:8:1 note do is alone on its line: put it after the condition, `; do` [then-do-same-line]
-
-✗ 2 issues: then-do-same-line 2 (1 file, 0 functions)
-$ touch present
-$ bash backup.sh present
-found present
-a
-b
 ```
 
 ## How to fix it
@@ -48,7 +42,7 @@ End the condition with `; then`, the list of the `for` with `; do`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 file="$1"
 if [[ -f "${file}" ]]; then
@@ -59,16 +53,8 @@ for host in a b; do
 done
 ```
 
-The same output:
-
-```console
-$ bashq check --rule then-do-same-line backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh present
-found present
-a
-b
-```
+Given an existing file, both scripts print the same lines: `found` and the
+file's name, then `a` and `b`.
 
 ## What bashq reports
 
@@ -80,7 +66,7 @@ A `then` or a `do` on a later line than the end of the condition of its
 A condition over several lines with `; then` or `; do` at the end of its
 last line:
 
-```bash file=long.sh
+```bash
 #!/usr/bin/env bash
 if [[ -n "$1" ]] &&
   [[ -n "$2" ]]; then
@@ -92,25 +78,12 @@ while [[ -n "$1" ]] &&
 done
 ```
 
-```console
-$ bashq check --rule then-do-same-line long.sh
-✓ No issues (1 file, 0 functions)
-```
+The `for x in …; { …; }` form, which has no `do`, and which bash runs: it
+prints `a` and `b` and succeeds.
 
-The `for x in …; { …; }` form, which has no `do` and which bash runs:
-
-```bash file=brace.sh
+```bash
 #!/usr/bin/env bash
 for host in a b; { echo "${host}"; }
-```
-
-```console
-$ bashq check --rule then-do-same-line brace.sh
-✓ No issues (1 file, 0 functions)
-$ bash brace.sh; echo "exit status: $?"
-a
-b
-exit status: 0
 ```
 
 ## Resources

@@ -90,3 +90,14 @@ test_single_quotes_and_quoted_heredocs_expand_nothing() {
   capture bash -c $'name=db\necho \'$name\'\ncat <<\'EOF\'\n$name\nEOF'
   assert "${STDOUT}" == $'$name\n$name'
 }
+
+test_under_set_u_the_script_stops() {
+  capture bash -u "${BAD}" db
+  assert "${STATUS}" == 1
+  assert "${STDOUT}" empty
+}
+
+test_one_line_with_two_unbraced_expansions_is_one_finding() {
+  proof::check braced-variables "$(printf '#!/usr/bin/env bash\ncp "$src" "$dst"\n' | proof::write two.sh)"
+  assert "$(grep -c '\[braced-variables\]' <<<"${STDOUT}")" -eq 1
+}

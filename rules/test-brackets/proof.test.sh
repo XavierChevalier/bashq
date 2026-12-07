@@ -44,7 +44,7 @@ test_bashq_reports_the_single_brackets() {
 
 test_bashq_reports_test_too() {
   proof::reports test-brackets "$(printf '#!/bin/bash\ntest -n "$1"\n' | proof::write t.sh)"
-  assert "${STDOUT}" contains "note test in a bash script"
+  assert "${STDOUT}" contains "t.sh:2:1 note test in a bash script: use [[ … ]], which does not split words nor expand globs [test-brackets]"
 }
 
 test_a_shebang_naming_bash_ksh_zsh_or_mksh_has_double_brackets() {
