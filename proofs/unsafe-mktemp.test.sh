@@ -71,7 +71,9 @@ test_another_process_can_create_the_name_first_and_the_script_writes_through_its
 test_mktemp_creates_the_file_so_the_link_is_refused() {
   local said
   said="$(bash "${FIXED}" | _plant_link)"
-  assert "${said}" contains "File exists"
+  # GNU ln says "File exists", uutils ln "Already exists".
+  assert "${said}" contains "failed to create symbolic link"
+  assert "${said}" matches '(File|Already) exists'
   assert "${WORK}/victim" has "mine"
   assert "${WORK}/victim" !has "token"
 }
