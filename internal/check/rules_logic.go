@@ -497,7 +497,11 @@ func logicBooleanLiteral(in *inspector) {
 			name, _ := static(c.Args[0])
 			if (name == "[" && len(c.Args) == 3 || name == "test" && len(c.Args) == 2) && isBool(c.Args[1]) {
 				v, _ := static(c.Args[1])
-				in.add("boolean-literal", c.Args[1].Pos(), 1, "[ "+v+" ] is always true: a non-empty string; run the command, or compare a variable with = "+v)
+				test := "[ " + v + " ]"
+				if name == "test" {
+					test = "test " + v
+				}
+				in.add("boolean-literal", c.Args[1].Pos(), 1, test+" is always true: a non-empty string; run the command, or compare a variable with = "+v)
 			}
 			if len(c.Assigns) == 0 && len(c.Args) == 1 {
 				if v := logicPlainExpansionOf(c.Args[0]); v != "" && flags[v] {

@@ -7,6 +7,8 @@ func TestLogicMessages(t *testing.T) {
 		{"shadowed-variable", "count=0\nbump() { count=1; }\nrun() {\n  local count\n  bump\n}\n", "local count in run hides the global count that bump uses: rename one of them"},
 		{"read-without-ifs", "while read -r line; do :; done\n", "read trims the blanks around each line: write while IFS= read -r line"},
 		{"boolean-literal", "v=true\nif $v; then :; fi\n", "$v runs its value as a command: test it with [[ $v == true ]]"},
+		{"boolean-literal", "test false && a\n", "test false is always true: a non-empty string; run the command, or compare a variable with = false"},
+		{"boolean-literal", "[ true ] && a\n", "[ true ] is always true: a non-empty string; run the command, or compare a variable with = true"},
 		{"missing-double-dash", "grep \"$p\" f\n", "grep takes the pattern from an expansion: a value starting with - is read as an option; put -- before it"},
 		{"infinite-recursion", "f() { f; }\n", "f calls itself on every path: it never stops; return before the call when the work is done"},
 	}
