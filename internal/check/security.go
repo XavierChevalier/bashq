@@ -77,7 +77,7 @@ func (in *Inspector) remoteCode() {
 				return true
 			}
 			for _, s := range stages[:len(stages)-1] {
-				if downloads(s) {
+				if Downloads(s) {
 					in.Add("remote-code", c.Pos(), 1, "downloaded code runs unread: download it to a file, check its checksum or signature, then run it")
 					break
 				}
@@ -148,7 +148,7 @@ func runsStdin(s *syntax.Stmt) bool {
 	return false
 }
 
-func downloads(s *syntax.Stmt) bool {
+func Downloads(s *syntax.Stmt) bool {
 	call, ok := s.Cmd.(*syntax.CallExpr)
 	if !ok {
 		return false
@@ -173,7 +173,7 @@ func fetchesInSubst(w *syntax.Word) bool {
 		}
 		for _, s := range stmts {
 			syntax.Walk(s, func(n syntax.Node) bool {
-				if st, ok := n.(*syntax.Stmt); ok && downloads(st) {
+				if st, ok := n.(*syntax.Stmt); ok && Downloads(st) {
 					found = true
 				}
 				return !found
@@ -184,8 +184,8 @@ func fetchesInSubst(w *syntax.Word) bool {
 	return found
 }
 
-// publicDirs are writable by every user.
-var publicDirs = []string{"/tmp/", "/var/tmp/", "/dev/shm/"}
+// PublicDirs are writable by every user.
+var PublicDirs = []string{"/tmp/", "/var/tmp/", "/dev/shm/"}
 
 // hardcodedTmp reports fixed paths in /tmp, /var/tmp and /dev/shm. Any
 // user can create the file first: a link to a file of yours, which the
@@ -199,9 +199,9 @@ func (in *Inspector) hardcodedTmp() {
 			return
 		}
 		p := Prefix(w)
-		for _, dir := range publicDirs {
+		for _, dir := range PublicDirs {
 			if strings.HasPrefix(p, dir) && len(p) > len(dir) {
-				in.Add("hardcoded-tmp", w.Pos(), 1, fmt.Sprintf("%s is a fixed path in %s, where any user can create it first: make it with mktemp", firstField(p), strings.TrimSuffix(dir, "/")))
+				in.Add("hardcoded-tmp", w.Pos(), 1, fmt.Sprintf("%s is a fixed path in %s, where any user can create it first: make it with mktemp", FirstField(p), strings.TrimSuffix(dir, "/")))
 				return
 			}
 		}
@@ -229,7 +229,7 @@ func (in *Inspector) hardcodedTmp() {
 	})
 }
 
-func firstField(s string) string {
+func FirstField(s string) string {
 	if i := strings.IndexAny(s, " \t\n"); i >= 0 {
 		return s[:i]
 	}

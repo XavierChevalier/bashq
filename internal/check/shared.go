@@ -390,3 +390,10 @@ func ComplexityHeredocLines(in *Inspector, r *syntax.Redirect) int {
 	body := string(in.Src[r.Hdoc.Pos().Offset():r.Hdoc.End().Offset()])
 	return strings.Count(body, "\n")
 }
+
+// SecurityhostWordText returns a word as the script spells it.
+func SecurityhostWordText(w *syntax.Word) string {
+	var b strings.Builder
+	syntax.NewPrinter().Print(&b, w)
+	return b.String()
+}

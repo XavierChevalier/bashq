@@ -72,7 +72,7 @@ func securitynetInsecureRandom(in *Inspector) {
 		}
 		if w, ok := n.(*syntax.Word); ok && securitynetUsesRandom(w) {
 			p := Prefix(w)
-			for _, dir := range publicDirs {
+			for _, dir := range PublicDirs {
 				if strings.HasPrefix(p, dir) {
 					in.Add("insecure-random", w.Pos(), 1, "$RANDOM names a temporary file another user can guess and create first: make it with mktemp")
 					return false
