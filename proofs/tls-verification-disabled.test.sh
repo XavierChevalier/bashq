@@ -15,7 +15,7 @@ before_all() {
   CERTS="$(test::suite_tmp_dir)"
   if command -v openssl >/dev/null; then
     openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 \
-      -addext subjectAltName=IP:127.0.0.1 \
+      -addext subjectAltName=IP:127.0.0.1,DNS:localhost \
       -keyout "${CERTS}/key.pem" -out "${CERTS}/cert.pem" 2>/dev/null
   fi
 }
@@ -188,8 +188,9 @@ test_pip_trusted_host_takes_it() {
   capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --trusted-host 127.0.0.1 --index-url "${URL}simple" nothing-here
   assert requests.log has "/simple/nothing-here" # with or without the final /
   : >requests.log
-  capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --cert ca.pem --index-url "${URL}simple" nothing-here
-  echo "$(pip3 --version): ${STATUS} ${STDERR}"
+  # By name: pip 25.1 with Python 3.14 fails on --cert with an IP address
+  # ("check_hostname requires server_hostname"), a bug of its own.
+  capture pip3 download --retries 0 --timeout 5 --no-deps -d dl --cert ca.pem --index-url "${URL/127.0.0.1/localhost}simple" nothing-here
   assert requests.log has "/simple/nothing-here" # with or without the final /
 }
 
