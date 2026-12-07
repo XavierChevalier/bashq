@@ -60,6 +60,21 @@ jobs:
           go-version-file: go.mod
       - run: go test ./metrics -run '^$' -fuzz FuzzAnalyze -fuzztime 60s
 
+  # Every rule says some bash code goes wrong: proofs/ runs that code with
+  # bash and checks it does. See proofs/README.md.
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build -o bashq ./cmd/bashq
+      - run: go install github.com/XavierChevalier/bashx/cmd/bashx@v0.7.0
+      - name: ShellCheck, for the proof of the shellcheck rule
+        run: pip install --user shellcheck-py==0.11.0.1
+      - run: BASHQ="${PWD}/bashq" "$(go env GOPATH)/bin/bashx" test --annotate=github proofs
+
   # bashq on its own example, the way a user runs it: ShellCheck included,
   # annotations on this pull request.
   example:
