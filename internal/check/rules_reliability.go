@@ -1009,10 +1009,13 @@ func reliabilityOffender(s *syntax.Stmt) string {
 		return name
 	case *syntax.BinaryCmd:
 		if c.Op == syntax.AndStmt || c.Op == syntax.OrStmt {
-			if name := reliabilityOffender(c.X); name != "" {
-				return name
+			// Name the command whose effect on the script is known, the
+			// exit of command -v jq || exit 0, before a plain command.
+			x, y := reliabilityOffender(c.X), reliabilityOffender(c.Y)
+			if _, known := reliabilityEffects[x]; x == "" || !known && reliabilityEffects[y] != "" {
+				return y
 			}
-			return reliabilityOffender(c.Y)
+			return x
 		}
 	case *syntax.IfClause:
 		for e := c; e != nil; e = e.Else {

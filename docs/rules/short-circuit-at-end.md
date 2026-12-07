@@ -6,6 +6,8 @@
 | --- | --- |
 | a function or a script ends with test && command: it fails when the test is false | on |
 
+## Why is this an issue?
+
 A function returns the status of its last command. When that command is a
 `test && command` list, a false test makes the list, and so the function,
 return 1: under `set -e` the caller stops, `if f` takes the wrong branch,
@@ -17,12 +19,105 @@ returns 1, which stops a `set -e` script that sources it. A script that
 ends with `[[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"` fails every
 `source` of it, a test's included.
 
-```text
-lib/log.sh:5:3 warning the function ends with a test && command: it returns 1 when the test is false, which stops a set -e caller; use if … then … fi, or add return 0 [short-circuit-at-end]
+### Noncompliant code example
+
+```bash file=lib/log.sh
+log::debug() {
+  [[ ${DEBUG:-} == 1 ]] && echo "debug: $*" >&2
+}
 ```
 
-Reported: the last command of a function, or of a file, that is an `&&`
-list whose first command is a test and whose last command acts.
+```bash file=build.sh
+#!/usr/bin/env bash
+set -e
+source lib/log.sh
+log::debug "compiling"
+echo "built"
+```
+
+Without `DEBUG`, the function prints nothing and returns 1: the `set -e`
+script stops before its build, `if` takes the `else` branch, and `|| die`
+dies.
+
+```console
+$ bashq check --rule short-circuit-at-end lib/log.sh
+lib/log.sh:2:3 warning the function ends with a test && command: it returns 1 when the test is false, which stops a set -e caller; use if … then … fi, or add return 0 [short-circuit-at-end]
+
+✗ 1 issue: short-circuit-at-end 1 (1 file, 1 function)
+$ bash build.sh; echo "exit status: $?"
+exit status: 1
+$ bash -c 'source lib/log.sh; log::debug "x"; echo "status: $?"'
+status: 1
+$ bash -c 'source lib/log.sh; if log::debug "x"; then echo "then"; else echo "else"; fi'
+else
+$ bash -c 'source lib/log.sh; log::debug "x" || { echo "died" >&2; exit 2; }'; echo "exit status: $?"
+died
+exit status: 2
+```
+
+A `cleanup` run by `trap … EXIT` turns a successful run into a failure:
+
+```bash file=cleanup.sh
+#!/usr/bin/env bash
+set -e
+cleanup() {
+  [[ -n ${tmp:-} ]] && rm -f "${tmp}"
+}
+trap cleanup EXIT
+echo "built"
+```
+
+```console
+$ bashq check --rule short-circuit-at-end cleanup.sh
+cleanup.sh:4:3 warning the function ends with a test && command: it returns 1 when the test is false, which stops a set -e caller; use if … then … fi, or add return 0 [short-circuit-at-end]
+
+✗ 1 issue: short-circuit-at-end 1 (1 file, 1 function)
+$ bash cleanup.sh; echo "exit status: $?"
+built
+exit status: 1
+```
+
+## How to fix it
+
+Use an `if`, which returns 0 when its test is false, or end the function
+with `return 0`. When failing is the point, say it:
+`[[ -f $f ]] || return 1`.
+
+### Compliant solution
+
+```bash file=lib/log.sh
+log::debug() {
+  if [[ ${DEBUG:-} == 1 ]]; then
+    echo "debug: $*" >&2
+  fi
+}
+```
+
+```console
+$ bashq check --rule short-circuit-at-end lib/log.sh
+✓ No issues (1 file, 1 function)
+$ bash build.sh; echo "exit status: $?"
+built
+exit status: 0
+$ DEBUG=1 bash build.sh; echo "exit status: $?"
+debug: compiling
+built
+exit status: 0
+```
+
+`return 0` at the end does the same, and `|| return 1` fails on purpose:
+
+```console
+$ bash -c 'f() { [[ -n ${x:-} ]] && echo "$x"; return 0; }; f'; echo "exit status: $?"
+exit status: 0
+$ bash -c 'f() { [[ -f $1 ]] || return 1; }; f /nonexistent'; echo "exit status: $?"
+exit status: 1
+```
+
+## What bashq reports
+
+The last command of a function, or of a file, that is an `&&` list whose
+first command is a test and whose last command acts.
 
 - A test is `[[ … ]]`, `[ … ]`, `test`, `(( … ))`, a negated command
   (`! grep -q x f`), a check that a command exists (`command -v`, `type`,
@@ -40,7 +135,65 @@ list whose first command is a test and whose last command acts.
   `( … )` subshell (an `f() ( … )` body too), and each branch of an `if`
   or a `case`. Nested functions are checked on their own.
 
-Not reported:
+The last line of a script exits 1 when its test is false. The
+`BASH_SOURCE` guard runs `main` when the script runs, and fails every
+`source` of it:
+
+```bash file=main.sh
+#!/usr/bin/env bash
+main() { echo "main"; }
+[[ ${BASH_SOURCE[0]} == "$0" ]] && main "$@"
+```
+
+```console
+$ bashq check --rule short-circuit-at-end main.sh
+main.sh:3:1 warning the script ends with a test && command: it exits 1 when the test is false, and a source of it returns 1, which stops a set -e caller; use if … then … fi [short-circuit-at-end]
+
+✗ 1 issue: short-circuit-at-end 1 (1 file, 1 function)
+$ bash main.sh; echo "exit status: $?"
+main
+exit status: 0
+$ bash -c 'source main.sh; echo "source: $?"'
+source: 1
+```
+
+```bash file=run.sh
+#!/usr/bin/env bash
+echo "done"
+[[ -n ${VERBOSE:-} ]] && echo "verbose"
+```
+
+```console
+$ bashq check --rule short-circuit-at-end run.sh
+run.sh:3:1 warning the script ends with a test && command: it exits 1 when the test is false, and a source of it returns 1, which stops a set -e caller; use if … then … fi [short-circuit-at-end]
+
+✗ 1 issue: short-circuit-at-end 1 (1 file, 0 functions)
+$ bash run.sh; echo "exit status: $?"
+done
+exit status: 1
+```
+
+The last line of a library makes its `source` return 1, which stops a
+`set -e` script:
+
+```bash file=lib/defaults.sh
+defaults::level() { echo "${LEVEL}"; }
+LEVEL=info
+[[ -n ${VERBOSE:-} ]] && LEVEL=debug
+```
+
+```console
+$ bashq check --rule short-circuit-at-end lib/defaults.sh
+lib/defaults.sh:3:1 warning the library ends with a test && command: source returns 1 when the test is false, which stops a set -e script that sources it; use if … then … fi [short-circuit-at-end]
+
+✗ 1 issue: short-circuit-at-end 1 (1 file, 1 function)
+$ bash -c 'source lib/defaults.sh; echo "source: $?"'
+source: 1
+$ bash -c 'set -e; source lib/defaults.sh; echo "after"'; echo "exit status: $?"
+exit status: 1
+```
+
+## What is not reported
 
 - a list that ends with a test or a query (`[[ -n $x ]] && [[ -f $x ]]`,
   `[[ -f $f ]] && grep -q x "$f"`), or with `return`
@@ -80,20 +233,42 @@ Not reported:
   `_init_completion`, `_filedir`, `_get_comp_words_by_ref`), or are
   registered with `complete -F`: readline ignores their status.
 
-**Fix it.** Use an `if`, which returns 0 when its test is false, or end
-the function with `return 0`. When failing is the point, say it:
-`[[ -f $f ]] || return 1`.
-
-```bash
-# Before
-log::debug() {
-  [[ ${DEBUG:-} == 1 ]] && echo "debug: $*" >&2
-}
-
-# After
-log::debug() {
-  if [[ ${DEBUG:-} == 1 ]]; then
-    echo "debug: $*" >&2
-  fi
-}
+```bash file=ok.sh
+is_ready() { [[ -f ready ]] && grep -q yes ready; }
+quit_if_done() { [[ -f done ]] && return 0; }
+build() { cd "$1" && [[ -f Makefile ]] && echo "make"; }
+show() { [[ -n ${x:-} ]] && echo "$x" || true; }
+branch() { [[ -n ${branch:-} ]] && echo "(${branch})"; }
 ```
+
+```console
+$ bashq check --rule short-circuit-at-end ok.sh
+✓ No issues (1 file, 5 functions)
+```
+
+A list that starts with an action fails when that step fails, as it
+should; `|| true` returns 0; a list that prints what it tested fails when
+there is nothing to print, as `grep` does:
+
+```console
+$ bash -c 'source ok.sh; build /nonexistent 2>/dev/null; echo "status: $?"'
+status: 1
+$ bash -c 'source ok.sh; show; echo "status: $?"'
+status: 0
+$ bash -c 'source ok.sh; branch; echo "status: $?"'
+status: 1
+$ bash -c 'source ok.sh; branch=main; branch; echo "status: $?"'
+(main)
+status: 0
+```
+
+A completion function is not run here: readline ignores its status, which
+takes an interactive shell to show.
+
+## Resources
+
+- [Bash manual: Lists of commands](https://www.gnu.org/software/bash/manual/bash.html#Lists):
+  "The return status of AND and OR lists is the exit status of the last
+  command executed in the list."
+- [Bash manual: The Set Builtin](https://www.gnu.org/software/bash/manual/bash.html#The-Set-Builtin),
+  `-e`

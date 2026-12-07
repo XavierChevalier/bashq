@@ -102,6 +102,10 @@ func TestLibrarySideEffects(t *testing.T) {
 	if f := fs[0]; f.Message != "mkdir runs when a script sources this library: a library should only define functions and constants; move it into a function" {
 		t.Errorf("message = %q", f.Message)
 	}
+	fs, _ = findingsOf(t, "library-side-effects", "command -v jq >/dev/null || exit 0\nlib::f() { :; }\n", "")
+	if f := fs[0]; f.Message != "exit runs when a script sources this library: it ends the run of every script that does; a library should only define functions and constants" {
+		t.Errorf("message = %q", f.Message)
+	}
 }
 
 func TestExitInLibrary(t *testing.T) {

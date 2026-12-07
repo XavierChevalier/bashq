@@ -32,7 +32,8 @@ them in the `proofs` job.
 
 ## Write one
 
-Start from [exit-status-lost.test.sh](exit-status-lost.test.sh). The
+A new rule is proved in its page instead
+([A rule's page](../docs/rules/README.md#a-rules-page)). In a proof, the
 helpers are in [lib.sh](lib.sh): `proof::write` writes a file in the case's
 temporary directory, `proof::reports` and `proof::silent` run bashq with
 only the rule on, `proof::requires` skips a case without a command. Name
