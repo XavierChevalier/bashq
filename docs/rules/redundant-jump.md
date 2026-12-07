@@ -149,9 +149,9 @@ g: 1
 The version-dependent part, checked on the bash that runs the page:
 
 ```console
-$ f=$(bash -c 'f() { false; return; }; trap '\''f; echo "$?"'\'' EXIT; true')
+$ { f=$(bash -c 'f() { false; return; }; trap '\''f; echo "$?"'\'' EXIT; true')
 > if (( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] <= 502 )); then want=0; else want=1; fi
-> [[ $f == "$want" ]] && echo "f returns the status the prose gives for this bash"
+> [[ $f == "$want" ]] && echo "f returns the status the prose gives for this bash"; }
 f returns the status the prose gives for this bash
 ```
 -->

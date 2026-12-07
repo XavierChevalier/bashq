@@ -993,7 +993,14 @@ func deadcodeEmptyBlock(in *inspector) {
 		return
 	}
 	report := func(pos syntax.Pos, what string) {
-		in.add("empty-block", pos, 1, what+" does nothing: remove it, or invert the condition")
+		fix := "remove it"
+		switch what {
+		case "then":
+			fix = "remove it, or invert the condition"
+		case "loop body":
+			fix = "remove the loop, or say in a comment that it waits on its condition"
+		}
+		in.add("empty-block", pos, 1, what+" does nothing: "+fix)
 	}
 	syntax.Walk(in.tree, func(n syntax.Node) bool {
 		switch c := n.(type) {

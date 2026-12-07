@@ -36,6 +36,16 @@ func TestEmptyBlock(t *testing.T) {
 	if f := fs[0]; f.Col != 7 || f.Message != "then does nothing: remove it, or invert the condition" {
 		t.Errorf("finding = %+v", f)
 	}
+	// Only a then is fixed by inverting the condition.
+	for src, want := range map[string]string{
+		"if a; then b; else :; fi\n":             "else does nothing: remove it",
+		"while a; do :; done\n":                  "loop body does nothing: remove the loop, or say in a comment that it waits on its condition",
+		"case $x in\n  a) b ;;\n  *) ;;\nesac\n": "case branch does nothing: remove it",
+	} {
+		if fs, _ := findingsOf(t, "empty-block", src, ""); len(fs) != 1 || fs[0].Message != want {
+			t.Errorf("%q: findings = %+v, want %q", src, fs, want)
+		}
+	}
 }
 
 func TestElseAfterReturn(t *testing.T) {

@@ -109,9 +109,9 @@ esac
 ```console
 $ bashq check --rule empty-block all.sh
 all.sh:4:21 warning then does nothing: remove it, or invert the condition [empty-block]
-all.sh:6:1 warning else does nothing: remove it, or invert the condition [empty-block]
-all.sh:9:1 warning loop body does nothing: remove it, or invert the condition [empty-block]
-all.sh:12:3 warning case branch does nothing: remove it, or invert the condition [empty-block]
+all.sh:6:1 warning else does nothing: remove it [empty-block]
+all.sh:9:1 warning loop body does nothing: remove the loop, or say in a comment that it waits on its condition [empty-block]
+all.sh:12:3 warning case branch does nothing: remove it [empty-block]
 
 ✗ 4 issues: empty-block 4 (1 file, 0 functions)
 ```
