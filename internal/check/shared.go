@@ -2,6 +2,7 @@ package check
 
 import (
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
@@ -294,4 +295,64 @@ func ExitStatusLostText(words []*syntax.Word) []string {
 		out = append(out, b.String())
 	}
 	return out
+}
+
+// LayoutIndentUnit parses the indent option: a number of spaces, or "tab"
+// (also "0", as in shfmt -i 0) for tabs. ok is false for any other value.
+func LayoutIndentUnit(value string) (spaces int, tabs, ok bool) {
+	if value == "tab" || value == "0" {
+		return 0, true, true
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < 1 || n > 16 {
+		return 0, false, false
+	}
+	return n, false, true
+}
+
+// LayoutData tells, per line, whether its start or its end is inside data:
+// a heredoc body, or a quoted string over several lines. The blanks there
+// are part of the data, not layout.
+type LayoutData struct {
+	StartIn map[int]bool // the line starts inside data
+	EndIn   map[int]bool // the line ends inside data
+}
+
+func LayoutDataLines(in *Inspector) LayoutData {
+	d := LayoutData{StartIn: map[int]bool{}, EndIn: map[int]bool{}}
+	span := func(from, to syntax.Pos, wholeFirst bool) {
+		if !from.IsValid() || !to.IsValid() {
+			return
+		}
+		first, last := int(from.Line()), int(to.Line())
+		if wholeFirst {
+			// A heredoc body: every line of it is data, start and end.
+			if to.Col() == 1 {
+				last--
+			}
+			for l := first; l <= last; l++ {
+				d.StartIn[l], d.EndIn[l] = true, true
+			}
+			return
+		}
+		// A string from the middle of first to the middle of last.
+		for l := first; l < last; l++ {
+			d.EndIn[l] = true
+			d.StartIn[l+1] = true
+		}
+	}
+	syntax.Walk(in.Tree, func(n syntax.Node) bool {
+		switch c := n.(type) {
+		case *syntax.Redirect:
+			if c.Hdoc != nil {
+				span(c.Hdoc.Pos(), c.Hdoc.End(), true)
+			}
+		case *syntax.SglQuoted:
+			span(c.Pos(), c.End(), false)
+		case *syntax.DblQuoted:
+			span(c.Pos(), c.End(), false)
+		}
+		return true
+	})
+	return d
 }
