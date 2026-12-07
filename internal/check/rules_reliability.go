@@ -82,57 +82,6 @@ func reliabilityNetworkTimeout(in *Inspector) {
 	})
 }
 
-// reliabilityOptionValues returns the static words assigned to each
-// variable of a file: SSH_OPTS=(-o ConnectTimeout=10) gives SSH_OPTS its
-// two words, CURL_OPTS='--max-time 5' its two fields. Options kept in a
-// constant are as good as written on the command.
-func reliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
-	values := map[string][]*syntax.Word{}
-	syntax.Walk(tree, func(n syntax.Node) bool {
-		a, ok := n.(*syntax.Assign)
-		if !ok || a.Name == nil {
-			return true
-		}
-		if a.Array != nil {
-			for _, e := range a.Array.Elems {
-				if e.Value != nil {
-					values[a.Name.Value] = append(values[a.Name.Value], e.Value)
-				}
-			}
-			return true
-		}
-		if v, ok := Static(a.Value); ok {
-			for _, f := range strings.Fields(v) {
-				values[a.Name.Value] = append(values[a.Name.Value], &syntax.Word{Parts: []syntax.WordPart{&syntax.Lit{Value: f}}})
-			}
-		}
-		return true
-	})
-	return values
-}
-
-// reliabilityExpand replaces the arguments that only expand a variable
-// ("${opts[@]}", $opts) with the words the file assigns to it.
-func reliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []*syntax.Word {
-	var out []*syntax.Word
-	for _, w := range args {
-		parts := w.Parts
-		if len(parts) == 1 {
-			if dq, ok := parts[0].(*syntax.DblQuoted); ok {
-				parts = dq.Parts
-			}
-		}
-		if len(parts) == 1 {
-			if p, ok := parts[0].(*syntax.ParamExp); ok && p.Param != nil && values[p.Param.Value] != nil {
-				out = append(out, values[p.Param.Value]...)
-				continue
-			}
-		}
-		out = append(out, w)
-	}
-	return out
-}
-
 // reliabilityHasTimeout reports whether arguments hold a timeout option.
 func reliabilityHasTimeout(spec reliabilityTimeout, args []*syntax.Word) bool {
 	for _, w := range args {
@@ -401,87 +350,6 @@ func reliabilityWaitWithoutStatus(in *Inspector) {
 	})
 }
 
-// reliabilityStmtLists returns the lists of statements a node holds.
-func reliabilityStmtLists(n syntax.Node) [][]*syntax.Stmt {
-	switch c := n.(type) {
-	case *syntax.File:
-		return [][]*syntax.Stmt{c.Stmts}
-	case *syntax.Block:
-		return [][]*syntax.Stmt{c.Stmts}
-	case *syntax.Subshell:
-		return [][]*syntax.Stmt{c.Stmts}
-	case *syntax.IfClause:
-		return [][]*syntax.Stmt{c.Then}
-	case *syntax.WhileClause:
-		return [][]*syntax.Stmt{c.Do}
-	case *syntax.ForClause:
-		return [][]*syntax.Stmt{c.Do}
-	case *syntax.CaseItem:
-		return [][]*syntax.Stmt{c.Stmts}
-	case *syntax.CmdSubst:
-		return [][]*syntax.Stmt{c.Stmts}
-	}
-	return nil
-}
-
-// reliabilityErrexit reports whether a file turns errexit on, in its
-// shebang or with a set at its top level.
-func reliabilityErrexit(in *Inspector) bool { return reliabilityShellOptions(in)["errexit"] }
-
-// reliabilityShellOptions returns the options a file turns on, in its
-// shebang or with a set at its top level: errexit, nounset, pipefail….
-func reliabilityShellOptions(in *Inspector) map[string]bool {
-	on := map[string]bool{}
-	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
-		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
-	}
-	for _, s := range in.Tree.Stmts {
-		c, ok := s.Cmd.(*syntax.CallExpr)
-		if !ok || len(c.Args) == 0 {
-			continue
-		}
-		if name, _ := Static(c.Args[0]); name != "set" {
-			continue
-		}
-		var args []string
-		for _, w := range c.Args[1:] {
-			v, _ := Static(w)
-			args = append(args, v)
-		}
-		setOptions(args, on)
-	}
-	return on
-}
-
-// reliabilityLibrary reports whether a file is a library, which scripts
-// source rather than run: no shebang, at least one function, and no read
-// of the script's arguments outside functions. A file without a shebang
-// that has no function, or that runs main "$@", is a script run with
-// bash x.sh.
-func reliabilityLibrary(in *Inspector) bool {
-	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
-		return false
-	}
-	if len(in.File.Functions) == 0 {
-		return false
-	}
-	args := false
-	for _, s := range in.Tree.Stmts {
-		syntax.Walk(s, func(n syntax.Node) bool {
-			switch c := n.(type) {
-			case *syntax.FuncDecl:
-				return false
-			case *syntax.ParamExp:
-				if c.Param != nil && (c.Param.Value == "@" || c.Param.Value == "*" || c.Param.Value == "#" || (c.Param.Value >= "1" && c.Param.Value <= "9")) {
-					args = true
-				}
-			}
-			return !args
-		})
-	}
-	return !args
-}
-
 // reliabilityLibrarySideEffects reports the statements a library runs at
 // its top level, when a script sources it.
 func reliabilityLibrarySideEffects(in *Inspector) {
@@ -558,14 +426,6 @@ func reliabilityPushdWithoutPopd(in *Inspector) {
 		check(fn)
 	}
 	check(in.Tree)
-}
-
-// reliabilityFirst returns the first word of a call, or nil.
-func reliabilityFirst(c *syntax.CallExpr) *syntax.Word {
-	if len(c.Args) == 0 {
-		return nil
-	}
-	return c.Args[0]
 }
 
 // reliabilityMissingArgCheck reports, once per function, the first
@@ -802,20 +662,6 @@ func reliabilityNegative(x syntax.ArithmExpr) bool {
 
 // reliabilityBraceStep matches {from..to..step}.
 var reliabilityBraceStep = regexp.MustCompile(`\{[^{}\s]*\.\.[^{}\s]*\.\.[^{}\s]*\}`)
-
-// reliabilityDeclFlags returns the option arguments of a declaration:
-// declare -A, local -rn.
-func reliabilityDeclFlags(c *syntax.DeclClause) []string {
-	var out []string
-	for _, a := range c.Args {
-		if a.Naked && a.Name == nil {
-			if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") {
-				out = append(out, v)
-			}
-		}
-	}
-	return out
-}
 
 // reliabilityParseVersion parses "major.minor" (or "major").
 func reliabilityParseVersion(s string) ([2]int, bool) {

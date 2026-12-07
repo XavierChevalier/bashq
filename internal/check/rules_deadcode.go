@@ -583,27 +583,6 @@ func deadcodeLiteralSuffix(w *syntax.Word) string {
 	return b.String()
 }
 
-// deadcodeGroups returns the sets of files loaded together: each file with
-// the files it sources, transitively.
-func deadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
-	sourced := deadcodeSourced(files)
-	var groups [][]*ProjectFile
-	for _, f := range files {
-		seen := map[*ProjectFile]bool{f: true}
-		group := []*ProjectFile{f}
-		for i := 0; i < len(group); i++ {
-			for _, g := range sourced[group[i]] {
-				if !seen[g] {
-					seen[g] = true
-					group = append(group, g)
-				}
-			}
-		}
-		groups = append(groups, group)
-	}
-	return groups
-}
-
 // deadcodeDuplicateFunction reports a function defined twice where both
 // definitions are loaded together: twice at the top level of one file, or
 // in two files of which one sources the other, or that a third one

@@ -1256,13 +1256,6 @@ func logicHasGlob(w *syntax.Word) bool {
 	return false
 }
 
-// logicFileTests are the unary operators of [[ ]], [ and test that check
-// a path.
-var logicFileTests = map[string]bool{
-	"-e": true, "-f": true, "-d": true, "-r": true, "-w": true, "-x": true, "-s": true, "-L": true,
-	"-h": true, "-a": true, "-b": true, "-c": true, "-p": true, "-S": true,
-}
-
 // logicChecksExists reports whether a statement tests a path built from
 // the variable name: [[ -e $f ]] || continue, if [ -f "$f" ]; then.
 func logicChecksExists(s *syntax.Stmt, name string) bool {

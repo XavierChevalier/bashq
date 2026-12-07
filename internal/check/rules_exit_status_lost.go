@@ -475,32 +475,3 @@ func exitStatusLostText(words []*syntax.Word) []string {
 	}
 	return out
 }
-
-// exitStatusLostTraps returns the words of the commands that traps run:
-// trap cleanup EXIT, trap 'on_exit $?' EXIT INT. A function among them is
-// a trap handler: in an EXIT trap, a bare exit keeps the status of the
-// script; in any trap, a bare return keeps the status from before the
-// trap.
-func exitStatusLostTraps(tree *syntax.File) map[string]bool {
-	out := map[string]bool{}
-	syntax.Walk(tree, func(n syntax.Node) bool {
-		c, ok := n.(*syntax.CallExpr)
-		if !ok {
-			return true
-		}
-		name, args := Command(c)
-		if name != "trap" || len(args) == 0 {
-			return true
-		}
-		if v, _ := Static(args[0]); v == "--" && len(args) > 1 {
-			args = args[1:]
-		}
-		for _, text := range exitStatusLostText(args[:1]) {
-			for _, field := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(" \t\n;&|(){}'\"", r) }) {
-				out[field] = true
-			}
-		}
-		return true
-	})
-	return out
-}

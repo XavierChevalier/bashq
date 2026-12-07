@@ -11,11 +11,6 @@ func init() {
 	RegisterFileCheck(readonlyInFunction)
 }
 
-// readonlyInFunctionHooks are the hooks of a bashx test file: bashx runs
-// before_each and after_each in the subshell of each case, and before_all
-// once.
-var readonlyInFunctionHooks = map[string]bool{"before_all": true, "before_each": true, "after_each": true}
-
 // readonlyInFunction reports readonly NAME=value in a function, and
 // declare -gr NAME=value: they make a global constant, which the second
 // call of the function assigns again and fails on ("NAME: readonly

@@ -33,30 +33,6 @@ func init() {
 	RegisterProjectCheck(conventionsShebangStyle)
 }
 
-// ConventionsShebang returns the shell a shebang runs and the way it finds
-// it, without options: "bash", "/usr/bin/env bash"; "" when the file has
-// no shebang.
-func ConventionsShebang(firstLine string) (shell, style string) {
-	if !strings.HasPrefix(firstLine, "#!") {
-		return "", ""
-	}
-	fields := strings.Fields(strings.TrimPrefix(firstLine, "#!"))
-	if len(fields) == 0 {
-		return "", ""
-	}
-	interpreter := fields[0]
-	if filepath.Base(interpreter) != "env" {
-		return filepath.Base(interpreter), interpreter
-	}
-	for _, f := range fields[1:] {
-		if strings.HasPrefix(f, "-") || strings.Contains(f, "=") {
-			continue // env -S, env VAR=x
-		}
-		return filepath.Base(f), interpreter + " " + f
-	}
-	return "", ""
-}
-
 // conventionsShebangStyle reports the scripts that invoke their shell
 // differently from most scripts of the project running the same shell:
 // #!/bin/bash among #!/usr/bin/env bash. Options (#!/bin/bash -e) do not

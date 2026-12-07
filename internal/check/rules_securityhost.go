@@ -425,14 +425,6 @@ type securityhostManager struct {
 	skip      func(string) bool // operands that are not package names
 }
 
-func securityhostSet(words string) map[string]bool {
-	set := map[string]bool{}
-	for _, w := range strings.Fields(words) {
-		set[w] = true
-	}
-	return set
-}
-
 // securityhostLocal is an operand that names a file or a directory, not a
 // package of a registry: ./x.deb, /tmp/a.rpm, ., requirements.
 func securityhostLocal(pkg string) bool {

@@ -1,0 +1,256 @@
+package check
+
+import (
+	"path/filepath"
+	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
+)
+
+// exitStatusLostTraps returns the words of the commands that traps run:
+// trap cleanup EXIT, trap 'on_exit $?' EXIT INT. A function among them is
+// a trap handler: in an EXIT trap, a bare exit keeps the status of the
+// script; in any trap, a bare return keeps the status from before the
+// trap.
+func exitStatusLostTraps(tree *syntax.File) map[string]bool {
+	out := map[string]bool{}
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		c, ok := n.(*syntax.CallExpr)
+		if !ok {
+			return true
+		}
+		name, args := Command(c)
+		if name != "trap" || len(args) == 0 {
+			return true
+		}
+		if v, _ := Static(args[0]); v == "--" && len(args) > 1 {
+			args = args[1:]
+		}
+		for _, text := range exitStatusLostText(args[:1]) {
+			for _, field := range strings.FieldsFunc(text, func(r rune) bool { return strings.ContainsRune(" \t\n;&|(){}'\"", r) }) {
+				out[field] = true
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// readonlyInFunctionHooks are the hooks of a bashx test file: bashx runs
+// before_each and after_each in the subshell of each case, and before_all
+// once.
+var readonlyInFunctionHooks = map[string]bool{"before_all": true, "before_each": true, "after_each": true}
+
+// deadcodeGroups returns the sets of files loaded together: each file with
+// the files it sources, transitively.
+func deadcodeGroups(files []*ProjectFile) [][]*ProjectFile {
+	sourced := deadcodeSourced(files)
+	var groups [][]*ProjectFile
+	for _, f := range files {
+		seen := map[*ProjectFile]bool{f: true}
+		group := []*ProjectFile{f}
+		for i := 0; i < len(group); i++ {
+			for _, g := range sourced[group[i]] {
+				if !seen[g] {
+					seen[g] = true
+					group = append(group, g)
+				}
+			}
+		}
+		groups = append(groups, group)
+	}
+	return groups
+}
+
+// logicFileTests are the unary operators of [[ ]], [ and test that check
+// a path.
+var logicFileTests = map[string]bool{
+	"-e": true, "-f": true, "-d": true, "-r": true, "-w": true, "-x": true, "-s": true, "-L": true,
+	"-h": true, "-a": true, "-b": true, "-c": true, "-p": true, "-S": true,
+}
+
+// reliabilityStmtLists returns the lists of statements a node holds.
+func reliabilityStmtLists(n syntax.Node) [][]*syntax.Stmt {
+	switch c := n.(type) {
+	case *syntax.File:
+		return [][]*syntax.Stmt{c.Stmts}
+	case *syntax.Block:
+		return [][]*syntax.Stmt{c.Stmts}
+	case *syntax.Subshell:
+		return [][]*syntax.Stmt{c.Stmts}
+	case *syntax.IfClause:
+		return [][]*syntax.Stmt{c.Then}
+	case *syntax.WhileClause:
+		return [][]*syntax.Stmt{c.Do}
+	case *syntax.ForClause:
+		return [][]*syntax.Stmt{c.Do}
+	case *syntax.CaseItem:
+		return [][]*syntax.Stmt{c.Stmts}
+	case *syntax.CmdSubst:
+		return [][]*syntax.Stmt{c.Stmts}
+	}
+	return nil
+}
+
+// reliabilityShellOptions returns the options a file turns on, in its
+// shebang or with a set at its top level: errexit, nounset, pipefail….
+func reliabilityShellOptions(in *Inspector) map[string]bool {
+	on := map[string]bool{}
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
+		setOptions(strings.Fields(strings.TrimPrefix(in.Lines[0], "#!")), on)
+	}
+	for _, s := range in.Tree.Stmts {
+		c, ok := s.Cmd.(*syntax.CallExpr)
+		if !ok || len(c.Args) == 0 {
+			continue
+		}
+		if name, _ := Static(c.Args[0]); name != "set" {
+			continue
+		}
+		var args []string
+		for _, w := range c.Args[1:] {
+			v, _ := Static(w)
+			args = append(args, v)
+		}
+		setOptions(args, on)
+	}
+	return on
+}
+
+// reliabilityErrexit reports whether a file turns errexit on, in its
+// shebang or with a set at its top level.
+func reliabilityErrexit(in *Inspector) bool { return reliabilityShellOptions(in)["errexit"] }
+
+// reliabilityLibrary reports whether a file is a library, which scripts
+// source rather than run: no shebang, at least one function, and no read
+// of the script's arguments outside functions. A file without a shebang
+// that has no function, or that runs main "$@", is a script run with
+// bash x.sh.
+func reliabilityLibrary(in *Inspector) bool {
+	if len(in.Lines) > 0 && strings.HasPrefix(in.Lines[0], "#!") {
+		return false
+	}
+	if len(in.File.Functions) == 0 {
+		return false
+	}
+	args := false
+	for _, s := range in.Tree.Stmts {
+		syntax.Walk(s, func(n syntax.Node) bool {
+			switch c := n.(type) {
+			case *syntax.FuncDecl:
+				return false
+			case *syntax.ParamExp:
+				if c.Param != nil && (c.Param.Value == "@" || c.Param.Value == "*" || c.Param.Value == "#" || (c.Param.Value >= "1" && c.Param.Value <= "9")) {
+					args = true
+				}
+			}
+			return !args
+		})
+	}
+	return !args
+}
+
+// reliabilityExpand replaces the arguments that only expand a variable
+// ("${opts[@]}", $opts) with the words the file assigns to it.
+func reliabilityExpand(args []*syntax.Word, values map[string][]*syntax.Word) []*syntax.Word {
+	var out []*syntax.Word
+	for _, w := range args {
+		parts := w.Parts
+		if len(parts) == 1 {
+			if dq, ok := parts[0].(*syntax.DblQuoted); ok {
+				parts = dq.Parts
+			}
+		}
+		if len(parts) == 1 {
+			if p, ok := parts[0].(*syntax.ParamExp); ok && p.Param != nil && values[p.Param.Value] != nil {
+				out = append(out, values[p.Param.Value]...)
+				continue
+			}
+		}
+		out = append(out, w)
+	}
+	return out
+}
+
+// reliabilityDeclFlags returns the option arguments of a declaration:
+// declare -A, local -rn.
+func reliabilityDeclFlags(c *syntax.DeclClause) []string {
+	var out []string
+	for _, a := range c.Args {
+		if a.Naked && a.Name == nil {
+			if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
+}
+
+// reliabilityOptionValues returns the static words assigned to each
+// variable of a file: SSH_OPTS=(-o ConnectTimeout=10) gives SSH_OPTS its
+// two words, CURL_OPTS='--max-time 5' its two fields. Options kept in a
+// constant are as good as written on the command.
+func reliabilityOptionValues(tree *syntax.File) map[string][]*syntax.Word {
+	values := map[string][]*syntax.Word{}
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		a, ok := n.(*syntax.Assign)
+		if !ok || a.Name == nil {
+			return true
+		}
+		if a.Array != nil {
+			for _, e := range a.Array.Elems {
+				if e.Value != nil {
+					values[a.Name.Value] = append(values[a.Name.Value], e.Value)
+				}
+			}
+			return true
+		}
+		if v, ok := Static(a.Value); ok {
+			for _, f := range strings.Fields(v) {
+				values[a.Name.Value] = append(values[a.Name.Value], &syntax.Word{Parts: []syntax.WordPart{&syntax.Lit{Value: f}}})
+			}
+		}
+		return true
+	})
+	return values
+}
+
+// reliabilityFirst returns the first word of a call, or nil.
+func reliabilityFirst(c *syntax.CallExpr) *syntax.Word {
+	if len(c.Args) == 0 {
+		return nil
+	}
+	return c.Args[0]
+}
+
+func securityhostSet(words string) map[string]bool {
+	set := map[string]bool{}
+	for _, w := range strings.Fields(words) {
+		set[w] = true
+	}
+	return set
+}
+
+// ConventionsShebang returns the shell a shebang runs and the way it finds
+// it, without options: "bash", "/usr/bin/env bash"; "" when the file has
+// no shebang.
+func ConventionsShebang(firstLine string) (shell, style string) {
+	if !strings.HasPrefix(firstLine, "#!") {
+		return "", ""
+	}
+	fields := strings.Fields(strings.TrimPrefix(firstLine, "#!"))
+	if len(fields) == 0 {
+		return "", ""
+	}
+	interpreter := fields[0]
+	if filepath.Base(interpreter) != "env" {
+		return filepath.Base(interpreter), interpreter
+	}
+	for _, f := range fields[1:] {
+		if strings.HasPrefix(f, "-") || strings.Contains(f, "=") {
+			continue // env -S, env VAR=x
+		}
+		return filepath.Base(f), interpreter + " " + f
+	}
+	return "", ""
+}
