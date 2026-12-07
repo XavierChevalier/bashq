@@ -118,19 +118,20 @@ runs nothing: declare -A m; echo "${m[$1]}"
 runs nothing: echo "${#1}"
 ```
 
-The test builtin fails on the value, with status 2, and `shift`,
-`return`, `exit` and `printf %d` reject it:
+The test builtin, `shift`, `return`, `exit` and `printf %d` reject the
+value and fail (the status, 1 or 2, depends on the command and the bash
+version):
 
 ```console
 $ for code in '[ "$1" -eq 1 ]' 'test "$1" -gt 0' 'shift "$1"' 'f() { return "$1"; }; f' 'exit "$1"' 'printf "%d" "$1"'; do
->   bash -c "$code" _ "$v" >/dev/null 2>&1; echo "status $?: $code"
+>   bash -c "$code" _ "$v" >/dev/null 2>&1 && echo "succeeds: $code" || echo "fails: $code"
 > done
-status 2: [ "$1" -eq 1 ]
-status 2: test "$1" -gt 0
-status 1: shift "$1"
-status 2: f() { return "$1"; }; f
-status 2: exit "$1"
-status 1: printf "%d" "$1"
+fails: [ "$1" -eq 1 ]
+fails: test "$1" -gt 0
+fails: shift "$1"
+fails: f() { return "$1"; }; f
+fails: exit "$1"
+fails: printf "%d" "$1"
 ```
 
 ```bash file=forms.sh
