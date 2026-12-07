@@ -45,7 +45,7 @@ jobs:
       - name: The commands the rule pages run
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash
+          sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash wget netcat-openbsd
           pip install --user shellcheck-py==0.11.0.1
           go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
           go install github.com/XavierChevalier/bashx/cmd/bashx@v0.7.0
@@ -84,7 +84,7 @@ jobs:
       - name: shfmt, for the proofs of formatting and indentation
         run: go install mvdan.cc/sh/v3/cmd/shfmt@v3.14.1
       - name: The commands the proofs run that the runner lacks
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq openssh-client openssh-server rsync telnet zsh dash wget netcat-openbsd
       - name: ShellCheck, for the proof of the shellcheck rule
         run: pip install --user shellcheck-py==0.11.0.1
       - run: PATH="$(go env GOPATH)/bin:${PATH}" BASHQ="${PWD}/bashq" bashx test --annotate=github proofs
