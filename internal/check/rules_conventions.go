@@ -116,9 +116,9 @@ func conventionsShebangStyle(p *workspace) {
 }
 
 // conventionsSetuid reports a script with the setuid or setgid bit. The
-// kernel ignores the bit on scripts on most systems, and where it does
-// not, the interpreter can be tricked into running other code with the
-// owner's rights (Google's shell style guide forbids it).
+// kernel ignores the bit on scripts on most systems (Linux among them), and
+// where it does not, the interpreter can be tricked into running other code
+// with the owner's rights (Google's shell style guide forbids it).
 func conventionsSetuid(in *inspector) {
 	if !in.on("setuid") {
 		return
@@ -137,7 +137,11 @@ func conventionsSetuid(in *inspector) {
 	if len(bits) == 0 {
 		return
 	}
-	in.addFile("setuid", 1, fmt.Sprintf("script has the %s bit: it runs with its owner's rights, and bash scripts cannot do that safely; use sudo with a rule for this command", strings.Join(bits, " and ")))
+	bit, it := "bit", "it"
+	if len(bits) > 1 {
+		bit, it = "bits", "them"
+	}
+	in.addFile("setuid", 1, fmt.Sprintf("script has the %s %s: most kernels ignore %s on scripts, and where honoured a script cannot use %s safely; use sudo with a rule for this command", strings.Join(bits, " and "), bit, it, it))
 }
 
 // conventionsFileExtension reports an executable script whose name ends in

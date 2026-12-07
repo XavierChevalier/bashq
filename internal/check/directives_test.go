@@ -102,6 +102,21 @@ func TestDirectiveOnAFunction(t *testing.T) {
 	}
 }
 
+func TestDirectiveOnARuleNoCommentTurnsOff(t *testing.T) {
+	for _, rule := range []string{"disable-directive", "parse-error", "baseline-stale"} {
+		t.Run(rule, func(t *testing.T) {
+			r := runDirectives(t, "# bashq-disable-next-line "+rule+" -- why\nif true; then\n", true)
+			if got := ruleLines(r.New); got != "disable-directive@1 parse-error@2" {
+				t.Fatalf("reported %q", got)
+			}
+			want := "bashq-disable-next-line turns off " + rule + ", which no comment can turn off: remove it"
+			if r.New[0].Message != want {
+				t.Errorf("message %q, want %q", r.New[0].Message, want)
+			}
+		})
+	}
+}
+
 func TestDirectivesAreNotBaselined(t *testing.T) {
 	r := runDirectives(t, "# bashq-disable-next-line magic-number\n(( x = y * 86400 ))\n", true)
 	b := NewBaseline(r.All)

@@ -291,10 +291,10 @@ func TestFileExtension(t *testing.T) {
 }
 
 func TestSetuid(t *testing.T) {
-	if got := conventionsRunFile(t, "setuid", "run", "#!/bin/bash\necho hi\n", 0o755|os.ModeSetuid); got != "1::script has the setuid bit: it runs with its owner's rights, and bash scripts cannot do that safely; use sudo with a rule for this command" {
+	if got := conventionsRunFile(t, "setuid", "run", "#!/bin/bash\necho hi\n", 0o755|os.ModeSetuid); got != "1::script has the setuid bit: most kernels ignore it on scripts, and where honoured a script cannot use it safely; use sudo with a rule for this command" {
 		t.Errorf("setuid: %q", got)
 	}
-	if got := conventionsRunFile(t, "setuid", "run", "#!/bin/bash\n", 0o755|os.ModeSetuid|os.ModeSetgid); !strings.Contains(got, "has the setuid and setgid bit") {
+	if got := conventionsRunFile(t, "setuid", "run", "#!/bin/bash\n", 0o755|os.ModeSetuid|os.ModeSetgid); !strings.Contains(got, "has the setuid and setgid bits: most kernels ignore them") {
 		t.Errorf("both: %q", got)
 	}
 	if got := conventionsRunFile(t, "setuid", "run", "#!/bin/bash\n", 0o755|os.ModeSetgid); !strings.Contains(got, "has the setgid bit") {

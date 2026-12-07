@@ -152,7 +152,7 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`string-as-array`](#string-as-array) | on | a list of words in a string, split unquoted: use an array |
 | [`duplicated-string`](#duplicated-string) | on, max 2, note | the same string written several times: make it a constant |
 | [`magic-number`](#magic-number) | on, note | a number with no name |
-| [`file-extension`](#file-extension) | on, note | an executable ends in .sh, or a library does not |
+| [`file-extension`](#file-extension) | on, note | an executable script ends in .sh or .bash |
 | [`shebang-style`](#shebang-style) | on, note | the scripts of a project mix shebangs |
 | [`setuid`](#setuid) | on, error | a script with the setuid or setgid bit |
 | **Copies, ShellCheck, and the checks of the check itself** | | |
@@ -4096,13 +4096,14 @@ Libraries have no shebang and are not checked.
 ## setuid
 
 A script has the setuid or setgid bit. Most kernels ignore the bit on
-scripts; where it is honoured, the interpreter can be tricked into running
-other code with the owner's rights.
+scripts (Linux runs the interpreter with the caller's rights); where it is
+honoured, the interpreter can be tricked into running other code with the
+owner's rights.
 [Google's shell style guide](https://google.github.io/styleguide/shellguide.html#suid-sgid)
 forbids it. The severity is `error`.
 
 ```text
-bin/rotate:1 error script has the setuid bit: it runs with its owner's rights, and bash scripts cannot do that safely; use sudo with a rule for this command [setuid]
+bin/rotate:1 error script has the setuid bit: most kernels ignore it on scripts, and where honoured a script cannot use it safely; use sudo with a rule for this command [setuid]
 ```
 
 **Fix it.** `chmod u-s,g-s` the file, and give the users who need it a
@@ -4325,8 +4326,8 @@ turns it off for one run.
 ## parse-error
 
 The file is not valid bash. The finding gives the position of the error.
-The file is not measured, and the check fails until it is fixed: a baseline
-cannot tolerate a parse error.
+The file is not measured, and the check fails until it is fixed: neither a
+baseline nor a disable comment can tolerate a parse error.
 
 bashq parses every file as bash, including `#!/bin/sh` scripts: bash is a
 superset of POSIX sh for parsing purposes. It does not parse zsh.
@@ -4338,13 +4339,15 @@ got simpler, or a finding is gone. Run `bashq baseline` to rewrite the
 baseline, and commit it with the improvement. This keeps the baseline
 shrinking: debt paid off cannot come back unnoticed.
 
-`--no-ratchet` turns this rule off for one run.
+`--no-ratchet` turns this rule off for one run. A disable comment cannot
+turn it off.
 
 ## disable-directive
 
 A [disable comment](disable.md) is wrong: it has no reason after ` -- `,
-names no rule or a rule that does not exist, or turns off nothing (the code
-no longer breaks the rule). A wrong comment turns nothing off.
+names no rule, a rule that does not exist or one no comment can turn off
+(`disable-directive`, `parse-error`, `baseline-stale`), or turns off nothing
+(the code no longer breaks the rule). A wrong comment turns nothing off.
 
 ```text
 deploy.sh:12 error bashq-disable-next-line has no reason: say why after " -- ", e.g. # bashq-disable-next-line magic-number -- <why> [disable-directive]

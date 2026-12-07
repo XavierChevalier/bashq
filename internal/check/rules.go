@@ -192,7 +192,7 @@ var Catalog = []Rule{
 	{Name: "string-as-array", Summary: "a list of words in a string, split unquoted: use an array", Kind: Count, Severity: "warning", DefaultEnabled: true},
 	{Name: "duplicated-string", Summary: "the same string written several times: make it a constant", Kind: Count, Severity: "note", DefaultEnabled: true, DefaultMax: 2},
 	{Name: "magic-number", Summary: "a number with no name", Kind: Count, Severity: "note", DefaultEnabled: true},
-	{Name: "file-extension", Summary: "an executable ends in .sh, or a library does not", Kind: Count, Severity: "note", DefaultEnabled: true},
+	{Name: "file-extension", Summary: "an executable script ends in .sh or .bash", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "shebang-style", Summary: "the scripts of a project mix shebangs", Kind: Count, Severity: "note", DefaultEnabled: true},
 	{Name: "setuid", Summary: "a script with the setuid or setgid bit", Kind: Count, Severity: "error", DefaultEnabled: true},
 	// Copies, ShellCheck, and the checks of the check itself.

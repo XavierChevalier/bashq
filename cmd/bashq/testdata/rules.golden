@@ -134,7 +134,7 @@ alias-in-script                 on     -     an alias in a script: use a functio
 string-as-array                 on     -     a list of words in a string, split unquoted: use an array
 duplicated-string               on     2     the same string written several times: make it a constant
 magic-number                    on     -     a number with no name
-file-extension                  on     -     an executable ends in .sh, or a library does not
+file-extension                  on     -     an executable script ends in .sh or .bash
 shebang-style                   on     -     the scripts of a project mix shebangs
 setuid                          on     -     a script with the setuid or setgid bit
 duplication                     on     -     a block of code is a copy of another one

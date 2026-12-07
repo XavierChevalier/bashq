@@ -26,7 +26,8 @@ findings that stay because they are right.
 
 - **Rules** are rule names (`bashq rules` lists them) or ShellCheck codes
   (`SC2086`), separated by commas or spaces. A comment always names its
-  rules: there is no "turn everything off".
+  rules: there is no "turn everything off". `disable-directive`,
+  `parse-error` and `baseline-stale` cannot be turned off.
 - **The reason** comes after ` -- `. It is required: a comment without one
   turns nothing off and is itself a finding.
 - **A whole file**: a `bashq-disable` in the header of the file (only
