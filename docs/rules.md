@@ -2228,7 +2228,8 @@ Not reported:
   `trap INT`, `trap 2 15`, which reset it;
 - `HUP` alone: a long-running script traps it to reload its settings and
   go on. Next to `INT` or `TERM`, it is part of their finding;
-- `QUIT`: bash ignores it, with or without a handler;
+- `QUIT`: a script ignores it when it has no handler, so it goes on after
+  `QUIT` with or without one;
 - a trap in a subshell, a pipeline or the background: the subshell's;
 - a trap whose signal the traps right after it set again (`trap cleanup
   EXIT INT TERM`, then `trap 'exit 130' INT`): its handler never runs, see
@@ -2275,7 +2276,8 @@ with 3:
 | `exit $?` after another command: `rm -f "$lock"; exit $?` | the status of that command: 0 |
 | `exit $?` in double quotes: `trap "rm -f $lock; exit $?" EXIT` | the `$?` of when `trap` ran, expanded then: 0 |
 | `rc=$?` or `local rc=$?` first, then `exit "$rc"` | 3 |
-| `return 0` or `return 1` in the handler function | 3: `return` leaves the function, not the script |
+| `return 0` in the handler function | 3: `return` leaves the function, not the script |
+| `return 1` in the handler function | 3; under `set -e`, 1: the call of the handler fails, as any command that fails in the trap |
 | `exit 0` in `( … )`, `$( … )`, a pipeline or `&` | 3: the exit leaves the subshell |
 
 Reported, in the trap's action and in the functions of the file it calls,
@@ -2405,13 +2407,14 @@ trap 'echo "error on line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
 
 In a script with `pipefail`, a stage of a pipeline stops reading before
 the end of its input: `grep -q` at its first match, `head -n 1` after its
-first line. When the command that writes into it still has output to
-write, more than the pipe holds (64 KiB on Linux), the writer is killed
-by SIGPIPE, status 141, and `pipefail` makes that the status of the
-pipeline: `if git log | grep -q fix` takes the else branch although the
-fix is there, and `first=$(find . | head -n 1)` stops a `set -e` script.
-Short outputs fit in the pipe and pass, so the tests pass and production
-fails. `set -o pipefail; seq 1000000 | head -n 1; echo $?` prints `141`.
+first line. When the command that writes into it still writes after
+that, the writer is killed by SIGPIPE, status 141, and `pipefail` makes
+that the status of the pipeline: `if git log | grep -q fix` takes the
+else branch although the fix is there, and `first=$(find . | head -n 1)`
+stops a `set -e` script. It is certain when the output is more than the
+pipe holds (64 KiB on Linux). A short output written at once fits in the
+pipe and passes, so the tests pass and production fails; a short one
+written in pieces fails at times. `set -o pipefail; seq 1000000 | head -n 1; echo $?` prints `141`.
 
 ```text
 release.sh:6:30 warning grep -q stops reading at the first match: git gets SIGPIPE when its output is long, and pipefail fails the pipeline; use grep … >/dev/null, or match on a variable [pipefail-sigpipe]
