@@ -737,8 +737,8 @@ Inside a script, such a program has no syntax highlighting, no linter and
 no tests, and its quoting mixes with the shell's.
 
 **Fix it.** Move the program to a file next to the script (`stats.awk`) and
-run it with `awk -f "$(dirname "$0")/stats.awk"`, or rewrite the script in
-that language.
+run it with `awk -f "$(dirname "${BASH_SOURCE[0]}")/stats.awk"`, or rewrite
+the script in that language.
 
 ## global-variables
 
@@ -3221,8 +3221,8 @@ judged, and an unquoted `~/bin` is the home directory: the shell expands it,
 even after a colon. Other variables (`MANPATH`, `CDPATH`) are not checked.
 
 **Fix it.** Use absolute directories: `PATH="${PWD}/tools:${PATH}"`, or
-`PATH="$(cd "$(dirname "$0")" && pwd)/bin:${PATH}"` for a directory next
-to the script.
+`PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin:${PATH}"` for a
+directory next to the script.
 
 ## source-from-untrusted
 
