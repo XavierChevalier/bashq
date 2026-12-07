@@ -50,6 +50,13 @@ func (p *Workspace) Add(f *ProjectFile, rule string, line, col, value int, msg s
 	})
 }
 
+// AddFile records a candidate about a whole file: line 1, no function.
+func (p *Workspace) AddFile(f *ProjectFile, rule string, value int, msg string) {
+	p.found = append(p.found, Finding{
+		Rule: rule, Location: Location{Path: f.File.Path, Line: 1}, Value: value, Message: msg,
+	})
+}
+
 // projectFindings runs the project checks on an analysis.
 func projectFindings(a *Analysis, s *Settings) []Finding {
 	if len(projectChecks) == 0 {

@@ -9,8 +9,8 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// allComments returns the comments of a tree, in source order.
-func allComments(tree *syntax.File) []*syntax.Comment {
+// AllComments returns the comments of a tree, in source order.
+func AllComments(tree *syntax.File) []*syntax.Comment {
 	seen := map[uint]bool{}
 	var out []*syntax.Comment
 	keep := func(c *syntax.Comment) {
@@ -33,7 +33,8 @@ func allComments(tree *syntax.File) []*syntax.Comment {
 	return out
 }
 
-var todo = regexp.MustCompile(`\b(TODO|FIXME|XXX|HACK)\b`)
+// Todo matches the markers of unfinished work in a comment.
+var Todo = regexp.MustCompile(`\b(TODO|FIXME|XXX|HACK)\b`)
 
 // comments applies the rules read on the comments: todo-comment,
 // commented-code and function-comment.
@@ -41,9 +42,9 @@ func (in *Inspector) comments() {
 	src := Lines(in.Src)
 	// The comments alone on their line, by line, with their text.
 	own := map[int]string{}
-	for _, c := range allComments(in.Tree) {
+	for _, c := range AllComments(in.Tree) {
 		line := int(c.Hash.Line())
-		if m := todo.FindString(c.Text); m != "" {
+		if m := Todo.FindString(c.Text); m != "" {
 			in.Add("todo-comment", c.Hash, 1, fmt.Sprintf("%s comment: finish the work, or track it in an issue", m))
 		}
 		if line == 1 && strings.HasPrefix(c.Text, "!") {
@@ -57,9 +58,9 @@ func (in *Inspector) comments() {
 	in.functionComments(own)
 }
 
-// directive reports whether a comment is a directive, not prose:
+// IsDirective reports whether a comment is a directive, not prose:
 // # shellcheck disable=SC2086, # bashq…, # vim: …, # -*- … -*-.
-func directive(text string) bool {
+func IsDirective(text string) bool {
 	t := strings.TrimSpace(text)
 	for _, p := range []string{"shellcheck ", "bashq-", "bashx-", "no-mutate", "vim:", "vi:", "-*-", "noqa", "nolint"} {
 		if strings.HasPrefix(t, p) {
@@ -86,7 +87,7 @@ func (in *Inspector) commentedCode(own map[int]string) {
 		if i == 0 || commentLines[i-1] != line-1 {
 			reported = false // a new block
 		}
-		if reported || directive(own[line]) || !looksLikeCode(own[line], defined) {
+		if reported || IsDirective(own[line]) || !looksLikeCode(own[line], defined) {
 			continue
 		}
 		reported = true
@@ -256,7 +257,7 @@ func documented(own map[int]string, line int) bool {
 		if !ok {
 			return false
 		}
-		if !directive(text) {
+		if !IsDirective(text) {
 			return true
 		}
 	}

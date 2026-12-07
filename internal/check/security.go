@@ -305,7 +305,7 @@ func (in *Inspector) hardcodedSecrets() {
 		}
 		return true
 	})
-	for _, c := range allComments(in.Tree) {
+	for _, c := range AllComments(in.Tree) {
 		scan(c.Hash, c.Text)
 	}
 }

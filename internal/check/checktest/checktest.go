@@ -70,6 +70,25 @@ func ProjectFindings(t *testing.T, rule string, files map[string]string, yaml st
 	return fs, strings.Join(parts, " ")
 }
 
+// FileModeFindings writes one script with a file mode, runs only rule on
+// it and returns its findings as "line:function:message", space-separated.
+func FileModeFindings(t *testing.T, rule, name, content string, mode os.FileMode) string {
+	t.Helper()
+	Project(t, map[string]string{name: content})
+	if err := os.Chmod(name, mode); err != nil {
+		t.Fatal(err)
+	}
+	r, err := check.Run(check.Options{Config: Config(t, "shellcheck: {enabled: never}\n"), Paths: []string{name}, Only: []string{rule}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parts []string
+	for _, f := range r.New {
+		parts = append(parts, fmt.Sprintf("%d:%s:%s", f.Line, f.Function, f.Message))
+	}
+	return strings.Join(parts, " ")
+}
+
 func run(t *testing.T, rule string, files map[string]string, paths []string, yaml string) ([]check.Finding, *check.Report) {
 	t.Helper()
 	Project(t, files)

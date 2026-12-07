@@ -87,6 +87,18 @@ func (in *Inspector) Option(rule, key string) string {
 	return in.s.Option(rule, key)
 }
 
+// Pattern returns the pattern of a rule: the configuration's, or the
+// default.
+func (in *Inspector) Pattern(rule string) *regexp.Regexp {
+	if in.s != nil {
+		if re := in.s.Pattern(rule); re != nil {
+			return re
+		}
+	}
+	r, _ := Lookup(rule)
+	return regexp.MustCompile(r.DefaultPattern)
+}
+
 // Add records a candidate at pos, in the function that holds it.
 func (in *Inspector) Add(rule string, pos syntax.Pos, value int, msg string) {
 	line := int(pos.Line())

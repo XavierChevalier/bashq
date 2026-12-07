@@ -816,3 +816,46 @@ func LogicRedirectsStdout(s *syntax.Stmt) bool {
 	}
 	return false
 }
+
+// ConventionsFirstWord returns the first word of a call, or nil.
+func ConventionsFirstWord(c *syntax.CallExpr) *syntax.Word {
+	if len(c.Args) == 0 {
+		return nil
+	}
+	return c.Args[0]
+}
+
+// conventionsSetup are the top-level commands that set a script up rather
+// than do its work.
+var conventionsSetup = map[string]bool{"set": true, "shopt": true, "trap": true, "source": true, ".": true, "umask": true, "readonly": true, "export": true, "declare": true, "typeset": true, ":": true}
+
+// ConventionsRuns reports whether a top-level statement does work: anything
+// but a function definition, an assignment or a setup command.
+func ConventionsRuns(s *syntax.Stmt) bool {
+	switch c := s.Cmd.(type) {
+	case *syntax.FuncDecl, *syntax.DeclClause:
+		return false
+	case *syntax.CallExpr:
+		if len(c.Args) == 0 {
+			return false // an assignment
+		}
+		name, _ := Static(c.Args[0])
+		return !conventionsSetup[name]
+	}
+	return true
+}
+
+// ConventionsDeclFlags returns the option letters of a declaration:
+// "ri" for declare -r -i.
+func ConventionsDeclFlags(d *syntax.DeclClause) string {
+	var b strings.Builder
+	for _, a := range d.Args {
+		if a.Name != nil || !a.Naked {
+			continue
+		}
+		if v, ok := Static(a.Value); ok && strings.HasPrefix(v, "-") {
+			b.WriteString(v[1:])
+		}
+	}
+	return b.String()
+}
