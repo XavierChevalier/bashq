@@ -200,7 +200,7 @@ exit status: 0
 | In a page | Means |
 | --- | --- |
 | ```` ```bash file=NAME ```` | writes the file `NAME` (`mode=755` makes it executable); a later block may rewrite it |
-| ```` ```console ```` | runs each `$ ` line with bash (`> ` lines continue it) and compares its output, standard error included, with the lines below it |
+| ```` ```console ```` | runs each `$ ` line with bash (`> ` lines continue a command bash would not run yet: an open quote, a trailing `\\` or `|`) and compares its output, standard error included, with the lines below it |
 | `…` | alone on a line: any lines; inside a line: any text |
 | ```` ```bash run ```` | runs the block, output not shown |
 | `requires=curl,openssl` | skips the block where a command is missing |

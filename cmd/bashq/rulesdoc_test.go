@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"mvdan.cc/sh/v3/syntax"
 )
 
 // The pages of docs/rules/ hold the proof of their rule: code blocks that
@@ -21,7 +23,8 @@ import (
 // are checked" in docs/rules/README.md.
 //
 //	```bash file=build.sh        writes build.sh (mode=755 makes it executable)
-//	```console                   runs each "$ " line, "> " lines continue it;
+//	```console                   runs each "$ " line, "> " lines continue an
+//	                             incomplete one;
 //	                             the lines after it are its expected output
 //	```console requires=ssh,curl skipped when a command is not installed
 //	```bash run                  runs the block, output not compared
@@ -98,7 +101,9 @@ func parseCommands(body []string, start int) []docCommand {
 		}
 		text := strings.TrimPrefix(body[i], "$ ")
 		i++
-		for i < len(body) && strings.HasPrefix(body[i], "> ") {
+		// A "> " line continues the command only while it is incomplete, as
+		// bash's prompt does: otherwise it is output (diff prints "> ").
+		for i < len(body) && strings.HasPrefix(body[i], "> ") && incomplete(text) {
 			text += "\n" + strings.TrimPrefix(body[i], "> ")
 			i++
 		}
@@ -111,6 +116,12 @@ func parseCommands(body []string, start int) []docCommand {
 		cmds = append(cmds, c)
 	}
 	return cmds
+}
+
+// incomplete reports whether bash would ask for more lines of a command.
+func incomplete(text string) bool {
+	_, err := syntax.NewParser().Parse(strings.NewReader(text+"\n"), "")
+	return err != nil && syntax.IsIncomplete(err)
 }
 
 // outputMatches reports whether actual matches expected, where "…" alone on
