@@ -15,7 +15,9 @@ parameter, and the function goes on with them.
 
 ### Noncompliant code example
 
-```bash file=lib.sh
+A library, `lib.sh`:
+
+```bash
 #!/usr/bin/env bash
 backup::run() {
   local src=$1 dest=$2 host=$3 user=$4 keep=$5 compress=$6 verbose=$7
@@ -23,20 +25,16 @@ backup::run() {
 }
 ```
 
-bashq reports the function. A caller that forgets the user shifts the
-retention count into `user`, the compression into `keep`, and so on, and
-bash says nothing:
+bashq reports the function:
 
-```console
-$ bashq check --rule function-parameters lib.sh
+```text
 lib.sh:2 warning backup::run takes 7 positional parameters (max 5) [function-parameters]
-
-✗ 1 issue: function-parameters 1 (1 file, 1 function)
-$ bash -c 'source lib.sh; backup::run /src /dest web1 admin 7 xz true'
-src=/src dest=/dest host=web1 user=admin keep=7 compress=xz verbose=true
-$ bash -c 'source lib.sh; backup::run /src /dest web1 7 xz true'
-src=/src dest=/dest host=web1 user=7 keep=xz compress=true verbose=
 ```
+
+A caller that forgets the user, `backup::run /src /dest web1 7 xz true`,
+shifts the retention count into `user`, the compression into `keep`, and
+the verbosity into `compress`; `verbose` is left empty, and bash says
+nothing.
 
 ## How to fix it
 
@@ -47,7 +45,7 @@ gives.
 
 ### Compliant solution
 
-```bash file=lib.sh
+```bash
 #!/usr/bin/env bash
 backup::run() {
   local host=localhost user=root keep=7 compress=gzip verbose=false opt
@@ -67,14 +65,10 @@ backup::run() {
 }
 ```
 
-Each value is named; the ones left out take their default:
-
-```console
-$ bashq check --rule function-parameters lib.sh
-✓ No issues (1 file, 1 function)
-$ bash -c 'source lib.sh; backup::run -h web1 -c xz -v /src /dest'
-src=/src dest=/dest host=web1 user=root keep=7 compress=xz verbose=true
-```
+Each value is named, and the ones left out take their default:
+`backup::run -h web1 -c xz -v /src /dest` runs with the host `web1`, the
+compression `xz` and `verbose=true`, and the default user `root` and
+retention `7`. bashq reports nothing.
 
 ## What bashq reports
 
@@ -82,41 +76,24 @@ A function that reads a positional parameter higher than the max: `$5`
 passes, `$6` is reported. The finding is on the line of the function's
 name.
 
-```console
-$ printf 'f() {\n  echo "$5"\n}\n' >five.sh
-$ bashq check --rule function-parameters five.sh
-✓ No issues (1 file, 1 function)
-$ printf 'f() {\n  echo "${6}"\n}\n' >six.sh
-$ bashq check --rule function-parameters six.sh
+```text
 six.sh:1 warning f takes 6 positional parameters (max 5) [function-parameters]
-
-✗ 1 issue: function-parameters 1 (1 file, 1 function)
 ```
 
 The value is the highest `$N` the function reads, in its body or in a
 `$( … )` in it, braced or not (`${10}`). A function declared inside another
-one counts for itself. With a max of 1, bashq prints each value:
+one counts for itself. With a max of 1, bashq reports each function of
+this file, on the line of its name, with the value in the comment:
 
-```bash file=params.sh
-specials() { echo "$0 $@ $* $# $2"; }
-in_subst() { echo "$(echo "$7")"; }
-outer() {
+```bash
+specials() { echo "$0 $@ $* $# $2"; }  # 2
+in_subst() { echo "$(echo "$7")"; }    # 7
+outer() {                              # 3
   echo "$3"
-  inner() { echo "$9"; }
+  inner() { echo "$9"; }               # 9
 }
-braced() { echo "${10}"; }
-echo "$8"
-```
-
-```console
-$ bashq check --rule function-parameters --max function-parameters=1 params.sh
-params.sh:1 warning specials takes 2 positional parameters (max 1) [function-parameters]
-params.sh:2 warning in_subst takes 7 positional parameters (max 1) [function-parameters]
-params.sh:3 warning outer takes 3 positional parameters (max 1) [function-parameters]
-params.sh:5 warning inner takes 9 positional parameters (max 1) [function-parameters]
-params.sh:7 warning braced takes 10 positional parameters (max 1) [function-parameters]
-
-✗ 5 issues: function-parameters 5 (1 file, 5 functions)
+braced() { echo "${10}"; }             # 10
+echo "$8"                              # not reported
 ```
 
 ## What is not reported

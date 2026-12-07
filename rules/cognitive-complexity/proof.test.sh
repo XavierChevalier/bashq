@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Proof of cognitive-complexity. No claim about how bash behaves: the rule
-# measures how hard a function is to read. The cases check the example of
-# docs/rules.md, the increments of docs/metrics.md (the specification of the
-# score), the bashq explain output that page shows, and that the rewrites of
-# "Fix it" lower the score and do what the code they replace did.
+# measures how hard a function is to read. The cases check the example of the
+# rule's page and what bashq explain prints for it, the increments of
+# docs/metrics.md (the specification of the score) and the explain output
+# that page shows, and that the rewrites of "How to fix it" lower the score
+# and do what the code they replace did.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -25,8 +26,66 @@ _score_of() {
 
 before_each() {
   cd "$(test::tmp_dir)"
-  # The example of docs/rules.md and docs/metrics.md: examples/deploy.
-  cp "${REPO}/examples/deploy/deploy.sh" deploy.sh
+  # The noncompliant example of the page.
+  cat >deploy.sh <<'SH'
+#!/usr/bin/env bash
+# Deploys a release of the app to a list of hosts.
+set -euo pipefail
+
+readonly RELEASES=/srv/app/releases
+readonly SSH_OPTS=(-o ConnectTimeout=10)
+readonly TRIES=3
+
+# Prints how to call the script.
+deploy::usage() {
+  echo "usage: deploy.sh [-n] <version> <host>..." >&2
+}
+
+# Uploads, unpacks and switches every host to <version>; -n prints instead.
+deploy::main() {
+  local dry_run=false host attempt
+  if [[ "${1:-}" == "-n" ]]; then
+    dry_run=true
+    shift
+  fi
+  if [[ $# -lt 2 ]]; then
+    deploy::usage
+    return 2
+  fi
+  local version="$1"
+  shift
+
+  for host in "$@"; do
+    if ! ssh "${SSH_OPTS[@]}" "${host}" true; then
+      echo "skip ${host}: unreachable" >&2
+      continue
+    fi
+    if [[ "${dry_run}" == true ]]; then
+      echo "would deploy ${version} to ${host}"
+    else
+      for ((attempt = 1; attempt <= TRIES; attempt++)); do
+        if scp "${SSH_OPTS[@]}" "app-${version}.tar.gz" "${host}:${RELEASES}/"; then
+          break
+        fi
+        if ((attempt == TRIES)); then
+          echo "upload to ${host} failed" >&2
+          return 1
+        fi
+        sleep $((attempt * 2))
+      done
+      deploy::switch "${host}" "${version}"
+    fi
+  done
+}
+
+# Points the current symlink of <host> to <version>.
+deploy::switch() {
+  echo "switch $1"
+}
+
+deploy::main "$@"
+SH
+  # Its compliant solution.
   FIXED="$(proof::write fixed/deploy.sh <<'SH'
 #!/usr/bin/env bash
 # Deploys a release of the app to a list of hosts.
@@ -76,13 +135,28 @@ deploy::main() {
       continue
     fi
     deploy::upload "${host}" "${version}" || return 1
-    echo "switch ${host}"
+    deploy::switch "${host}" "${version}"
   done
+}
+
+# Points the current symlink of <host> to <version>.
+deploy::switch() {
+  echo "switch $1"
 }
 
 deploy::main "$@"
 SH
 )"
+}
+
+# _stand_ins
+#   Replaces ssh and scp: the host named down is unreachable, every upload
+#   succeeds.
+_stand_ins() {
+  mock ssh <<'MOCK'
+[[ "$3" != down ]] || exit 255
+MOCK
+  mock scp --exit 0
 }
 
 test_bashq_reports_the_example_with_its_score() {
@@ -94,7 +168,70 @@ test_bashq_reports_the_example_with_its_score() {
 
 test_moving_the_nested_loop_to_a_function_lowers_the_score() {
   assert "$(_cognitive deploy.sh deploy::main)" == 19
-  assert "$(_cognitive "${FIXED}" deploy::main)" -le 15
+  assert "$(_cognitive "${FIXED}" deploy::main)" == 7
+  assert "$(_cognitive "${FIXED}" deploy::upload)" == 2
+  assert "$(_cognitive "${FIXED}" deploy::usage)" == 0
+  assert "$(_cognitive "${FIXED}" deploy::switch)" == 0
+}
+
+test_bashq_explain_shows_where_the_19_points_come_from() {
+  capture "${BASHQ}" explain deploy.sh:deploy::main
+  assert "${STATUS}" == 0
+  assert "$(sed 's/ *$//' <<<"${STDOUT}")" == "$(cat <<'TXT'
+deploy::main deploy.sh:15: cognitive complexity 19, cyclomatic 9, 35 lines, nesting 4
+
+  15     │ deploy::main() {
+  16     │   local dry_run=false host attempt
+  17 +1  │   if [[ "${1:-}" == "-n" ]]; then  # +1 if
+  18     │     dry_run=true
+  19     │     shift
+  20     │   fi
+  21 +1  │   if [[ $# -lt 2 ]]; then  # +1 if
+  22     │     deploy::usage
+  23     │     return 2
+  24     │   fi
+  25     │   local version="$1"
+  26     │   shift
+  27     │
+  28 +1  │   for host in "$@"; do  # +1 for
+  29 +2  │     if ! ssh "${SSH_OPTS[@]}" "${host}" true; then  # +2 if (nesting 1)
+  30     │       echo "skip ${host}: unreachable" >&2
+  31     │       continue
+  32     │     fi
+  33 +2  │     if [[ "${dry_run}" == true ]]; then  # +2 if (nesting 1)
+  34     │       echo "would deploy ${version} to ${host}"
+  35 +1  │     else  # +1 else
+  36 +3  │       for ((attempt = 1; attempt <= TRIES; attempt++)); do  # +3 for (nesting 2)
+  37 +4  │         if scp "${SSH_OPTS[@]}" "app-${version}.tar.gz" "${host}:${RELEASES}/"; then  # +4 if (nesting 3)
+  38     │           break
+  39     │         fi
+  40 +4  │         if ((attempt == TRIES)); then  # +4 if (nesting 3)
+  41     │           echo "upload to ${host} failed" >&2
+  42     │           return 1
+  43     │         fi
+  44     │         sleep $((attempt * 2))
+  45     │       done
+  46     │       deploy::switch "${host}" "${version}"
+  47     │     fi
+  48     │   done
+  49     │ }
+TXT
+)"
+}
+
+test_the_example_and_its_fix_deploy_the_same() {
+  _stand_ins
+  local script
+  for script in deploy.sh "${FIXED}"; do
+    capture bash "${script}" 1.2 web1 down web2
+    assert "${STATUS}" == 0
+    assert "${STDOUT}" == $'switch web1\nswitch web2'
+    assert "${STDERR}" == "skip down: unreachable"
+    capture bash "${script}" -n 1.2 web1 down
+    assert "${STATUS}" == 0
+    assert "${STDOUT}" == "would deploy 1.2 to web1"
+    assert "${STDERR}" == "skip down: unreachable"
+  done
 }
 
 test_bashq_explain_prints_what_docs_metrics_shows() {
@@ -120,7 +257,7 @@ test_a_score_at_the_max_passes_and_one_over_is_reported() {
   proof::silent cognitive-complexity at.sh
   printf 'f() {\n%s  if [[ -n $16 ]]; then :; fi\n}\n' "${body}" >over.sh
   proof::reports cognitive-complexity over.sh
-  assert "${STDOUT}" contains "f has a cognitive complexity of 16 (max 15)"
+  assert "${STDOUT}" contains "over.sh:1 warning f has a cognitive complexity of 16 (max 15)"
 }
 
 test_the_top_level_is_held_to_the_same_max_on_its_first_increment() {
@@ -250,10 +387,13 @@ for a in start stop status x; do f "$a"; done
 SH
   assert "$(_cognitive ladder.sh f)" == 4
   assert "$(_cognitive case.sh f)" == 1
+  assert "$(_cognitive ladder.sh '(top level)')" == 1
+  assert "$(_cognitive case.sh '(top level)')" == 1
   capture bash ladder.sh
   local ladder="${STDOUT}"
   capture bash case.sh
-  assert "${STDOUT}" == "${ladder}"
+  assert "${STDOUT}" == $'starting\nstopping\nrunning\nunknown: x'
+  assert "${ladder}" == "${STDOUT}"
 }
 
 test_an_early_continue_costs_less_and_does_the_same() {

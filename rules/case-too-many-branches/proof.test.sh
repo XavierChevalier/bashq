@@ -2,7 +2,8 @@
 # Proof of case-too-many-branches: no claim about how bash behaves but the
 # fix's, that a dispatch to "cmd::$1" checked with declare -F runs the
 # command of the value and rejects the others. The other cases check the
-# count of docs/rules.md: one branch per pattern list, over 30.
+# count of its page: one branch per pattern list, over 30. One shows that a
+# second branch for a value already handled never runs.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -35,9 +36,13 @@ SH
 }
 
 test_bashq_reports_34_branches_on_the_case() {
-  _case 34 38 >cli.sh
+  { echo '#!/usr/bin/env bash'; _case 34 0; echo 'cli "$@"'; } >cli.sh
   proof::reports case-too-many-branches cli.sh
-  assert "${STDOUT}" contains "cli.sh:40:3 warning case has 34 branches (max 30) [case-too-many-branches]"
+  assert "${STDOUT}" contains "cli.sh:3:3 warning case has 34 branches (max 30) [case-too-many-branches]"
+  # Further down the file, the finding follows the case.
+  _case 34 38 >deep.sh
+  proof::reports case-too-many-branches deep.sh
+  assert "${STDOUT}" contains "deep.sh:40:3 warning case has 34 branches (max 30) [case-too-many-branches]"
   proof::silent case-too-many-branches fixed.sh
 }
 
@@ -46,7 +51,7 @@ test_30_pass_and_31_are_reported() {
   proof::silent case-too-many-branches at.sh
   _case 31 0 >over.sh
   proof::reports case-too-many-branches over.sh
-  assert "${STDOUT}" contains "case has 31 branches (max 30)"
+  assert "${STDOUT}" contains "over.sh:2:3 warning case has 31 branches (max 30)"
 }
 
 test_a_pattern_list_is_one_branch() {
@@ -54,6 +59,12 @@ test_a_pattern_list_is_one_branch() {
   _case 30 0 >at.sh
   assert "$(grep -c 'a | b | c)' at.sh)" == 1
   proof::silent case-too-many-branches at.sh
+}
+
+test_a_second_branch_for_the_same_value_never_runs() {
+  capture bash -c 'case $1 in build) echo "build 1" ;; test) echo test ;; build) echo "build 2" ;; esac' _ build
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "build 1"
 }
 
 test_the_dispatch_runs_the_command_of_the_value() {
@@ -68,6 +79,9 @@ test_declare_f_rejects_a_value_with_no_function() {
   assert "${STATUS}" == 2
   assert "${STDERR}" == "unknown command: deploy"
   # Not a command of the system either: rm is not run.
-  capture bash fixed.sh rm
+  mkdir build
+  capture bash fixed.sh rm -rf build
   assert "${STATUS}" == 2
+  assert "${STDERR}" == "unknown command: rm"
+  assert build is_dir
 }

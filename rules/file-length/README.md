@@ -16,41 +16,35 @@ claim about what bash does; it bounds a length.
 
 ### Noncompliant code example
 
-A script of 1001 lines, written by a loop:
+`long.sh`, a script of 1001 lines that prints the numbers from 2 to 1001:
 
-```console
-$ { echo '#!/usr/bin/env bash'; for i in $(seq 2 1001); do echo "echo $i"; done; } >long.sh
-$ bashq check --rule file-length long.sh
+```bash
+#!/usr/bin/env bash
+echo 2
+echo 3
+# ... one line per number, to
+echo 1001
+```
+
+```text
 long.sh:1 warning file is 1001 lines long (max 1000) [file-length]
-
-✗ 1 issue: file-length 1 (1 file, 0 functions)
-$ bash long.sh >before.txt; tail -n 1 before.txt
-1001
 ```
 
 ## How to fix it
 
 Split the file into libraries, one per topic, that the script `source`s.
-bash runs the code of a sourced file as if it were the script's own.
+Bash runs the code of a sourced file as if it were the script's own.
 
 ### Compliant solution
 
-The same lines, in two libraries that the script sources:
+The same lines, in two libraries that the script sources: `lib/first.sh`
+holds `echo 2` to `echo 501`, `lib/second.sh` `echo 502` to `echo 1001`.
+No file is over 1000 lines, and the script prints what it printed.
 
-```bash file=long.sh
+```bash
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/first.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/second.sh"
-```
-
-```console
-$ mkdir lib
-$ for i in $(seq 2 501); do echo "echo $i"; done >lib/first.sh
-$ for i in $(seq 502 1001); do echo "echo $i"; done >lib/second.sh
-$ bashq check --rule file-length long.sh lib/first.sh lib/second.sh
-✓ No issues (3 files, 0 functions)
-$ bash long.sh | cmp - before.txt && echo "same output"
-same output
 ```
 
 ## What bashq reports
@@ -58,20 +52,17 @@ same output
 A file with more lines than the max: 1000 pass, 1001 are reported. The
 finding is on line 1, for the whole file.
 
-```console
-$ { echo '#!/usr/bin/env bash'; for i in $(seq 2 1000); do echo "echo $i"; done; } >at.sh
-$ bashq check --rule file-length at.sh
-✓ No issues (1 file, 0 functions)
-```
+Every line counts, blank and comment lines included: a shebang followed by
+500 comments, each with a blank line after it, makes 1001 lines, and is
+reported.
 
-Every line counts, blank and comment lines included:
+```bash
+#!/usr/bin/env bash
+# step 1
 
-```console
-$ { echo '#!/usr/bin/env bash'; for i in $(seq 500); do echo "# step $i"; echo; done; } >comments.sh
-$ bashq check --rule file-length comments.sh
-comments.sh:1 warning file is 1001 lines long (max 1000) [file-length]
+# step 2
 
-✗ 1 issue: file-length 1 (1 file, 0 functions)
+# ... to step 500
 ```
 
 ## Resources

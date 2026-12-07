@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Proof of condition-complexity. No claim about how bash behaves but one:
 # the fix (name the parts, or a function) decides like the long condition.
-# The other cases check what docs/rules.md says counts as one condition, the
-# message, and the baseline row of a measure rule.
+# The other cases check what its page says counts as one condition, where
+# each is reported, and the baseline row of a measure rule.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -56,16 +56,60 @@ test_the_fix_decides_like_the_long_condition() {
     echo "arguments: ${row}"
     assert "${STDOUT}" == "${long}"
   done
-  capture bash check.sh web1 release yes
-  assert "${STDOUT}" == "deploy web1"
 }
+
+# Only a release or a hotfix, confirmed, to a host that is neither empty nor
+# localhost, deploys: <output> <host> <kind> <confirmation>.
+test_the_condition_deploys_only_what_it_should() {
+  local script
+  for script in check.sh fixed.sh; do
+    capture bash "${script}" "$2" "$3" "$4"
+    assert "${STATUS}" == 0
+    assert "${STDOUT}" == "$1"
+  done
+}
+test::cases test_the_condition_deploys_only_what_it_should <<'EOF'
+'deploy web1' web1 release yes
+'deploy web1' web1 hotfix yes
+'' localhost release yes
+'' web1 feature yes
+'' web1 release no
+'' '' release yes
+EOF
 
 test_3_operators_pass_and_4_are_reported() {
   printf 'f() {\n  [[ a && b && c && d ]]\n}\n' >at.sh
   proof::silent condition-complexity at.sh
   printf 'f() {\n  [[ a && b && c && d && e ]]\n}\n' >over.sh
   proof::reports condition-complexity over.sh
-  assert "${STDOUT}" contains "condition has 4 logical operators (max 3)"
+  assert "${STDOUT}" contains "over.sh:2:3 warning condition has 4 logical operators (max 3)"
+}
+
+test_each_condition_is_reported_where_it_starts() {
+  cat >conditions.sh <<'SH'
+f() {
+  if [[ a && b ]] && c; then :; fi
+  if false; then :; elif [[ a || b ]] && c; then :; fi
+  while a && b || c && d; do :; done
+  until [[ a && b ]] && (( c || d )); do :; done
+  if [ "$a" = 1 -a "$b" = 2 -o "$c" = 3 ] && d; then :; fi
+  x=1; [[ a && b && c || d ]]
+  (( a && b || c && d ))
+}
+SH
+  capture "${BASHQ}" check --shellcheck never --no-baseline --rule condition-complexity \
+    --max condition-complexity=1 -- conditions.sh
+  assert "${STATUS}" == 1
+  assert "$(grep '\[condition-complexity\]$' <<<"${STDOUT}" | sed 's/ warning condition has / /; s/ logical operators.*//')" == "$(cat <<'TXT'
+conditions.sh:2:3 2
+conditions.sh:3:21 2
+conditions.sh:4:3 3
+conditions.sh:5:3 3
+conditions.sh:6:3 3
+conditions.sh:7:8 3
+conditions.sh:8:3 3
+TXT
+)"
 }
 
 # What counts as one condition: <operators> <body of f>.
@@ -106,5 +150,7 @@ SH
   printf 'f() {\n  [[ a || b || c || d || e || f ]]\n  if [[ a && b && c && d && e ]]; then :; fi\n}\n' >lib.sh
   capture "${BASHQ}" check --shellcheck never --baseline base.tsv --rule condition-complexity -- lib.sh
   assert "${STATUS}" == 1
-  assert "${STDOUT}" contains "condition has 5 logical operators (max 3) (baseline allows 4)"
+  # Then every condition of the function over the max is listed.
+  assert "${STDOUT}" contains "lib.sh:2:3 warning condition has 5 logical operators (max 3) (baseline allows 4)"
+  assert "${STDOUT}" contains "lib.sh:3:3 warning condition has 4 logical operators (max 3) (baseline allows 4)"
 }

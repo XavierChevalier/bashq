@@ -15,15 +15,18 @@ bash does; it bounds a count.
 
 ### Noncompliant code example
 
-A library of 31 functions, written by a loop, network and file helpers
-mixed:
+`lib.sh`, a library of 31 functions, network and file helpers mixed:
 
-```console
-$ { echo '#!/usr/bin/env bash'; for i in $(seq 16); do echo "net::f$i() { echo $i; }"; done; for i in $(seq 15); do echo "fs::f$i() { echo $i; }"; done; } >lib.sh
-$ bashq check --rule functions-per-file lib.sh
+```bash
+#!/usr/bin/env bash
+net::f1() { echo 1; }
+# ... net::f2 to net::f16
+fs::f1() { echo 1; }
+# ... fs::f2 to fs::f15
+```
+
+```text
 lib.sh:1 warning file defines 31 functions (max 30) [functions-per-file]
-
-✗ 1 issue: functions-per-file 1 (1 file, 31 functions)
 ```
 
 ## How to fix it
@@ -33,12 +36,14 @@ Group the functions by what they work on, one library per group:
 
 ### Compliant solution
 
-```console
-$ mkdir lib
-$ grep '^net::' lib.sh >lib/net.sh
-$ grep '^fs::' lib.sh >lib/fs.sh
-$ bashq check --rule functions-per-file lib/net.sh lib/fs.sh
-✓ No issues (2 files, 31 functions)
+`lib/net.sh` holds the 16 `net::` functions and `lib/fs.sh` the 15 `fs::`
+ones: neither file goes over 30, and bashq reports nothing.
+
+```bash
+#!/usr/bin/env bash
+# lib/net.sh
+net::f1() { echo 1; }
+# ... net::f2 to net::f16
 ```
 
 ## What bashq reports
@@ -46,19 +51,11 @@ $ bashq check --rule functions-per-file lib/net.sh lib/fs.sh
 A file that defines more functions than the max: 30 pass, 31 are reported.
 The finding is on line 1, for the whole file.
 
-```console
-$ { echo '#!/usr/bin/env bash'; for i in $(seq 30); do echo "f$i() { echo $i; }"; done; } >at.sh
-$ bashq check --rule functions-per-file at.sh
-✓ No issues (1 file, 30 functions)
-```
-
 Nested functions count: 29 functions, and one that declares another, make
 31.
 
-```console
-$ { echo '#!/usr/bin/env bash'; for i in $(seq 29); do echo "f$i() { echo $i; }"; done; printf 'outer() {\n  inner() { :; }\n}\n'; } >nested.sh
-$ bashq check --rule functions-per-file nested.sh
-nested.sh:1 warning file defines 31 functions (max 30) [functions-per-file]
-
-✗ 1 issue: functions-per-file 1 (1 file, 31 functions)
+```bash
+outer() {
+  inner() { :; }
+}
 ```

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof of file-complexity: no claim about how bash behaves but the fix's,
 # that a script that sources libraries runs their functions. The other cases
-# check the sum of docs/rules.md: the cognitive complexity of the functions
+# check the sum of its page: the cognitive complexity of the functions
 # and of the top level added up, over 200, on line 1, while every function
 # can stay under cognitive-complexity's max.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
@@ -44,7 +44,7 @@ test_the_top_level_counts_in_the_total() {
   # 13 × 15 + 1
   capture "${BASHQ}" check --shellcheck never --no-baseline --rule file-complexity \
     --max file-complexity=195 -- top.sh
-  assert "${STDOUT}" contains "file has a cognitive complexity of 196 in total"
+  assert "${STDOUT}" contains "top.sh:1 warning file has a cognitive complexity of 196 in total: split it into libraries (max 195)"
 }
 
 test_200_passes() {
@@ -52,7 +52,7 @@ test_200_passes() {
   proof::silent file-complexity at.sh
   echo 'if [[ -n ${1:-} ]]; then :; fi' >>at.sh
   proof::reports file-complexity at.sh
-  assert "${STDOUT}" contains "file has a cognitive complexity of 201 in total"
+  assert "${STDOUT}" contains "at.sh:1 warning file has a cognitive complexity of 201 in total: split it into libraries (max 200)"
 }
 
 test_the_libraries_sourced_by_the_script_run_the_same() {
@@ -70,4 +70,5 @@ SH
   assert "${STDOUT}" == $'16.3\n1.15'
   capture bash fixed.sh
   assert "${STDOUT}" == $'16.3\n1.15'
+  proof::silent file-complexity fixed.sh lib/first.sh lib/second.sh
 }

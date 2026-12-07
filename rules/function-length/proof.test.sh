@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proof of function-length. No claim about how bash behaves: the rule
-# measures a function in lines. The cases check the length docs/rules.md and
+# measures a function in lines. The cases check the length its page and
 # docs/metrics.md define: from the line of the name to the line of the
 # closing brace, blank and comment lines included, over 70 reported.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
@@ -40,7 +40,7 @@ test_blank_and_comment_lines_count() {
   _function build 71 >long.sh
   assert "$(grep -c '^  echo' long.sh)" == 23
   proof::reports function-length long.sh
-  assert "${STDOUT}" contains "build is 71 lines long"
+  assert "${STDOUT}" contains "long.sh:2 warning build is 71 lines long (max 70)"
 }
 
 test_the_comment_above_the_function_does_not_count() {
@@ -58,7 +58,7 @@ test_the_length_runs_from_the_name_to_the_closing_brace() {
     echo '}'
   } >f.sh
   proof::reports function-length f.sh
-  assert "${STDOUT}" contains "build is 71 lines long"
+  assert "${STDOUT}" contains "f.sh:1 warning build is 71 lines long (max 70)"
 }
 
 test_splitting_along_the_comments_passes() {

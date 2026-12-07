@@ -18,7 +18,7 @@ no claim about what bash does; it bounds a depth.
 
 A test followed by `&&` opens a structure too: here it is the fifth level.
 
-```bash file=pairs.sh
+```bash
 #!/usr/bin/env bash
 pairs() {
   case $1 in
@@ -36,16 +36,11 @@ pairs() {
 pairs all yes
 ```
 
-```console
-$ bashq check --rule nesting-depth pairs.sh
-pairs.sh:8 warning pairs nests control structures 5 deep (max 4) [nesting-depth]
+bashq reports the line of the test, and the script prints the pairs of
+different letters: `ac`, `ad`, `bc`, `bd`.
 
-✗ 1 issue: nesting-depth 1 (1 file, 1 function)
-$ bash pairs.sh
-ac
-ad
-bc
-bd
+```text
+pairs.sh:8 warning pairs nests control structures 5 deep (max 4) [nesting-depth]
 ```
 
 ## How to fix it
@@ -57,9 +52,10 @@ loops to functions of their own.
 ### Compliant solution
 
 The inner loop moves to `pairs::of`, and the `case` and the `if` become
-one early return. The function prints the same pairs:
+one early return. The function prints the same pairs, and bashq reports
+nothing:
 
-```bash file=pairs.sh
+```bash
 #!/usr/bin/env bash
 pairs::of() {
   local y
@@ -76,23 +72,14 @@ pairs() {
 pairs all yes
 ```
 
-```console
-$ bashq check --rule nesting-depth pairs.sh
-✓ No issues (1 file, 2 functions)
-$ bash pairs.sh
-ac
-ad
-bc
-bd
-```
-
 ## What bashq reports
 
 A function, or the code outside functions as `(top level)`, that opens
 more control structures inside each other than the max. The finding is on
-the line of the structure that goes over. Four levels pass:
+the line of the structure that goes over. Four levels pass: this `pairs`
+is 4 deep.
 
-```bash file=allowed.sh
+```bash
 #!/usr/bin/env bash
 pairs() {
   case $1 in
@@ -109,18 +96,10 @@ pairs() {
 }
 ```
 
-```console
-$ bashq check --rule nesting-depth allowed.sh
-✓ No issues (1 file, 1 function)
-$ bashq metrics --format tsv allowed.sh | cut -f3,7
-function	nesting
-pairs	4
-```
-
 The depth counts the structures open around a line, as in
-[docs/metrics.md](../../docs/metrics.md#nesting-depth):
+[docs/metrics.md](../../docs/metrics.md#nesting-depth): this `f` is 3 deep.
 
-```bash file=depth.sh
+```bash
 f() {
   for x in "$@"; do         # depth 1
     if [[ -f $x ]]; then    # depth 2
@@ -132,15 +111,9 @@ f() {
 }
 ```
 
-```console
-$ bashq metrics --format tsv depth.sh | cut -f3,7
-function	nesting
-f	3
-```
-
 The code outside functions is held to the same max:
 
-```bash file=top.sh
+```bash
 #!/usr/bin/env bash
 for a in 1; do
   for b in 1; do
@@ -153,19 +126,17 @@ for a in 1; do
 done
 ```
 
-```console
-$ bashq check --rule nesting-depth top.sh
+```text
 top.sh:6 warning (top level) nests control structures 5 deep (max 4) [nesting-depth]
-
-✗ 1 issue: nesting-depth 1 (1 file, 0 functions)
 ```
 
 ## What is not reported
 
 The levels around a function declared inside another one: it starts again
-from 0, and its depth does not count in the function around it.
+from 0, and its depth does not count in the function around it. Here
+`outer` and `inner` are each 2 deep.
 
-```bash file=nested.sh
+```bash
 outer() {
   for a in 1; do
     for b in 2; do
@@ -177,13 +148,6 @@ outer() {
     done
   done
 }
-```
-
-```console
-$ bashq metrics --format tsv nested.sh | cut -f3,7
-function	nesting
-outer	2
-inner	2
 ```
 
 ## Resources

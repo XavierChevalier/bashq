@@ -19,7 +19,7 @@ nobody notices until the disk fills up.
 The function removes its work directory at the end, but each of its seven
 ways out leaves before it:
 
-```bash file=lib.sh
+```bash
 #!/usr/bin/env bash
 install::run() {
   local work
@@ -36,20 +36,15 @@ install::run() {
 }
 ```
 
-bashq reports it; given a file that is not an archive, the function fails
-and leaves its work directory behind:
+bashq reports it:
 
-```console
-$ bashq check --rule too-many-returns lib.sh
+```text
 lib.sh:2 warning install::run has 7 return and exit statements (max 5) [too-many-returns]
-
-✗ 1 issue: too-many-returns 1 (1 file, 1 function)
-$ echo "not an archive" >app.tar.gz
-$ TMPDIR=$PWD bash -c 'source lib.sh; install::run app.tar.gz'; echo "exit status: $?"
-exit status: 1
-$ [[ -d $(cat work.txt) ]] && echo "work directory left behind"
-work directory left behind
 ```
+
+Given a file that is not an archive, `tar` fails, the function returns 1
+there, and the `rm -rf` at its end never runs: the work directory that
+`mktemp -d` made is left behind.
 
 ## How to fix it
 
@@ -59,7 +54,7 @@ a check only passes an error on, `set -e` can stop the script instead.
 
 ### Compliant solution
 
-```bash file=lib.sh
+```bash
 #!/usr/bin/env bash
 install::build() {
   tar -xzf "$1" -C "$2" 2>/dev/null && [[ -x $2/configure ]] &&
@@ -76,16 +71,9 @@ install::run() {
 }
 ```
 
-The same failure, and the work directory is gone:
-
-```console
-$ bashq check --rule too-many-returns lib.sh
-✓ No issues (1 file, 2 functions)
-$ TMPDIR=$PWD bash -c 'source lib.sh; install::run app.tar.gz' || echo "failed"
-failed
-$ [[ -d $(cat work.txt) ]] || echo "work directory removed"
-work directory removed
-```
+bashq reports nothing. With the same archive, the function still fails,
+but it removes its work directory first: the failure only sets `status`,
+which the function returns after the cleanup.
 
 ## What bashq reports
 
@@ -93,16 +81,17 @@ A function with more `return` and `exit` statements than the max: 5 pass,
 6 are reported. Every `return` and `exit` in the body counts, in guards
 (`|| return 1`) too. The finding is on the line of the function's name.
 
-```console
-$ printf 'f() {\n  a || return 1; b || return 2; c || return 3; d || exit 4; return 0\n}\n' >five.sh
-$ bashq check --rule too-many-returns five.sh
-✓ No issues (1 file, 1 function)
-$ printf 'f() {\n  a || return 1; b || return 2; c || return 3; d || exit 4; e || exit 5; return 0\n}\n' >six.sh
-$ bashq check --rule too-many-returns six.sh
-six.sh:1 warning f has 6 return and exit statements (max 5) [too-many-returns]
-
-✗ 1 issue: too-many-returns 1 (1 file, 1 function)
+```bash
+f() {
+  a || return 1; b || return 2; c || return 3; d || exit 4; e || exit 5; return 0
+}
 ```
+
+```text
+six.sh:1 warning f has 6 return and exit statements (max 5) [too-many-returns]
+```
+
+Without `e || exit 5`, the function has 5, and passes.
 
 ## What is not reported
 
@@ -110,10 +99,10 @@ six.sh:1 warning f has 6 return and exit statements (max 5) [too-many-returns]
   that function, not for the one around it;
 - the code outside functions.
 
-With a max of 1, bashq prints each count: `outer` has 2, `inner` 3, and the
-three `exit`s of the top level are not counted.
+With a max of 1, bashq reports `outer` with 2, on line 1, and `inner` with
+3, on line 3; the three `exit`s of the top level are not counted.
 
-```bash file=nested.sh
+```bash
 outer() {
   a || return 1
   inner() { return 1; return 2; return 3; }
@@ -122,14 +111,6 @@ outer() {
 [[ -n $1 ]] || exit 1
 [[ -n $2 ]] || exit 2
 exit 0
-```
-
-```console
-$ bashq check --rule too-many-returns --max too-many-returns=1 nested.sh
-nested.sh:1 warning outer has 2 return and exit statements (max 1) [too-many-returns]
-nested.sh:3 warning inner has 3 return and exit statements (max 1) [too-many-returns]
-
-✗ 2 issues: too-many-returns 2 (1 file, 2 functions)
 ```
 
 ## Resources

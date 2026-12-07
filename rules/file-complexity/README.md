@@ -18,90 +18,59 @@ makes no claim about what bash does; it bounds a sum.
 
 ### Noncompliant code example
 
-The functions are long, so a helper writes them: `steps FROM TO` prints
-the functions `stepFROM` to `stepTO`, each of 15 `if`s in a row, a
-cognitive complexity of 15.
+`tool.sh` defines 16 functions, `step1` to `step16`, each of 15 `if`s in a
+row, a cognitive complexity of 15; then it calls two of them:
 
-```bash file=gen.sh
-steps() {
-  local i j
-  for ((i = $1; i <= $2; i++)); do
-    echo "step${i}() {"
-    for ((j = 1; j <= 15; j++)); do echo "  if [[ \${1:-} == ${j} ]]; then echo ${i}.${j}; fi"; done
-    echo '}'
-  done
+```bash
+#!/usr/bin/env bash
+step1() {
+  if [[ ${1:-} == 1 ]]; then echo 1.1; fi
+  if [[ ${1:-} == 2 ]]; then echo 1.2; fi
+  # ... to the 15th if
 }
+# ... step2 to step16, built the same way
+step16 3; step1 15
 ```
 
-A tool of 16 such functions: 240 in total, and no function over 15.
+The file adds up to 240, and no function is over 15:
+[`cognitive-complexity`](../cognitive-complexity/README.md) reports nothing,
+`file-complexity` reports the file.
 
-```console
-$ source gen.sh
-$ { echo '#!/usr/bin/env bash'; steps 1 16; echo 'step16 3; step1 15'; } >tool.sh
-$ bashq check --rule file-complexity tool.sh
+```text
 tool.sh:1 warning file has a cognitive complexity of 240 in total: split it into libraries (max 200) [file-complexity]
-
-✗ 1 issue: file-complexity 1 (1 file, 16 functions)
-$ bashq check --rule cognitive-complexity tool.sh
-✓ No issues (1 file, 16 functions)
-$ bashq metrics --format tsv tool.sh | tail -n +2 | cut -f4 | sort -u
-15
-$ bash tool.sh
-16.3
-1.15
 ```
 
 ## How to fix it
 
-Split the file into libraries by topic, sourced by the script. bash runs
+Split the file into libraries by topic, sourced by the script. Bash runs
 the functions of a sourced file as if the script defined them.
 
 ### Compliant solution
 
-```bash file=tool.sh
+`lib/first.sh` holds `step1` to `step8`, `lib/second.sh` `step9` to
+`step16`: 120 each. The script sources them, and prints what it printed,
+`16.3` then `1.15`. bashq reports none of the three files.
+
+```bash
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/lib/first.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/second.sh"
 step16 3; step1 15
 ```
 
-```console
-$ mkdir lib
-$ steps 1 8 >lib/first.sh
-$ steps 9 16 >lib/second.sh
-$ bashq check --rule file-complexity tool.sh lib/first.sh lib/second.sh
-✓ No issues (3 files, 16 functions)
-$ bash tool.sh
-16.3
-1.15
-```
-
 ## What bashq reports
 
 A file whose functions and top level add up to more than the max: 200
-passes, 201 is reported. The finding is on line 1, for the whole file.
+passes, 201 is reported. The finding is on line 1, for the whole file. A
+file of 13 such functions and one of 5 `if`s adds up to 200, and passes;
+one `if` more, outside functions, makes 201:
 
-```console
-$ { echo '#!/usr/bin/env bash'; steps 1 13; echo 'f() {'; for i in $(seq 5); do echo "  if [[ -n \$$i ]]; then :; fi"; done; echo '}'; } >at.sh
-$ bashq check --rule file-complexity at.sh
-✓ No issues (1 file, 14 functions)
-$ echo 'if [[ -n ${1:-} ]]; then :; fi' >>at.sh
-$ bashq check --rule file-complexity at.sh
+```text
 at.sh:1 warning file has a cognitive complexity of 201 in total: split it into libraries (max 200) [file-complexity]
-
-✗ 1 issue: file-complexity 1 (1 file, 14 functions)
 ```
 
 The top level counts in the total: 13 functions of 15 and one `if` make
-196.
-
-```console
-$ { echo '#!/usr/bin/env bash'; steps 1 13; echo 'if [[ -n ${1:-} ]]; then :; fi'; } >top.sh
-$ bashq check --rule file-complexity --max file-complexity=195 top.sh
-top.sh:1 warning file has a cognitive complexity of 196 in total: split it into libraries (max 195) [file-complexity]
-
-✗ 1 issue: file-complexity 1 (1 file, 13 functions)
-```
+196, reported with a max of 195.
 
 ## Resources
 

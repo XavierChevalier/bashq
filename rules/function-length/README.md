@@ -18,30 +18,10 @@ The rule makes no claim about what bash does; it bounds a length.
 
 ### Noncompliant code example
 
-The functions of this page are long, so a helper writes them: `steps NAME
-LINES` prints a function of that many lines, from its name to its closing
-brace, made of steps announced by comments and separated by blank lines.
+`build.sh` holds a function of 71 lines, from its name to its closing
+brace, made of steps announced by comments and separated by blank lines:
 
-```bash file=steps.sh
-steps() {
-  local i
-  echo "# Runs the steps."
-  echo "$1() {"
-  for ((i = 3; i <= $2; i++)); do
-    case $((i % 3)) in
-      0) echo "  # Step ${i}" ;;
-      1) echo "  echo ${i}" ;;
-      2) echo ;;
-    esac
-  done
-  echo "}"
-}
-```
-
-```console
-$ source steps.sh
-$ { echo '#!/usr/bin/env bash'; steps build 71; } >build.sh
-$ head -n 9 build.sh
+```bash
 #!/usr/bin/env bash
 # Runs the steps.
 build() {
@@ -50,10 +30,13 @@ build() {
 
   # Step 6
   echo 7
-$ bashq check --rule function-length build.sh
-build.sh:3 warning build is 71 lines long (max 70) [function-length]
 
-✗ 1 issue: function-length 1 (1 file, 1 function)
+  # ... and so on, to step 69 and echo 70
+}
+```
+
+```text
+build.sh:3 warning build is 71 lines long (max 70) [function-length]
 ```
 
 ## How to fix it
@@ -63,13 +46,23 @@ archive") is usually the name of a function waiting to be extracted.
 
 ### Compliant solution
 
-The steps go to two functions of 40 lines, which `build` calls:
+The steps go to two functions of 40 lines, `build::compile` and
+`build::package`, which `build` calls. No function is over 70 lines:
 
-```console
-$ { echo '#!/usr/bin/env bash'; steps build::compile 40; steps build::package 40; } >build.sh
-$ echo 'build() { build::compile; build::package; }' >>build.sh
-$ bashq check --rule function-length build.sh
-✓ No issues (1 file, 3 functions)
+```bash
+build::compile() {
+  # Step 3
+  echo 4
+  # ... 40 lines in all
+}
+
+build::package() {
+  # Step 3
+  echo 4
+  # ... 40 lines in all
+}
+
+build() { build::compile; build::package; }
 ```
 
 ## What bashq reports
@@ -78,48 +71,26 @@ A function longer than the max, in lines, from the line of its name to
 the line of its closing brace: 70 passes, 71 is reported. The finding is on
 the line of the name.
 
-```console
-$ { echo '#!/usr/bin/env bash'; steps build 70; } >build.sh
-$ bashq check --rule function-length build.sh
-✓ No issues (1 file, 1 function)
-```
-
-Blank and comment lines count: of the 71 lines of this function, 23 are
-commands.
-
-```console
-$ steps build 71 >build.sh
-$ grep -c '^  echo' build.sh
-23
-$ bashq check --rule function-length build.sh
-build.sh:2 warning build is 71 lines long (max 70) [function-length]
-
-✗ 1 issue: function-length 1 (1 file, 1 function)
-```
+Blank and comment lines count: the 71 lines of `build` above hold 23
+commands, and it is still reported.
 
 With the brace on the line after the name, the length still starts at the
-name:
+name: this function of 68 commands is 71 lines long, and reported on
+line 1.
 
-```console
-$ { echo 'build()'; echo '{'; for i in $(seq 68); do echo "  echo $i"; done; echo '}'; } >build.sh
-$ bashq check --rule function-length build.sh
-build.sh:1 warning build is 71 lines long (max 70) [function-length]
-
-✗ 1 issue: function-length 1 (1 file, 1 function)
+```bash
+build()
+{
+  echo 1
+  # ... echo 2 to echo 67
+  echo 68
+}
 ```
 
 ## What is not reported
 
-The comment above the function is not part of it: this file holds 72
-lines, and its function 70.
-
-```console
-$ { echo '# Line 1 of the comment.'; steps build 70; } >build.sh
-$ grep -c "" build.sh
-72
-$ bashq check --rule function-length build.sh
-✓ No issues (1 file, 1 function)
-```
+The comment above the function is not part of it: a file of 72 lines, two
+comment lines and a function of 70 lines, passes.
 
 ## Resources
 

@@ -15,7 +15,9 @@ no claim about what bash does; it bounds a length.
 
 ### Noncompliant code example
 
-```bash file=cli.sh
+`cli.sh`, whose `deploy` branch runs 16 steps:
+
+```bash
 #!/usr/bin/env bash
 cli() {
   case $1 in
@@ -43,13 +45,8 @@ cli() {
 cli "$@"
 ```
 
-```console
-$ bashq check --rule case-branch-length cli.sh
+```text
 cli.sh:4:5 warning case branch deploy) is 18 lines long (max 10) [case-branch-length]
-
-✗ 1 issue: case-branch-length 1 (1 file, 1 function)
-$ bash cli.sh deploy v1.2 >before.txt; tail -n 1 before.txt
-step 16 of v1.2
 ```
 
 ## How to fix it
@@ -59,7 +56,7 @@ table of what each value does: `deploy) cmd::deploy "$@" ;;`.
 
 ### Compliant solution
 
-```bash file=cli.sh
+```bash
 #!/usr/bin/env bash
 cmd::deploy() {
   echo "step 1 of $1"
@@ -88,14 +85,9 @@ cli() {
 cli "$@"
 ```
 
-The branch moved to a function prints the same 16 lines:
-
-```console
-$ bashq check --rule case-branch-length cli.sh
-✓ No issues (1 file, 2 functions)
-$ bash cli.sh deploy v1.2 | cmp - before.txt && echo "same output"
-same output
-```
+bashq reports nothing, and `bash cli.sh deploy v1.2` prints the same 16
+lines as before, `step 1 of v1.2` to `step 16 of v1.2`: the function gets
+the arguments after the value, so its `$1` is the branch's `$2`.
 
 ## What bashq reports
 
@@ -103,29 +95,43 @@ A branch longer than the max, in lines, from its pattern to its `;;`: 10
 pass, 11 are reported. The finding is on the pattern, which it quotes as
 written.
 
-```console
-$ { echo 'case $1 in'; echo '  deploy)'; for i in $(seq 8); do echo "    echo $i"; done; echo '    ;;'; echo 'esac'; } >at.sh
-$ bashq check --rule case-branch-length at.sh
-✓ No issues (1 file, 0 functions)
-$ { echo 'case $1 in'; echo '  deploy | ship)'; for i in $(seq 9); do echo "    echo $i"; done; echo '    ;;'; echo 'esac'; } >over.sh
-$ bashq check --rule case-branch-length over.sh
-over.sh:2:3 warning case branch deploy | ship) is 11 lines long (max 10) [case-branch-length]
+A branch of 9 commands is 11 lines long:
 
-✗ 1 issue: case-branch-length 1 (1 file, 0 functions)
+```bash
+case $1 in
+  deploy | ship)
+    echo 1
+    # ... echo 2 to echo 8
+    echo 9
+    ;;
+esac
 ```
+
+```text
+over.sh:2:3 warning case branch deploy | ship) is 11 lines long (max 10) [case-branch-length]
+```
+
+With 8 commands, it is 10 lines long, and passes.
 
 ## What is not reported
 
 The blank lines after the last branch: without its `;;`, a branch ends at
 its last command, and the lines up to `esac` do not count. This one is 11
-lines:
+lines, from `deploy)` to `echo 10`:
 
-```console
-$ { echo 'case $1 in'; echo '  deploy)'; for i in $(seq 10); do echo "    echo $i"; done; printf '\n\nesac\n'; } >last.sh
-$ bashq check --rule case-branch-length last.sh
+```bash
+case $1 in
+  deploy)
+    echo 1
+    # ... echo 2 to echo 9
+    echo 10
+
+
+esac
+```
+
+```text
 last.sh:2:3 warning case branch deploy) is 11 lines long (max 10) [case-branch-length]
-
-✗ 1 issue: case-branch-length 1 (1 file, 0 functions)
 ```
 
 ## Resources

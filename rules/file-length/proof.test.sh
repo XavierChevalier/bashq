@@ -27,7 +27,7 @@ test_bashq_reports_1001_lines_and_not_1000() {
 test_blank_and_comment_lines_count() {
   { echo '#!/usr/bin/env bash'; for i in {1..500}; do echo "# step ${i}"; echo; done; } >long.sh
   proof::reports file-length long.sh
-  assert "${STDOUT}" contains "file is 1001 lines long"
+  assert "${STDOUT}" contains "long.sh:1 warning file is 1001 lines long (max 1000)"
 }
 
 test_the_split_into_sourced_libraries_passes_and_runs_the_same() {
@@ -43,6 +43,8 @@ SH
   proof::silent file-length fixed.sh lib/first.sh lib/second.sh
   capture bash long.sh
   local long="${STDOUT}"
+  assert "${long}" starts_with $'2\n3\n'
+  assert "${long}" ends_with $'\n1000\n1001'
   capture bash fixed.sh
   assert "${STDOUT}" == "${long}"
 }

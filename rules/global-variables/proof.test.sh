@@ -3,7 +3,7 @@
 # declare -g in a function makes one; readonly makes a constant that nothing
 # can change, even from a function; an assignment in a subshell or before a
 # command does not last. The other cases check what the count of
-# docs/rules.md takes in: over 20 names, each once, on line 1.
+# the rule's page takes in: over 20 names, each once, on line 1.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -40,7 +40,7 @@ test_20_pass_and_21_are_reported() {
   proof::silent global-variables at.sh
   echo 'v21=21' >>at.sh
   proof::reports global-variables at.sh
-  assert "${STDOUT}" contains "file has 21 global variables"
+  assert "${STDOUT}" contains "at.sh:1 warning file has 21 global variables: pass values as arguments, or make the constants readonly (max 20)"
 }
 
 test_every_function_can_read_and_change_a_global() {
@@ -58,9 +58,10 @@ test_a_readonly_name_cannot_be_changed_even_from_a_function() {
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "URL: readonly variable"
   assert "${STDOUT}" !contains "not reached"
-  capture bash -c 'URL=https://example.org; init() { readonly URL; }; init; URL=other'
+  capture bash -c 'URL=https://example.org; init() { readonly URL; }; init; URL=other; echo "not reached"'
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "URL: readonly variable"
+  assert "${STDOUT}" !contains "not reached"
   # readonly on a local leaves the global as it was: still state.
   capture bash -c 'URL=https://example.org; f() { local URL=x; readonly URL; }; f; URL=other; echo "${URL}"'
   assert "${STATUS}" == 0
@@ -73,11 +74,11 @@ test_assignments_in_a_subshell_or_before_a_command_do_not_last() {
 }
 
 # What counts: <globals> <file content, one line>.
-test_the_count_takes_in_what_the_docs_say() {
+test_the_count_takes_in_what_the_page_says() {
   printf '%s\n' "$2" >f.sh
   assert "$(_globals f.sh)" == "$1"
 }
-test::cases test_the_count_takes_in_what_the_docs_say <<'EOF'
+test::cases test_the_count_takes_in_what_the_page_says <<'EOF'
 # plain, declare, typeset, export, for; each name once
 5 'a=1; a=2; declare b=1; typeset c=1; export d=1; for e in 1; do :; done'
 # declare -g in a function; a plain assignment or a local there does not count

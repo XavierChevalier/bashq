@@ -6,10 +6,11 @@ source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
 # _parameters <file>
-#   Prints "<function> <value>" for each function bashq reports with max 1.
+#   Prints "<line> <function> <value>" for each function bashq reports with
+#   max 1.
 _parameters() {
   "${BASHQ}" check --shellcheck never --no-baseline --rule function-parameters \
-    --max function-parameters=1 -- "$1" | sed -n 's/.* warning \(.*\) takes \([0-9]*\) positional.*/\1 \2/p'
+    --max function-parameters=1 -- "$1" | sed -n 's/^[^:]*:\([0-9]*\) warning \(.*\) takes \([0-9]*\) positional.*/\1 \2 \3/p'
 }
 
 before_each() {
@@ -66,7 +67,7 @@ test_5_pass_and_6_are_reported() {
   proof::silent function-parameters five.sh
   printf 'f() {\n  echo "${6}"\n}\n' >six.sh
   proof::reports function-parameters six.sh
-  assert "${STDOUT}" contains "f takes 6 positional parameters (max 5)"
+  assert "${STDOUT}" contains "six.sh:1 warning f takes 6 positional parameters (max 5)"
 }
 
 test_the_value_is_the_highest_parameter_read() {
@@ -80,5 +81,5 @@ outer() {
 braced() { echo "${10}"; }
 echo "$8"
 SH
-  assert "$(_parameters f.sh)" == $'specials 2\nin_subst 7\nouter 3\ninner 9\nbraced 10'
+  assert "$(_parameters f.sh)" == $'1 specials 2\n2 in_subst 7\n3 outer 3\n5 inner 9\n7 braced 10'
 }

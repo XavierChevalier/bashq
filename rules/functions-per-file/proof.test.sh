@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof of functions-per-file. No claim about how bash behaves: the rule
 # counts the functions a file defines. The cases check the count of
-# docs/rules.md: over 30, nested functions included, on line 1.
+# its page: over 30, nested functions included, on line 1.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 

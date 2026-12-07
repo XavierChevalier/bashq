@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Proof of cyclomatic-complexity. No claim about how bash behaves: the rule
 # counts the paths through a function. The cases check that the rule is off
-# by default, that --rule and the configuration of docs/rules.md turn it on,
-# and the decisions docs/metrics.md counts.
+# by default, that --rule and the configuration of the rule's page turn it
+# on, the counts of its examples, and the decisions docs/metrics.md counts.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
@@ -20,6 +20,7 @@ before_each() {
     echo 'route() {'
     for i in {1..11}; do echo "  if [[ \$1 == c${i} ]]; then echo ${i}; fi"; done
     echo '}'
+    echo 'route "$@"'
   } >route.sh
   # The fix: a case on the value, 2 paths, whatever the number of values.
   cat >fixed.sh <<'SH'
@@ -29,6 +30,7 @@ route() {
     c*) echo "${1#c}" ;;
   esac
 }
+route "$@"
 SH
 }
 
@@ -73,6 +75,32 @@ test_the_default_max_is_20() {
   assert "${STDOUT}" contains "g has a cyclomatic complexity of 21 (max 20)"
 }
 
+test_20_tests_and_ands_are_reported_on_the_line_of_the_name() {
+  {
+    echo 'f() {'
+    for i in {1..20}; do echo "  [[ \$1 == ${i} ]] && echo ${i}"; done
+    echo '}'
+  } >over.sh
+  proof::reports cyclomatic-complexity over.sh
+  assert "${STDOUT}" contains "over.sh:1 warning f has a cyclomatic complexity of 21 (max 20) [cyclomatic-complexity]"
+  # Off by default, even with a lower max; --rule turns it on.
+  capture "${BASHQ}" check --shellcheck never --no-baseline --max cyclomatic-complexity=10 -- over.sh
+  assert "${STDOUT}" !contains "[cyclomatic-complexity]"
+  capture "${BASHQ}" check --shellcheck never --no-baseline --rule cyclomatic-complexity \
+    --max cyclomatic-complexity=10 -- over.sh
+  assert "${STDOUT}" contains "over.sh:1 warning f has a cyclomatic complexity of 21 (max 10)"
+}
+
+test_the_case_routes_as_the_ifs_did_with_2_paths() {
+  capture bash route.sh c7
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == 7
+  capture bash fixed.sh c7
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == 7
+  assert "$(_cyclomatic fixed.sh route)" == 2
+}
+
 test_flat_code_with_many_branches_is_high_cyclomatic_and_low_cognitive() {
   assert "$(_cyclomatic route.sh route)" == 12
   assert "$("${BASHQ}" metrics --format tsv -- route.sh | awk -F'\t' '$3 == "route" { print $4 }')" == 11
@@ -82,7 +110,7 @@ test_the_code_outside_functions_is_checked() {
   printf '#!/usr/bin/env bash\nif [[ -n ${1:-} ]]; then :; fi\nif [[ -n ${2:-} ]]; then :; fi\n' >top.sh
   capture "${BASHQ}" check --shellcheck never --no-baseline --rule cyclomatic-complexity \
     --max cyclomatic-complexity=2 -- top.sh
-  assert "${STDOUT}" contains "(top level) has a cyclomatic complexity of 3 (max 2)"
+  assert "${STDOUT}" contains "top.sh:2 warning (top level) has a cyclomatic complexity of 3 (max 2)"
 }
 
 # The decisions of docs/metrics.md: <cyclomatic> <body of f>.

@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Proof of too-many-returns: a return skips the cleanup at the end of the
-# function. The other cases check the count of docs/rules.md: every return
+# function. The other cases check the count of its page: every return
 # and exit, guards included, not those of nested functions, not the top
 # level.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
 # _returns <file>
-#   Prints "<function> <count>" for each function bashq reports with max 1.
+#   Prints "<line> <function> <count>" for each function bashq reports with
+#   max 1.
 _returns() {
   "${BASHQ}" check --shellcheck never --no-baseline --rule too-many-returns \
-    --max too-many-returns=1 -- "$1" | sed -n 's/.* warning \(.*\) has \([0-9]*\) return and exit.*/\1 \2/p'
+    --max too-many-returns=1 -- "$1" | sed -n 's/^[^:]*:\([0-9]*\) warning \(.*\) has \([0-9]*\) return and exit.*/\1 \2 \3/p'
 }
 
 before_each() {
   cd "$(test::tmp_dir)"
+  # mktemp -d makes the work directory here, which the case removes.
+  export TMPDIR="${PWD}"
   cat >lib.sh <<'SH'
 #!/usr/bin/env bash
 install::run() {
@@ -74,7 +77,7 @@ test_5_pass_and_6_are_reported() {
   proof::silent too-many-returns five.sh
   printf 'f() {\n  a || return 1; b || return 2; c || return 3; d || exit 4; e || exit 5; return 0\n}\n' >six.sh
   proof::reports too-many-returns six.sh
-  assert "${STDOUT}" contains "f has 6 return and exit statements (max 5)"
+  assert "${STDOUT}" contains "six.sh:1 warning f has 6 return and exit statements (max 5)"
 }
 
 test_nested_functions_count_for_themselves_and_the_top_level_is_not_checked() {
@@ -88,5 +91,5 @@ outer() {
 [[ -n $2 ]] || exit 2
 exit 0
 SH
-  assert "$(_returns f.sh)" == $'outer 2\ninner 3'
+  assert "$(_returns f.sh)" == $'1 outer 2\n3 inner 3'
 }

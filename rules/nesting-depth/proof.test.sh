@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof of nesting-depth. No claim about how bash behaves: the rule measures
 # how many control structures are open inside each other. The cases check the
-# depths docs/rules.md and docs/metrics.md give, and the line reported.
+# depths its page and docs/metrics.md give, and the line reported.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
