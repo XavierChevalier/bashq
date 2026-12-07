@@ -36,11 +36,25 @@ test_bashq_reports_the_odd_shebang() {
   proof::silent shebang-style tools
 }
 
+test_bashq_counts_the_scripts_that_run_the_same_shell() {
+  mkdir page
+  printf '#!/usr/bin/env bash\necho "$BASH"\n' >page/build
+  printf '#!/usr/bin/env bash\necho "$BASH"\n' >page/test
+  printf '#!/bin/bash\necho "$BASH"\n' >page/gc
+  proof::reports shebang-style page
+  assert "${STDOUT}" contains "page/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (2 of 3): use one [shebang-style]"
+  printf '#!/bin/bash -e\necho "$BASH $-"\n' >page/gc
+  proof::reports shebang-style page
+  assert "${STDOUT}" contains "page/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (2 of 3): use one [shebang-style]"
+}
+
 test_bashq_ignores_the_options() {
   printf '#!/bin/bash -e\n' >tools/gc
   proof::reports shebang-style tools
   assert "${STDOUT}" contains "#!/bin/bash runs bash"
   printf '#!/usr/bin/env -S bash -e\n' >tools/gc
+  proof::silent shebang-style tools
+  printf '#!/usr/bin/env -S LC_ALL=C bash\n' >tools/gc
   proof::silent shebang-style tools
 }
 
@@ -68,6 +82,11 @@ test_bashq_does_not_check_libraries() {
   printf '# Helpers: source this file.\nf() { :; }\n' >tools/lib.sh
   printf '#!/usr/bin/env bash\n' >tools/gc
   proof::silent shebang-style tools
+  # The library does not count: 1 of 2 scripts, not of 3 files.
+  printf '#!/usr/bin/env bash\n' >tools/build
+  printf '#!/bin/bash\n' >tools/gc
+  proof::reports shebang-style tools/build tools/gc tools/lib.sh
+  assert "${STDOUT}" contains "tools/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (1 of 2): use one [shebang-style]"
 }
 
 test_both_shebangs_run_bash() {
@@ -93,4 +112,17 @@ test_an_option_in_the_shebang_runs_the_same_bash() {
   printf '#!/usr/bin/env -S bash -e\necho "$BASH $-"\n' >tools/gc
   capture ./tools/gc
   assert "${STDOUT}" matches '^/.*bash .*e'
+}
+
+test_env_s_runs_the_first_bash_on_the_path_with_its_options() {
+  mkdir other
+  ln -s "$(command -v bash)" other/bash
+  printf '#!/usr/bin/env -S bash -e\necho "$BASH $-"\n' >tools/gc
+  PATH="${PWD}/other:${PATH}" capture ./tools/gc
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" matches "^${PWD}/other/bash .*e"
+  printf '#!/usr/bin/env -S LC_ALL=C bash\necho "$BASH $LC_ALL"\n' >tools/gc
+  PATH="${PWD}/other:${PATH}" capture ./tools/gc
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "${PWD}/other/bash C"
 }

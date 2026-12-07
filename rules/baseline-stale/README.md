@@ -17,10 +17,10 @@ baseline file.
 
 ### Noncompliant code example
 
-`clean` writes to two fixed paths in `/tmp`, and the baseline tolerates
-both:
+`clean`, in `clean.sh`, writes to two fixed paths in `/tmp`, and the
+baseline tolerates both:
 
-```bash file=clean.sh
+```bash
 #!/usr/bin/env bash
 clean() {
   rm -rf /tmp/build
@@ -29,17 +29,17 @@ clean() {
 clean
 ```
 
-```console
-$ bashq baseline --rule hardcoded-tmp --baseline baseline.tsv clean.sh >/dev/null && grep clean baseline.tsv
+`bashq baseline --rule hardcoded-tmp` writes the row
+
+```text
 hardcoded-tmp	clean.sh	clean	2
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv clean.sh; echo "exit status: $?"
-✓ No issues (1 file, 1 function; 2 baselined)
-exit status: 0
 ```
+
+and the check passes, with the two findings baselined.
 
 Then one of them goes, and the baseline still tolerates two:
 
-```bash file=clean.sh
+```bash
 #!/usr/bin/env bash
 clean() {
   rm -rf /tmp/build
@@ -47,12 +47,10 @@ clean() {
 clean
 ```
 
-```console
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv clean.sh; echo "exit status: $?"
-clean.sh:3 error clean: baseline tolerates hardcoded-tmp at 2, the code is now at 1: lower the row (bashq baseline) [baseline-stale]
+The check fails, with status 1:
 
-✗ 1 issue: baseline-stale 1 (1 file, 1 function; 1 baselined)
-exit status: 1
+```text
+clean.sh:3 error clean: baseline tolerates hardcoded-tmp at 2, the code is now at 1: lower the row (bashq baseline) [baseline-stale]
 ```
 
 ## How to fix it
@@ -62,33 +60,19 @@ improvement.
 
 ### Compliant solution
 
-```console
-$ bashq baseline --rule hardcoded-tmp --baseline baseline.tsv clean.sh >/dev/null && grep clean baseline.tsv
+`bashq baseline --rule hardcoded-tmp` lowers the row to 1:
+
+```text
 hardcoded-tmp	clean.sh	clean	1
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv clean.sh; echo "exit status: $?"
-✓ No issues (1 file, 1 function; 1 baselined)
-exit status: 0
 ```
 
-The debt paid off cannot come back: the second path, back in the code,
-fails the check.
+and the check passes again. The debt paid off cannot come back: with the
+second path back in the code, the check fails with status 1, and reports
+both paths, since the row allows one:
 
-```bash file=clean.sh
-#!/usr/bin/env bash
-clean() {
-  rm -rf /tmp/build
-  rm -rf /tmp/cache
-}
-clean
-```
-
-```console
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv clean.sh; echo "exit status: $?"
+```text
 clean.sh:3:10 warning /tmp/build is a fixed path in /tmp, where any user can create it first: make it with mktemp (baseline allows 1) [hardcoded-tmp]
 clean.sh:4:10 warning /tmp/cache is a fixed path in /tmp, where any user can create it first: make it with mktemp (baseline allows 1) [hardcoded-tmp]
-
-✗ 2 issues: hardcoded-tmp 2 (1 file, 1 function)
-exit status: 1
 ```
 
 ## What bashq reports
@@ -98,9 +82,9 @@ went down (lower the row), a finding that is gone (remove the row), a
 measure the function is now under (lower the row). The finding names the
 function (`file` for a file-wide row) and is on the line of the first
 finding the row still covers, or on line 1 when none is left; its severity
-is `error`, and it fails the check.
+is `error`, and it fails the check. With both paths gone from `clean`:
 
-```bash file=clean.sh
+```bash
 #!/usr/bin/env bash
 clean() {
   :
@@ -108,17 +92,15 @@ clean() {
 clean
 ```
 
-```console
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv clean.sh; echo "exit status: $?"
-clean.sh:1 error clean: baseline tolerates hardcoded-tmp, the code no longer needs it: remove the row (bashq baseline) [baseline-stale]
+the row is reported on line 1:
 
-✗ 1 issue: baseline-stale 1 (1 file, 1 function)
-exit status: 1
+```text
+clean.sh:1 error clean: baseline tolerates hardcoded-tmp, the code no longer needs it: remove the row (bashq baseline) [baseline-stale]
 ```
 
-A function that got simpler:
+A function that got simpler, `check` in `check.sh`:
 
-```bash file=check.sh
+```bash
 #!/usr/bin/env bash
 check() {
   if [[ -z "$1" ]]; then
@@ -130,22 +112,27 @@ check() {
 check "$@"
 ```
 
-```console
-$ bashq baseline --rule cognitive-complexity --max cognitive-complexity=1 --baseline measures.tsv check.sh >/dev/null && grep check measures.tsv
-cognitive-complexity	check.sh	check	3
-$ printf '#!/usr/bin/env bash\ncheck() {\n  if [[ -z "$1" && -z "$2" ]]; then\n    return 1\n  fi\n}\ncheck "$@"\n' >check.sh
-$ bashq check --rule cognitive-complexity --max cognitive-complexity=1 --baseline measures.tsv check.sh; echo "exit status: $?"
-check.sh:2 error check: baseline tolerates cognitive-complexity at 3, the code is now at 2: lower the row (bashq baseline) [baseline-stale]
+baselined with `--max cognitive-complexity=1` at 3, then rewritten:
 
-✗ 1 issue: baseline-stale 1 (1 file, 1 function; 1 baselined)
-exit status: 1
+```bash
+#!/usr/bin/env bash
+check() {
+  if [[ -z "$1" && -z "$2" ]]; then
+    return 1
+  fi
+}
+check "$@"
+```
+
+```text
+check.sh:2 error check: baseline tolerates cognitive-complexity at 3, the code is now at 2: lower the row (bashq baseline) [baseline-stale]
 ```
 
 The rule always runs when there is a baseline, and a
 [disable comment](../../docs/disable.md) cannot turn it off: the comment is itself
-reported.
+reported, and the row still is.
 
-```bash file=clean.sh
+```bash
 #!/usr/bin/env bash
 # bashq-disable-next-line baseline-stale -- later
 clean() {
@@ -154,13 +141,9 @@ clean() {
 clean
 ```
 
-```console
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv clean.sh; echo "exit status: $?"
+```text
 clean.sh:1 error clean: baseline tolerates hardcoded-tmp, the code no longer needs it: remove the row (bashq baseline) [baseline-stale]
 clean.sh:2 error bashq-disable-next-line turns off baseline-stale, which no comment can turn off: remove it [disable-directive]
-
-✗ 2 issues: baseline-stale 1, disable-directive 1 (1 file, 1 function)
-exit status: 1
 ```
 
 ## What is not reported
@@ -170,28 +153,9 @@ exit status: 1
 - a row of a rule that did not run (turned off, or left out by `--rule`),
   of a path that was not analysed, or of a path the rule excludes.
 
-```bash file=clean.sh
-#!/usr/bin/env bash
-clean() {
-  :
-}
-clean
-```
-
-```console
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv --no-ratchet clean.sh; echo "exit status: $?"
-✓ No issues (1 file, 1 function)
-exit status: 0
-$ bashq check --rule hardcoded-tmp --no-baseline clean.sh; echo "exit status: $?"
-✓ No issues (1 file, 1 function)
-exit status: 0
-$ bashq check --rule magic-number --baseline baseline.tsv clean.sh; echo "exit status: $?"
-✓ No issues (1 file, 1 function)
-exit status: 0
-$ bashq check --rule hardcoded-tmp --baseline baseline.tsv check.sh; echo "exit status: $?"
-✓ No issues (1 file, 1 function)
-exit status: 0
-```
+With the row of `clean` above and the `clean` that needs none, the check
+passes with `--no-ratchet`, with `--no-baseline`, with `--rule
+magic-number`, and on `check.sh` alone.
 
 ## Resources
 

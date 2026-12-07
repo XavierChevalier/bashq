@@ -42,12 +42,22 @@ test_bash_rejects_it_at_the_same_line() {
   assert "${STATUS}" == 0
 }
 
+test_bash_stops_with_status_2_without_running_the_function() {
+  capture bash deploy.sh release
+  assert "${STATUS}" == 2
+  assert "${STDOUT}" empty
+}
+
 test_the_file_is_not_measured() {
   capture "${BASHQ}" check --shellcheck never --no-baseline --format json -- deploy.sh
   assert "${STDOUT}" contains '"functions": 0'
   assert "${STDOUT}" !contains '"rule": "hardcoded-tmp"'
+  assert "$(grep -c '"rule":' <<<"${STDOUT}")" == 1
+  assert "${STDOUT}" contains '"rule": "parse-error"'
   capture "${BASHQ}" check --shellcheck never --no-baseline --format json -- fixed/deploy.sh
   assert "${STDOUT}" contains '"functions": 1'
+  assert "${STDOUT}" contains '"rule": "file-comment"'
+  assert "${STDOUT}" contains '"rule": "strict-mode"'
   assert "${STDOUT}" contains '"rule": "hardcoded-tmp"'
 }
 
@@ -81,15 +91,26 @@ SH
   proof::silent parse-error posix
   capture bash -n posix
   assert "${STATUS}" == 0
-  capture bash posix notes.txt
-  assert "${STDOUT}" == notes.txt
+  capture bash posix notes/todo.txt
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == todo.txt
 }
 
 test_a_posix_sh_script_parses_as_posix_sh_too() {
   proof::requires dash
-  printf '#!/bin/sh\nfor f in "$@"; do\n  case "$f" in\n    *.txt) echo "$f" ;;\n  esac\ndone\n' >posix
+  cat >posix <<'SH'
+#!/bin/sh
+for f in "$@"; do
+  case "$f" in
+    *.txt) printf '%s\n' "$(basename "$f")" ;;
+  esac
+done
+SH
   capture dash -n posix
   assert "${STATUS}" == 0
+  capture dash posix notes/todo.txt
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == todo.txt
 }
 
 test_bashq_parses_a_sh_script_as_bash() {
@@ -100,10 +121,10 @@ test_bashq_parses_a_sh_script_as_bash() {
 test_zsh_syntax_is_a_parse_error_for_bashq_and_bash() {
   printf '#!/usr/bin/env zsh\nfor f (*.txt) print -r -- $f\n' >list.sh
   proof::reports parse-error list.sh
-  assert "${STDOUT}" contains "list.sh:2:1 error"
+  assert "${STDOUT}" contains "list.sh:2:1 error \`for foo\` must be followed by \`in\`, \`do\`, \`;\`, or a newline [parse-error]"
   capture bash -n list.sh
   assert "${STATUS}" == 2
-  assert "${STDERR}" contains "line 2: syntax error"
+  assert "${STDERR}" contains "line 2: syntax error near unexpected token \`('"
 }
 
 test_zsh_accepts_its_own_syntax() {

@@ -36,10 +36,10 @@ test_bashq_reports_the_row_that_tolerates_more() {
 }
 
 test_bashq_reports_the_row_of_a_finding_that_is_gone() {
-  sed -i.orig '/tmp/d' clean.sh
+  printf '#!/usr/bin/env bash\nclean() {\n  :\n}\nclean\n' >clean.sh
   _check
   assert "${STATUS}" == 1
-  assert "${STDOUT}" contains "clean: baseline tolerates hardcoded-tmp, the code no longer needs it: remove the row (bashq baseline) [baseline-stale]"
+  assert "${STDOUT}" contains "clean.sh:1 error clean: baseline tolerates hardcoded-tmp, the code no longer needs it: remove the row (bashq baseline) [baseline-stale]"
 }
 
 test_bashq_reports_the_row_of_a_function_that_got_simpler() {
@@ -60,7 +60,7 @@ SH
   printf '#!/usr/bin/env bash\ncheck() {\n  if [[ -z "$1" && -z "$2" ]]; then\n    return 1\n  fi\n}\ncheck "$@"\n' >check.sh
   capture "${BASHQ}" check "${options[@]}" -- check.sh
   assert "${STATUS}" == 1
-  assert "${STDOUT}" contains "check: baseline tolerates cognitive-complexity at 3, the code is now at 2: lower the row (bashq baseline) [baseline-stale]"
+  assert "${STDOUT}" contains "check.sh:2 error check: baseline tolerates cognitive-complexity at 3, the code is now at 2: lower the row (bashq baseline) [baseline-stale]"
 }
 
 test_bashq_baseline_lowers_the_row() {
@@ -77,8 +77,8 @@ test_the_debt_paid_off_cannot_come_back_unnoticed() {
   mv clean.sh.orig clean.sh
   _check
   assert "${STATUS}" == 1
-  assert "${STDOUT}" contains "/tmp/cache is a fixed path in /tmp"
-  assert "${STDOUT}" contains "(baseline allows 1) [hardcoded-tmp]"
+  assert "${STDOUT}" contains "clean.sh:3:10 warning /tmp/build is a fixed path in /tmp, where any user can create it first: make it with mktemp (baseline allows 1) [hardcoded-tmp]"
+  assert "${STDOUT}" contains "clean.sh:4:10 warning /tmp/cache is a fixed path in /tmp, where any user can create it first: make it with mktemp (baseline allows 1) [hardcoded-tmp]"
 }
 
 test_no_ratchet_turns_it_off_for_one_run() {
@@ -86,12 +86,37 @@ test_no_ratchet_turns_it_off_for_one_run() {
   _check --no-ratchet
   assert "${STATUS}" == 0
   assert "${STDOUT}" !contains "[baseline-stale]"
+  printf '#!/usr/bin/env bash\nclean() {\n  :\n}\nclean\n' >clean.sh
+  _check --no-ratchet
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" !contains "[baseline-stale]"
+}
+
+test_no_baseline_turns_it_off() {
+  printf '#!/usr/bin/env bash\nclean() {\n  :\n}\nclean\n' >clean.sh
+  capture "${BASHQ}" check --rule hardcoded-tmp --shellcheck never --no-baseline -- clean.sh
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" !contains "[baseline-stale]"
+}
+
+test_a_row_of_a_rule_that_did_not_run_is_not_reported() {
+  printf '#!/usr/bin/env bash\nclean() {\n  :\n}\nclean\n' >clean.sh
+  capture "${BASHQ}" check --rule magic-number --shellcheck never --baseline baseline.tsv -- clean.sh
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" !contains "[baseline-stale]"
+}
+
+test_a_row_of_a_path_that_was_not_analysed_is_not_reported() {
+  printf '#!/usr/bin/env bash\ncheck() {\n  :\n}\ncheck\n' >check.sh
+  capture "${BASHQ}" check --rule hardcoded-tmp --shellcheck never --baseline baseline.tsv -- check.sh
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" !contains "[baseline-stale]"
 }
 
 test_a_disable_comment_cannot_turn_it_off() {
-  printf '#!/usr/bin/env bash\n# bashq-disable-next-line baseline-stale -- later\nclean() {\n  rm -rf /tmp/build\n}\nclean\n' >clean.sh
+  printf '#!/usr/bin/env bash\n# bashq-disable-next-line baseline-stale -- later\nclean() {\n  :\n}\nclean\n' >clean.sh
   _check
   assert "${STATUS}" == 1
-  assert "${STDOUT}" contains "[baseline-stale]"
+  assert "${STDOUT}" contains "clean.sh:1 error clean: baseline tolerates hardcoded-tmp, the code no longer needs it: remove the row (bashq baseline) [baseline-stale]"
   assert "${STDOUT}" contains "clean.sh:2 error bashq-disable-next-line turns off baseline-stale, which no comment can turn off: remove it [disable-directive]"
 }

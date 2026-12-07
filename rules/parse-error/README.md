@@ -16,9 +16,9 @@ that file would be missing without a word.
 
 ### Noncompliant code example
 
-The `if` is never closed:
+The `if` of `deploy.sh` is never closed:
 
-```bash file=deploy.sh
+```bash
 #!/usr/bin/env bash
 deploy() {
   if [[ -n "$1" ]]; then
@@ -27,30 +27,19 @@ deploy() {
 deploy "$@"
 ```
 
-bashq reports the position of the error, and bash rejects the file at the
-same line:
+bashq reports the position of the error:
 
-```console
-$ bashq check --rule parse-error deploy.sh
+```text
 deploy.sh:5:1 error `}` can only be used to close a block [parse-error]
-
-✗ 1 issue: parse-error 1 (1 file, 0 functions)
-$ bash -n deploy.sh 2>&1; echo "exit status: $?"
-deploy.sh: line 5: syntax error near unexpected token `}'
-…
-exit status: 2
-$ bash deploy.sh release >/dev/null 2>&1; echo "exit status: $?"
-exit status: 2
 ```
+
+and bash rejects the file at the same line: `bash -n deploy.sh` fails with
+status 2 and `syntax error near unexpected token` on line 5, and
+`bash deploy.sh release` stops with status 2 without running `deploy`.
 
 The file is not measured: no function, and none of the findings of the
-other rules, here `hardcoded-tmp` on `/tmp/build`:
-
-```console
-$ bashq check --shellcheck never --format json deploy.sh | grep -E '"(functions|rule)"'
-  "functions": 0,
-      "rule": "parse-error",
-```
+other rules, here `hardcoded-tmp` on `/tmp/build`; the only finding on
+the file is the parse error.
 
 ## How to fix it
 
@@ -59,7 +48,7 @@ file without running it.
 
 ### Compliant solution
 
-```bash file=deploy.sh
+```bash
 #!/usr/bin/env bash
 deploy() {
   if [[ -n "$1" ]]; then
@@ -69,17 +58,9 @@ deploy() {
 deploy "$@"
 ```
 
-```console
-$ bashq check --rule parse-error deploy.sh
-✓ No issues (1 file, 1 function)
-$ bash -n deploy.sh; echo "exit status: $?"
-exit status: 0
-$ bashq check --shellcheck never --format json deploy.sh | grep -E '"(functions|rule)"'
-  "functions": 1,
-      "rule": "file-comment",
-      "rule": "strict-mode",
-      "rule": "hardcoded-tmp",
-```
+`bash -n deploy.sh` exits with status 0, and bashq measures the file: one
+function, and the findings of the other rules (`file-comment`,
+`strict-mode`, `hardcoded-tmp`).
 
 ## What bashq reports
 
@@ -88,7 +69,7 @@ neither a [baseline](../../docs/baseline.md) nor a [disable comment](../../docs/
 can tolerate a parse error. `bashq baseline` does not record it, and a
 comment that tries to turn it off is itself a finding:
 
-```bash file=deploy.sh
+```bash
 #!/usr/bin/env bash
 deploy() {
   if [[ -n "$1" ]]; then
@@ -98,46 +79,35 @@ deploy() {
 deploy "$@"
 ```
 
-```console
-$ bashq baseline --shellcheck never --baseline baseline.tsv deploy.sh >/dev/null; grep -c parse-error baseline.tsv
-0
-$ bashq check --shellcheck never --baseline baseline.tsv deploy.sh; echo "exit status: $?"
+```text
 deploy.sh:5 error bashq-disable-next-line turns off parse-error, which no comment can turn off: remove it [disable-directive]
 deploy.sh:6:1 error `}` can only be used to close a block [parse-error]
-
-✗ 2 issues: disable-directive 1, parse-error 1 (1 file, 0 functions)
-exit status: 1
 ```
 
-bashq parses every file as bash, `#!/bin/sh` scripts included: bash parses
-what POSIX sh does. It does not parse zsh, whose syntax bash rejects too:
+The check fails with status 1, with a baseline or without.
 
-```bash file=list.sh
+bashq parses every file as bash, `#!/bin/sh` scripts included: bash parses
+what POSIX sh does. It does not parse zsh, whose syntax bash rejects too;
+`list.sh`:
+
+```bash
 #!/usr/bin/env zsh
 for f (*.txt) print -r -- $f
 ```
 
-```console
-$ bashq check --rule parse-error list.sh
+```text
 list.sh:2:1 error `for foo` must be followed by `in`, `do`, `;`, or a newline [parse-error]
-
-✗ 1 issue: parse-error 1 (1 file, 0 functions)
-$ bash -n list.sh 2>&1; echo "exit status: $?"
-list.sh: line 2: syntax error near unexpected token `('
-…
-exit status: 2
 ```
 
-```console requires=zsh
-$ zsh -n list.sh; echo "exit status: $?"
-exit status: 0
-```
+`bash -n list.sh` fails with status 2 at line 2, near the `(`, while
+`zsh -n list.sh` accepts it.
 
 ## What is not reported
 
-A POSIX sh script, which parses as sh and as bash, and runs the same:
+A POSIX sh script, `posix`, which parses as sh and as bash, and runs the
+same:
 
-```bash file=posix
+```bash
 #!/bin/sh
 for f in "$@"; do
   case "$f" in
@@ -146,31 +116,12 @@ for f in "$@"; do
 done
 ```
 
-```console
-$ bashq check --rule parse-error posix
-✓ No issues (1 file, 0 functions)
-$ bash -n posix; echo "exit status: $?"
-exit status: 0
-$ bash posix notes/todo.txt
-todo.txt
-```
-
-```console requires=dash
-$ dash -n posix; echo "exit status: $?"
-exit status: 0
-$ dash posix notes/todo.txt
-todo.txt
-```
+`bash -n` and `dash -n` both accept it, and `bash posix notes/todo.txt`
+and `dash posix notes/todo.txt` both print `todo.txt`.
 
 Nor bash syntax in a `#!/bin/sh` script, which bashq parses as bash
 (ShellCheck reports what sh lacks, as [`shellcheck`](../shellcheck/README.md)
-findings):
-
-```console
-$ printf '#!/bin/sh\nif [[ -n "$1" ]]; then echo "$1"; fi\n' >posix
-$ bashq check --rule parse-error posix
-✓ No issues (1 file, 0 functions)
-```
+findings), such as `if [[ -n "$1" ]]; then echo "$1"; fi`.
 
 ## Resources
 

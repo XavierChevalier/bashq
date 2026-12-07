@@ -18,40 +18,22 @@ use is the project's choice; mixing them is the issue.
 
 ### Noncompliant code example
 
-Two scripts of the project use `env`, one a fixed path:
+Two scripts of the project, `tools/build` and `tools/test`, use `env`:
 
-```bash file=tools/build mode=755
+```bash
 #!/usr/bin/env bash
 echo "$BASH"
 ```
 
-```bash file=tools/test mode=755
-#!/usr/bin/env bash
-echo "$BASH"
-```
+and a third, `tools/gc`, a fixed path:
 
-```bash file=tools/gc mode=755
+```bash
 #!/bin/bash
 echo "$BASH"
 ```
 
-```console
-$ bashq check --rule shebang-style tools
-tools/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (2 of 3): use one [shebang-style]
-
-✗ 1 issue: shebang-style 1 (3 files, 0 functions)
-```
-
-With another bash first on the `PATH`, `tools/build` runs it, and `tools/gc`
-does not:
-
-```console
-$ mkdir other && ln -s "$(command -v bash)" other/bash
-$ PATH="$PWD/other:$PATH" ./tools/build
-…/other/bash
-$ PATH="$PWD/other:$PATH" ./tools/gc
-/bin/bash
-```
+With another bash first on the `PATH`, `tools/build` runs it, and
+`tools/gc` still runs `/bin/bash`.
 
 ## How to fix it
 
@@ -60,86 +42,43 @@ use.
 
 ### Compliant solution
 
-```bash file=tools/gc mode=755
+`tools/gc`, like the other scripts:
+
+```bash
 #!/usr/bin/env bash
 echo "$BASH"
 ```
 
-```console
-$ bashq check --rule shebang-style tools
-✓ No issues (3 files, 0 functions)
-$ PATH="$PWD/other:$PATH" ./tools/gc
-…/other/bash
-```
+With another bash first on the `PATH`, `tools/gc` now runs it too.
 
 ## What bashq reports
 
 The way most scripts running a shell use is the convention, and each script
 that runs that shell another way is reported, on line 1. The count is of
-the scripts that run the same shell.
+the scripts that run the same shell:
 
-Options do not count: `#!/bin/bash -e` is `#!/bin/bash`, and runs the same
-bash with `-e` on:
-
-```console
-$ printf '#!/bin/bash -e\necho "$BASH $-"\n' >tools/gc
-$ bashq check --rule shebang-style tools
+```text
 tools/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (2 of 3): use one [shebang-style]
-
-✗ 1 issue: shebang-style 1 (3 files, 0 functions)
-$ ./tools/gc
-/bin/bash e…
 ```
 
-On a tie, the convention is the first script's, in path order:
+Options do not count: `#!/bin/bash -e` is `#!/bin/bash`, reported the same
+way, and runs the same bash with `-e` on.
 
-```bash file=tie/a mode=755
-#!/bin/bash
-```
-
-```bash file=tie/b mode=755
-#!/usr/bin/env bash
-```
-
-```console
-$ bashq check --rule shebang-style tie
-tie/b:1 note #!/usr/bin/env bash runs bash, the other bash scripts use #!/bin/bash (1 of 2): use one [shebang-style]
-
-✗ 1 issue: shebang-style 1 (2 files, 0 functions)
-```
+On a tie, the convention is the first script's, in path order: of `tie/a`
+(`#!/bin/bash`) and `tie/b` (`#!/usr/bin/env bash`), `tie/b` is reported.
 
 ## What is not reported
 
 - `env -S` and `env VAR=x` forms, read as `env`: `#!/usr/bin/env -S bash -e`
   is `#!/usr/bin/env bash`, and runs the first bash on the `PATH` with `-e`
-  on; so does `#!/usr/bin/env -S LC_ALL=C bash` (without `-S`, Linux
-  passes `LC_ALL=C bash` to `env` as one word, and the script does not run
-  bash);
+  on; so does `#!/usr/bin/env -S LC_ALL=C bash`, with `LC_ALL` set to `C`
+  (without `-S`, Linux passes `LC_ALL=C bash` to `env` as one word, and the
+  script does not run bash);
 - a script of another shell: `#!/bin/sh` is not a variant of
   `#!/usr/bin/env bash`, it runs another shell and is compared apart;
-- a library, which has no shebang.
-
-```console
-$ printf '#!/usr/bin/env -S bash -e\necho "$BASH $-"\n' >tools/gc
-$ bashq check --rule shebang-style tools
-✓ No issues (3 files, 0 functions)
-$ PATH="$PWD/other:$PATH" ./tools/gc
-…/other/bash e…
-$ printf '#!/usr/bin/env -S LC_ALL=C bash\necho "$BASH $LC_ALL"\n' >tools/gc
-$ bashq check --rule shebang-style tools
-✓ No issues (3 files, 0 functions)
-$ PATH="$PWD/other:$PATH" ./tools/gc
-…/other/bash C
-$ printf '#!/bin/sh\necho sh\n' >tools/gc
-$ bashq check --rule shebang-style tools
-✓ No issues (3 files, 0 functions)
-$ printf '# Helpers: source this file.\nf() { :; }\n' >tools/lib.sh
-$ printf '#!/bin/bash\n' >tools/gc
-$ bashq check --rule shebang-style tools/build tools/gc tools/lib.sh
-tools/gc:1 note #!/bin/bash runs bash, the other bash scripts use #!/usr/bin/env bash (1 of 2): use one [shebang-style]
-
-✗ 1 issue: shebang-style 1 (3 files, 1 function)
-```
+- a library, which has no shebang: it is not counted either, so a project
+  of one `#!/usr/bin/env bash` script, one `#!/bin/bash` script and a
+  library reports `(1 of 2)`.
 
 ## Resources
 

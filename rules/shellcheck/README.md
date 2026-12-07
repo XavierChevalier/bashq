@@ -17,7 +17,9 @@ baseline as bashq's own.
 
 ### Noncompliant code example
 
-```bash file=deploy.sh
+`deploy.sh`:
+
+```bash
 #!/usr/bin/env bash
 deploy() {
   local dir=$1
@@ -34,25 +36,17 @@ deploy() {
 deploy "$@"
 ```
 
-```console requires=shellcheck
-$ bashq check --rule shellcheck deploy.sh
+ShellCheck reports the `cd` and the unquoted `$@`:
+
+```text
 deploy.sh:5:3 warning Use 'cd ... || exit' or 'cd ... || return' in case cd fails. [SC2164]
 deploy.sh:10:15 error Double quote array expansions to avoid re-splitting elements. [SC2068]
-
-✗ 2 issues: shellcheck 2 (1 file, 1 function, ShellCheck)
 ```
 
-The directory is missing: `cd` fails, the script goes on in the caller's
-directory and deletes its logs, and the host `web 1` becomes two hosts:
-
-```console requires=shellcheck
-$ touch keep.log && bash deploy.sh missing "web 1" 2>/dev/null; [[ -e keep.log ]] || echo "keep.log is gone"
-deploying in missing
-3 tries
-host: web
-host: 1
-keep.log is gone
-```
+Run as `bash deploy.sh missing "web 1"` with a directory that is missing,
+`cd` fails, the script goes on in the caller's directory and deletes its
+`.log` files, and the host `web 1` becomes two hosts, `web` and `1`; the
+script still exits with status 0.
 
 ## How to fix it
 
@@ -64,7 +58,7 @@ code. When a finding is wrong for this line, turn it off with a
 
 ### Compliant solution
 
-```bash file=deploy.sh
+```bash
 #!/usr/bin/env bash
 deploy() {
   local dir=$1
@@ -81,17 +75,9 @@ deploy() {
 deploy "$@"
 ```
 
-```console requires=shellcheck
-$ bashq check --rule shellcheck deploy.sh
-✓ No issues (1 file, 1 function, ShellCheck)
-$ touch keep.log && bash deploy.sh missing "web 1" 2>/dev/null; echo "exit status: $?"; ls keep.log
-exit status: 1
-keep.log
-$ mkdir release && bash deploy.sh release "web 1"
-deploying in release
-3 tries
-host: web 1
-```
+ShellCheck reports nothing on it. With a missing directory, the script
+stops with status 1 before it deletes anything; with a directory that
+exists, it deletes the logs there and prints `host: web 1`, one host.
 
 ## What bashq reports
 
@@ -106,82 +92,42 @@ level maps to a severity:
 | info, style | note |
 
 ShellCheck runs with `--severity=warning` by default (errors and warnings
-only), so the `info` and `style` comments above were left out. The
+only), so the `info` and `style` comments of the noncompliant example
+were left out. The
 [`shellcheck.args`](../../docs/configuration.md#shellcheck) you give it come after:
 `--severity=style` brings them back, `-e SC1091` excludes a code, `-x`
 follows sources.
 
-```bash file=deploy.sh
-#!/usr/bin/env bash
-deploy() {
-  local dir=$1
-  shift
-  cd "$dir"
-  rm -f -- *.log
-  echo deploying in $dir
-  retries=2
-  echo "$(( $retries + 1 )) tries"
-  for host in $@; do
-    printf 'host: %s\n' "${host}"
-  done
-}
-deploy "$@"
-```
+On the noncompliant example, `--severity=style` adds two notes to the two
+findings:
 
-```console requires=shellcheck
-$ printf 'shellcheck:\n  args: ["--severity=style"]\n' >.bashq.yaml
-$ bashq check --rule shellcheck deploy.sh
+```text
 deploy.sh:5:3 warning Use 'cd ... || exit' or 'cd ... || return' in case cd fails. [SC2164]
 deploy.sh:7:21 note Double quote to prevent globbing and word splitting. [SC2086]
 deploy.sh:9:13 note $/${} is unnecessary on arithmetic variables. [SC2004]
 deploy.sh:10:15 error Double quote array expansions to avoid re-splitting elements. [SC2068]
-
-✗ 4 issues: shellcheck 4 (1 file, 1 function, ShellCheck)
-$ printf 'shellcheck:\n  args: ["-e", "SC2164"]\n' >.bashq.yaml
-$ bashq check --rule shellcheck deploy.sh
-deploy.sh:10:15 error Double quote array expansions to avoid re-splitting elements. [SC2068]
-
-✗ 1 issue: shellcheck 1 (1 file, 1 function, ShellCheck)
-$ rm .bashq.yaml
 ```
 
-These are the comments ShellCheck itself prints, at the same positions:
-
-```console requires=shellcheck
-$ shellcheck --format=gcc --severity=warning deploy.sh; echo "exit status: $?"
-deploy.sh:5:3: warning: Use 'cd ... || exit' or 'cd ... || return' in case cd fails. [SC2164]
-deploy.sh:10:15: error: Double quote array expansions to avoid re-splitting elements. [SC2068]
-exit status: 1
-```
+and `-e SC2164` leaves only `SC2068`. These are the comments ShellCheck
+itself prints, at the same positions: `shellcheck --format=gcc
+--severity=warning deploy.sh` prints the same two, and exits with status 1.
 
 Each finding is attributed to the function it is in, so the
-[baseline](../../docs/baseline.md) tolerates it per function:
-
-```console requires=shellcheck
-$ bashq baseline --rule shellcheck --baseline baseline.tsv deploy.sh >/dev/null && grep SC2164 baseline.tsv
-SC2164	deploy.sh	deploy	1
-```
+[baseline](../../docs/baseline.md) tolerates it per function: `bashq
+baseline` records `SC2164` for the function `deploy` of `deploy.sh`.
 
 ## What is not reported
 
 A comment turned off by a `# shellcheck disable=…` directive, which works
 as usual:
 
-```console requires=shellcheck
-$ sed -i 's/^  cd "\$dir"$/  # shellcheck disable=SC2164 # the caller checks the directory\n&/' deploy.sh
-$ bashq check --rule shellcheck deploy.sh
-deploy.sh:11:15 error Double quote array expansions to avoid re-splitting elements. [SC2068]
-
-✗ 1 issue: shellcheck 1 (1 file, 1 function, ShellCheck)
+```bash
+  # shellcheck disable=SC2164 # the caller checks the directory
+  cd "$dir"
 ```
 
 Nothing when ShellCheck is not installed, or with `--shellcheck never`,
-which turns it off for one run:
-
-```console requires=shellcheck
-$ bashq check --rule shellcheck --shellcheck never deploy.sh
-✓ No issues (1 file, 1 function)
-```
+which turns it off for one run.
 
 ## Resources
 

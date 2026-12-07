@@ -33,12 +33,26 @@ release::name() { echo "release-$1"; }
 SH
 )"
   chmod 0644 "${LIBRARY}"
+  CALLER="$(_put fixed/ship <<'SH'
+#!/usr/bin/env bash
+"${0%/*}/tools/release"
+SH
+)"
+  chmod +x "${CALLER}"
 }
 
 test_bashq_reports_the_executable_with_an_extension() {
   proof::reports file-extension "${BAD}"
   assert "${STDOUT}" contains "release.sh:1 note release.sh is an executable with an extension: name it release, and keep .sh for libraries [file-extension]"
-  proof::silent file-extension "${FIXED}" "${LIBRARY}"
+  proof::silent file-extension "${FIXED}" "${LIBRARY}" "${CALLER}"
+}
+
+test_the_extension_says_nothing_to_the_kernel() {
+  # release.sh, rewritten in awk, still runs as release.sh: its name lies.
+  printf '#!/usr/bin/awk -f\nBEGIN { print "released" }\n' >"${BAD}"
+  capture "${BAD}"
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "released"
 }
 
 test_bashq_reports_an_executable_ending_in_bash_too() {
@@ -46,7 +60,7 @@ test_bashq_reports_an_executable_ending_in_bash_too() {
   script="$(_put tools/gc.bash <<<'#!/usr/bin/env bash')"
   chmod +x "${script}"
   proof::reports file-extension "${script}"
-  assert "${STDOUT}" contains "gc.bash is an executable with an extension: name it gc, and keep .bash for libraries"
+  assert "${STDOUT}" contains "gc.bash:1 note gc.bash is an executable with an extension: name it gc, and keep .bash for libraries"
 }
 
 test_bashq_reads_the_file_mode() {
@@ -57,17 +71,12 @@ test_bashq_reads_the_file_mode() {
 }
 
 test_the_command_keeps_its_name_when_its_language_changes() {
-  local caller
-  caller="$(_put fixed/ship <<'SH'
-#!/usr/bin/env bash
-"${0%/*}/tools/release"
-SH
-)"
-  capture bash "${caller}"
+  capture "${CALLER}"
+  assert "${STATUS}" == 0
   assert "${STDOUT}" == "released"
   # The same command, rewritten in awk: the kernel reads the shebang.
   printf '#!/usr/bin/awk -f\nBEGIN { print "released" }\n' >"${FIXED}"
-  capture bash "${caller}"
+  capture "${CALLER}"
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "released"
 }

@@ -59,12 +59,18 @@ test_bashq_duplicates_lists_every_block() {
   assert "${STDOUT}" contains "deploy.sh:3-17 = restore.sh:2-16"
   assert "${STDOUT}" contains "deploy.sh:3-17 = rollback.sh:4-18"
   assert "${STDOUT}" contains "restore.sh:2-16 = rollback.sh:4-18"
+  assert "$(grep -c '^15 lines, 15 units: ' <<<"${STDOUT}")" == 3
+  assert "${STDOUT}" contains "3 duplicated blocks, 45 duplicated lines in 3 files"
 }
 
 test_sarif_carries_the_earlier_copy_as_a_related_location() {
   capture "${BASHQ}" check --shellcheck never --no-baseline --rule duplication --format sarif -- deploy.sh rollback.sh
   assert "${STDOUT}" contains '"relatedLocations"'
-  assert "$(grep -A8 '"relatedLocations"' <<<"${STDOUT}")" contains '"uri": "deploy.sh"'
+  local related
+  related="$(grep -A10 '"relatedLocations"' <<<"${STDOUT}")"
+  assert "${related}" contains '"uri": "deploy.sh"'
+  assert "${related}" contains '"startLine": 3,'
+  assert "${related}" contains '"endLine": 17'
 }
 
 test_the_shared_function_prints_what_the_copies_printed() {

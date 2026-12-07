@@ -42,7 +42,15 @@ test_bashq_reports_the_setgid_bit_too() {
   chmod u-s,g+s fixed/rotate
   [[ -g fixed/rotate ]] || test::skip "this system clears the setgid bit"
   proof::reports setuid fixed/rotate
-  assert "${STDOUT}" contains "script has the setgid bit"
+  assert "${STDOUT}" contains "fixed/rotate:1 error script has the setgid bit: most kernels ignore it on scripts, and where honoured a script cannot use it safely; use sudo with a rule for this command [setuid]"
+}
+
+test_bashq_reports_both_bits_in_one_finding() {
+  chmod u+s,g+s bin/rotate
+  [[ -g bin/rotate ]] || test::skip "this system clears the setgid bit"
+  proof::reports setuid bin/rotate
+  assert "${STDOUT}" contains "bin/rotate:1 error script has the setuid and setgid bits: most kernels ignore them on scripts, and where honoured a script cannot use them safely; use sudo with a rule for this command [setuid]"
+  assert "$(grep -c '\[setuid\]' <<<"${STDOUT}")" == 1
 }
 
 test_the_fix_clears_both_bits() {
