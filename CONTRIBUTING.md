@@ -28,8 +28,8 @@ CI runs the same checks, and more:
 | `dup/` | duplicated-code detection |
 | `internal/discover/` | which files are scripts, exclude globs |
 | `internal/config/` | `.bashq.yaml` |
-| `internal/check/` | rules, analysis pipeline, baseline, ShellCheck |
-| `rules/<rule>/` | one folder per rule: its page (`README.md`: why, noncompliant code, compliant solution, scope) and its proof (`proof.test.sh`, a bashx test file that shows the problem is real) ([layout](rules/README.md#a-rules-folder)) |
+| `internal/check/` | the engine: analysis pipeline, settings, baseline, ShellCheck, and the API rules are written against |
+| `rules/<rule>/` | one folder per rule: its code and Go tests (`rule.go`, `rule_test.go`), its page (`README.md`: why, noncompliant code, compliant solution, scope) and its proof (`proof.test.sh`, a bashx test file that shows the problem is real) ([layout](rules/README.md#a-rules-folder)) |
 | `internal/report/` | every output format |
 | `cmd/bashq/` | the command line, and its golden tests in `testdata/` |
 | `examples/deploy/` | the example of the README and the docs; the CLI tests run on it |

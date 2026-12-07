@@ -168,10 +168,12 @@ passes `cognitive-complexity`, a line of exactly 100 characters passes
 
 ## A rule's folder
 
-Each rule has its folder, `rules/<rule>/`:
+Each rule has its folder, `rules/<rule>/`. Adding a rule is adding a folder, and a line to `rules.go`; the engine, `internal/check`, does not change.
 
 | File | Holds |
 | --- | --- |
+| `rule.go` | the rule's code: a Go package that registers its check with `internal/check` when [`rules.go`](rules.go) imports it |
+| `rule_test.go` | its Go tests: scripts and the findings expected on them ([`checktest`](../internal/check/checktest/checktest.go)) |
 | `README.md` | the rule's page, laid out as SonarQube's: **Why is this an issue?** with a noncompliant example, **How to fix it** with a compliant solution, **What bashq reports**, **What is not reported**, **Resources** |
 | `proof.test.sh` | the proof that the problem is real: a [bashx](https://github.com/XavierChevalier/bashx) test file that runs the code the rule reports, with bash, and checks that it goes wrong as the page says |
 
@@ -207,3 +209,7 @@ case's temporary directory, `proof::reports` and `proof::silent` run bashq
 with only the rule on, `proof::requires` skips a case without a command.
 Name each case after the claim it checks:
 `test_the_bare_exit_reports_success_after_the_failure`.
+
+The checks of the check itself (`parse-error`, `shellcheck`, `duplication`,
+`baseline-stale`, `disable-directive`) are part of the engine: their
+folders hold the page and the proof, not code.
