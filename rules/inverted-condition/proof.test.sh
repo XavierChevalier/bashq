@@ -60,6 +60,31 @@ test_the_opposite_operator_gives_the_same_answer_on_numbers_and_strings() {
   done
 }
 
+test_both_scripts_answer_each_value_as_the_page_lists() {
+  local -A expected=(
+    [-1]="" [0]="" [2]="" [3]="3 or more,not below 3"
+    [4]="more than 3,3 or more,not below 3" [10]="more than 3,3 or more,not below 3"
+    [a]="" [b]="b" [x]=""
+  )
+  local value script
+  for value in "${!expected[@]}"; do
+    for script in "${BAD}" "${FIXED}"; do
+      capture bash "${script}" "${value}"
+      echo "value: [${value}] script: ${script}"
+      assert "${STDOUT//$'\n'/,}" == "${expected[${value}]}"
+    done
+  done
+  capture bash "${BAD}" ""
+  assert "${STDOUT}" empty
+}
+
+test_on_a_non_number_the_bangs_run_the_branches_for_large_numbers() {
+  capture bash "${BAD}" 1.5
+  assert "${STDOUT}" == $'more than 3\n3 or more\nnot below 3'
+  capture bash "${FIXED}" 1.5
+  assert "${STDOUT}" empty
+}
+
 test_the_bang_turns_the_error_on_a_non_number_into_a_success() {
   capture bash -c '! [[ $1 -lt 3 ]]' _ 1.5
   assert "${STATUS}" == 0

@@ -15,30 +15,22 @@ file that is not there, and fails or does worse.
 
 ### Noncompliant code example
 
-```bash file=rotate.sh
+`rotate.sh`:
+
+```bash
 #!/usr/bin/env bash
 for f in *.log; do
   echo "rotating ${f}"
 done
 ```
 
-```console
-$ bashq check --rule glob-without-nullglob rotate.sh
+```text
 rotate.sh:2:1 warning with no match, the loop runs once on the pattern itself: shopt -s nullglob, or start the body with [[ -e $f ]] || continue [glob-without-nullglob]
-
-✗ 1 issue: glob-without-nullglob 1 (1 file, 0 functions)
-$ bash rotate.sh
-rotating *.log
 ```
 
-With logs to rotate, the loop does what it should, which is why the
-mistake goes unseen:
-
-```console
-$ touch a.log b.log && bash rotate.sh && rm a.log b.log
-rotating a.log
-rotating b.log
-```
+In a directory with no log, the script prints `rotating *.log`. With logs
+to rotate (`a.log`, `b.log`), the loop does what it should, which is why
+the mistake goes unseen.
 
 ## How to fix it
 
@@ -48,7 +40,7 @@ nothing, and the loop runs zero times. Or start the body with
 
 ### Compliant solution
 
-```bash file=rotate.sh
+```bash
 #!/usr/bin/env bash
 shopt -s nullglob
 for f in *.log; do
@@ -56,28 +48,17 @@ for f in *.log; do
 done
 ```
 
-```console
-$ bashq check --rule glob-without-nullglob rotate.sh
-✓ No issues (1 file, 0 functions)
-$ bash rotate.sh; echo "exit status: $?"
-exit status: 0
-```
+With no log, the loop runs zero times, and the script succeeds without
+printing anything.
 
-The check in the body skips the pattern too:
+The check in the body skips the pattern too, with the same result:
 
-```bash file=rotate.sh
+```bash
 #!/usr/bin/env bash
 for f in *.log; do
   [[ -e $f ]] || continue
   echo "rotating ${f}"
 done
-```
-
-```console
-$ bashq check --rule glob-without-nullglob rotate.sh
-✓ No issues (1 file, 0 functions)
-$ bash rotate.sh; echo "exit status: $?"
-exit status: 0
 ```
 
 ## What bashq reports
@@ -93,7 +74,7 @@ does not test a path built from the loop variable.
 - a file that sets `shopt -s nullglob` or `failglob` anywhere: the rule is
   off for it.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 for f in *.log; do
   [ -f "$f" ] || break
@@ -103,28 +84,16 @@ for d in */; do
 done
 ```
 
-```console
-$ bashq check --rule glob-without-nullglob kept.sh
-✓ No issues (1 file, 0 functions)
-```
-
 `failglob` makes a glob with no match an error: the loop does not run,
-bash says which pattern matched nothing, and the script fails:
+bash says which pattern matched nothing (`no match: *.log`), and the
+script fails with status 1:
 
-```bash file=rotate.sh
+```bash
 #!/usr/bin/env bash
 shopt -s failglob
 for f in *.log; do
   echo "rotating ${f}"
 done
-```
-
-```console
-$ bashq check --rule glob-without-nullglob rotate.sh
-✓ No issues (1 file, 0 functions)
-$ bash rotate.sh; echo "exit status: $?"
-…no match: *.log
-exit status: 1
 ```
 
 ## Resources

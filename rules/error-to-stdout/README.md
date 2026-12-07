@@ -16,7 +16,9 @@ output is captured, so nobody sees it.
 
 ### Noncompliant code example
 
-```bash file=deploy-db.sh
+`deploy-db.sh`:
+
+```bash
 #!/usr/bin/env bash
 config=$1
 if [[ ! -f $config ]]; then
@@ -26,19 +28,14 @@ fi
 echo "host=db1"
 ```
 
-```console
-$ bashq check --rule error-to-stdout deploy-db.sh
+```text
 deploy-db.sh:4:3 warning error message written to standard output: add >&2 [error-to-stdout]
-
-✗ 1 issue: error-to-stdout 1 (1 file, 0 functions)
-$ host=$(bash deploy-db.sh nope); echo "host: [$host]"
-host: [error: no config: nope]
-$ bash deploy-db.sh nope | grep -c .
-1
 ```
 
-The caller that reads the host gets the error message instead, and the
-pipe counts it as a line of data.
+With no config, a caller that reads the host with
+`host=$(bash deploy-db.sh nope)` gets the error message,
+`error: no config: nope`, as its host, and a pipe counts it as a line of
+data.
 
 ## How to fix it
 
@@ -49,7 +46,7 @@ file (`2>err.log`), each message truncates it and erases the ones before.
 
 ### Compliant solution
 
-```bash file=deploy-db.sh
+```bash
 #!/usr/bin/env bash
 config=$1
 if [[ ! -f $config ]]; then
@@ -59,18 +56,8 @@ fi
 echo "host=db1"
 ```
 
-```console
-$ bashq check --rule error-to-stdout deploy-db.sh
-✓ No issues (1 file, 0 functions)
-$ host=$(bash deploy-db.sh nope); echo "exit status: $?, host: [$host]"
-error: no config: nope
-exit status: 1, host: []
-$ bash deploy-db.sh nope 2>/dev/null | grep -c .
-0
-```
-
 The message still reaches the terminal, on standard error, and the caller
-gets no host and a failure.
+gets no host, nothing on standard output, and a failure (status 1).
 
 ## What bashq reports
 
@@ -82,7 +69,9 @@ An `echo` or `printf` writing to standard output, when:
 - or it comes right before an `exit` or a `return` with a non-zero status,
   in the same block: the message of a failure, `usage:` included.
 
-```bash file=usage.sh
+`usage.sh`:
+
+```bash
 #!/usr/bin/env bash
 if [[ $# -eq 0 ]]; then
   echo "usage: usage.sh <file>"
@@ -90,11 +79,8 @@ if [[ $# -eq 0 ]]; then
 fi
 ```
 
-```console
-$ bashq check --rule error-to-stdout usage.sh
+```text
 usage.sh:3:3 warning error message written to standard output: add >&2 [error-to-stdout]
-
-✗ 1 issue: error-to-stdout 1 (1 file, 0 functions)
 ```
 
 ## What is not reported
@@ -106,7 +92,7 @@ usage.sh:3:3 warning error message written to standard output: add >&2 [error-to
 - `usage:` on its own, before an `exit 0`: a `--help` rightly prints it to
   standard output.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 die() {
   echo "fatal: $*"
@@ -121,35 +107,15 @@ fi
 die "three"
 ```
 
-```console
-$ bashq check --rule error-to-stdout kept.sh
-✓ No issues (1 file, 1 function)
-$ bash kept.sh 2>&1 >/dev/null | cat
-error: one
-error: two
-fatal: three
-$ bash kept.sh 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ bash kept.sh --help 2>/dev/null; echo "exit status: $?"
-usage: kept.sh [--help]
-exit status: 0
-```
-
-The three messages go to standard error, which is a pipe in the first
-command; nothing is left on standard output. `--help` prints its usage on
-standard output and succeeds.
+None of these is reported. The three messages, `error: one`,
+`error: two` and `fatal: three`, go to standard error; nothing is left on
+standard output, and the script fails (status 1). `--help` prints its
+usage on standard output and succeeds.
 
 When standard error is a file, `>/dev/stderr` opens it again, from its
-start: the message written before is lost.
-
-```console
-$ bash kept.sh 2>err.log; cat err.log
-error: two
-fatal: three
-$ { echo "error: one" >&2; echo "error: two" >&2; } 2>err.log; cat err.log
-error: one
-error: two
-```
+start: the message written before is lost. Run with `2>err.log`, the
+script leaves `error: two` and `fatal: three` in `err.log`, and
+`error: one` is gone; two messages written with `>&2` both stay.
 
 ## Resources
 

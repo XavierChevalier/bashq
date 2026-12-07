@@ -16,7 +16,9 @@ the first iteration of a counter. The severity is `error`.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+`backup.sh`:
+
+```bash
 #!/usr/bin/env bash
 set -e
 count=0
@@ -27,16 +29,12 @@ done
 echo "copied ${count} files"
 ```
 
-```console
-$ bashq check --rule arithmetic-errexit backup.sh
+```text
 backup.sh:5:3 error this arithmetic command fails when its value is 0, and set -e stops the script: write i=$((i + 1)), or add || true [arithmetic-errexit]
-
-✗ 1 issue: arithmetic-errexit 1 (1 file, 0 functions)
-$ bash backup.sh; echo "exit status: $?"
-exit status: 1
 ```
 
-The script stopped at the first `(( count++ ))`, before copying anything.
+The script stops at the first `(( count++ ))`, with status 1, before
+copying anything.
 
 ## How to fix it
 
@@ -45,7 +43,7 @@ that starts at 0, a pre-increment `(( ++i ))`, whose value is the new one.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 set -e
 count=0
@@ -56,62 +54,32 @@ done
 echo "copied ${count} files"
 ```
 
-```console
-$ bashq check --rule arithmetic-errexit backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh; echo "exit status: $?"
-copied a
-copied b
-copied 2 files
-exit status: 0
-```
-
-A pre-increment from 0 succeeds; it fails only from -1:
-
-```console
-$ bash -c 'set -e; i=0; (( ++i )); echo "i=$i"'; echo "exit status: $?"
-i=1
-exit status: 0
-$ bash -c 'i=-1; (( ++i ))'; echo "exit status: $?"
-exit status: 1
-```
+The script prints `copied a`, `copied b`, `copied 2 files` and exits with
+status 0. A pre-increment from 0 succeeds too (`i` becomes 1); it fails
+only from -1.
 
 ## What bashq reports
 
 In a script with `set -e`, from a top-level `set` or from the shebang, an
 arithmetic command written as a statement whose value can be 0:
 `(( i++ ))`, `(( n = 0 ))`, `(( total - 1 ))`, `let count--`. Each of them
-fails on 0, and succeeds otherwise:
-
-```console
-$ bash -c 'i=0; (( i++ ))'; echo "exit status: $?"
-exit status: 1
-$ bash -c '(( n = 0 ))'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'total=1; (( total - 1 ))'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'count=0; let count--'; echo "exit status: $?"
-exit status: 1
-$ bash -c 'i=1; (( i++ ))'; echo "exit status: $?"
-exit status: 0
-```
+fails on 0 (status 1), and succeeds otherwise: `(( i++ ))` with `i` at 1
+has status 0.
 
 The `-e` of the shebang counts as a `set -e`:
 
-```bash file=shebang.sh mode=755
+```bash
 #!/bin/bash -e
 total=1
 (( total - 1 ))
 echo "carried on"
 ```
 
-```console
-$ bashq check --rule arithmetic-errexit shebang.sh
-shebang.sh:3:1 error this arithmetic command fails when its value is 0, and set -e stops the script: write i=$((i + 1)), or add || true [arithmetic-errexit]
+Run as `./shebang.sh`, this script stops at `(( total - 1 ))` with status
+1, and bashq reports that line:
 
-✗ 1 issue: arithmetic-errexit 1 (1 file, 0 functions)
-$ ./shebang.sh; echo "exit status: $?"
-exit status: 1
+```text
+shebang.sh:3:1 error this arithmetic command fails when its value is 0, and set -e stops the script: write i=$((i + 1)), or add || true [arithmetic-errexit]
 ```
 
 ## What is not reported
@@ -125,7 +93,7 @@ exit status: 1
   `if (( i - 1 ))`), where `set -e` does not stop the script;
 - scripts without `set -e`, or that turn it off again (`set +e`).
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 set -e
 i=0
@@ -138,24 +106,13 @@ if (( i - 1 )); then echo "not 1"; fi
 echo "i=${i}"
 ```
 
-```console
-$ bashq check --rule arithmetic-errexit kept.sh
-✓ No issues (1 file, 0 functions)
-$ bash kept.sh; echo "exit status: $?"
-i=1
-exit status: 0
-```
-
-A comparison that is false stops the script, as an assert should:
-
-```console
-$ bash -c 'set -e; (( 3 < 2 )); echo "carried on"'; echo "exit status: $?"
-exit status: 1
-```
+None of these is reported, and the script runs to its end: it prints
+`i=1` and exits with status 0. A comparison that is false still stops a
+script, as an assert should: `set -e; (( 3 < 2 ))` exits with status 1.
 
 After `set +e`, the failure no longer stops anything:
 
-```bash file=off.sh
+```bash
 #!/usr/bin/env bash
 set -e
 set +e
@@ -164,13 +121,8 @@ i=0
 echo "i=${i}"
 ```
 
-```console
-$ bashq check --rule arithmetic-errexit off.sh
-✓ No issues (1 file, 0 functions)
-$ bash off.sh; echo "exit status: $?"
-i=1
-exit status: 0
-```
+bashq does not report this script, which prints `i=1` and exits with
+status 0.
 
 ## Resources
 

@@ -16,35 +16,23 @@ removed with all it holds.
 
 ### Noncompliant code example
 
-```bash file=cleanup.sh
+`cleanup.sh`:
+
+```bash
 #!/usr/bin/env bash
 f=$1
 rm "$f"
 ```
 
-A file named `-rf` is in the directory; the script is asked to remove it:
-
-```console
-$ bashq check --rule missing-double-dash cleanup.sh
+```text
 cleanup.sh:3:4 warning rm takes a file from an expansion: a value starting with - is read as an option; put -- before it [missing-double-dash]
-
-✗ 1 issue: missing-double-dash 1 (1 file, 0 functions)
-$ touch -- -rf && bash cleanup.sh -rf; echo "exit status: $?"
-exit status: 0
-$ [[ -e ./-rf ]] && echo "-rf is still there"
--rf is still there
 ```
 
-`rm` took `-rf` for its options, found no file to remove, and succeeded in
-silence. With a directory after the name, the same mistake removes the
-directory:
-
-```console
-$ mkdir -p keep/data && bash -c 'f=$1; rm "$f" keep' _ -rf; echo "exit status: $?"
-exit status: 0
-$ [[ -e keep ]] || echo "keep is gone"
-keep is gone
-```
+When a file named `-rf` is in the directory and the script is asked to
+remove it (`bash cleanup.sh -rf`), `rm` takes `-rf` for its options, finds
+no file to remove, and succeeds in silence: the file `-rf` is still there.
+With a directory after the name (`rm "$f" keep`), the same mistake removes
+the directory and all it holds.
 
 ## How to fix it
 
@@ -53,47 +41,29 @@ with a literal: `rm ./"$f"`.
 
 ### Compliant solution
 
-```bash file=cleanup.sh
+```bash
 #!/usr/bin/env bash
 f=$1
 rm -- "$f"
 ```
 
-```console
-$ bashq check --rule missing-double-dash cleanup.sh
-✓ No issues (1 file, 0 functions)
-$ bash cleanup.sh -rf; echo "exit status: $?"
-exit status: 0
-$ [[ -e ./-rf ]] || echo "-rf is removed"
--rf is removed
-$ touch -- -rf && bash -c 'rm ./"$1"' _ -rf; echo "exit status: $?"
-exit status: 0
-$ [[ -e ./-rf ]] || echo "-rf is removed"
--rf is removed
-```
-
-With `--`, a name `-rf` before a directory is a file that does not exist,
-and the directory, which `rm` without `-r` does not remove, stays:
-
-```console
-$ mkdir -p keep/data && bash -c 'f=$1; rm -- "$f" keep' _ -rf 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ [[ -e keep/data ]] && echo "keep/data is still there"
-keep/data is still there
-```
+Now `bash cleanup.sh -rf` removes the file named `-rf`; so does
+`rm ./"$1"`. With `--`, a name `-rf` before a directory is a file that does
+not exist: `rm` fails (status 1), and the directory, which `rm` without
+`-r` does not remove, stays.
 
 ## What bashq reports
 
 A file command (`rm`, `cp`, `mv`, `ln`, `touch`, `mkdir`, `rmdir`, `cat`,
 `ls`, `chmod`, `chown`, `chgrp`) or `grep` that takes an operand starting
 with an expansion, with no `--` before it. For `grep`, the pattern counts
-too, unless it is given with `-e` or `-f`. `chmod`'s mode and `chown`'s
-owner are skipped.
+too, unless it is given with `-e` or `-f`. `chmod`'s mode, `chown`'s owner
+and `chgrp`'s group are skipped.
 
 A path from a plain `readlink`, which prints a link's target as it is
 stored, and from `dirname` of a name, are reported too:
 
-```bash file=more.sh
+```bash
 #!/usr/bin/env bash
 grep "$1" notes.txt
 target=$(readlink "$2")
@@ -102,30 +72,19 @@ dir=$(dirname -- "$3")
 rm -r "$dir"
 ```
 
-```console
-$ bashq check --rule missing-double-dash more.sh
+```text
 more.sh:2:6 warning grep takes the pattern from an expansion: a value starting with - is read as an option; put -- before it [missing-double-dash]
 more.sh:4:4 warning rm takes a file from an expansion: a value starting with - is read as an option; put -- before it [missing-double-dash]
 more.sh:6:7 warning rm takes a file from an expansion: a value starting with - is read as an option; put -- before it [missing-double-dash]
-
-✗ 3 issues: missing-double-dash 3 (1 file, 0 functions)
-$ ln -s -- -rf link && readlink link
--rf
-$ dirname -- -rf/x
--rf
 ```
 
-A pattern that starts with `-` is an option of `grep`: here `-x`, and the
-file name became the pattern, searched in the empty standard input:
+A link to a file named `-rf` makes `readlink` print `-rf`, and
+`dirname -- -rf/x` prints `-rf`.
 
-```console
-$ printf '%s\n' -x y >notes.txt
-$ grep "-x" notes.txt; echo "exit status: $?"
-exit status: 1
-$ grep -e "-x" notes.txt; echo "exit status: $?"
--x
-exit status: 0
-```
+A pattern that starts with `-` is an option of `grep`: `grep "-x" notes.txt`
+reads `-x` as an option, takes the file name for the pattern, searches the
+empty standard input, and fails (status 1) even when `notes.txt` holds a
+line `-x`. `grep -e "-x" notes.txt` finds it.
 
 ## What is not reported
 
@@ -138,7 +97,7 @@ exit status: 0
 - `"$@"` and `$*`: a wrapper passes its own arguments, options included, on
   purpose.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 f=$1
 rm ./"$f"
@@ -154,33 +113,10 @@ grep -e "$pattern" -- "$f"
 search() { grep -E "$@"; }
 ```
 
-```console
-$ bashq check --rule missing-double-dash kept.sh
-✓ No issues (1 file, 1 function)
-```
-
-These commands print absolute paths, which never start with `-`, even for
-a name that does:
-
-```console
-$ touch -- -rf
-$ tmp=$(TMPDIR=$PWD mktemp) && [[ $tmp == /* ]] && echo "mktemp: absolute" && rm -f -- "$tmp"
-mktemp: absolute
-$ [[ $(pwd) == /* ]] && echo "pwd: absolute"
-pwd: absolute
-$ [[ $(realpath -- -rf) == /* ]] && echo "realpath: absolute"
-realpath: absolute
-$ [[ $(readlink -f -- link) == /* ]] && echo "readlink -f: absolute"
-readlink -f: absolute
-```
-
-And a wrapper passes its options on purpose:
-
-```console
-$ printf '%s\n' Error >log.txt
-$ bash -c 'search() { grep "$@"; }; search -i error log.txt'
-Error
-```
+None of these is reported. `mktemp`, `pwd`, `realpath` and `readlink -f`
+print absolute paths, which never start with `-`, even for a name that
+does (`realpath -- -rf`). And a wrapper passes its options on purpose:
+`search() { grep "$@"; }; search -i error log.txt` finds `Error`.
 
 ## Resources
 

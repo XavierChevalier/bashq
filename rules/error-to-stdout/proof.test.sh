@@ -62,6 +62,7 @@ fi
 SH
 )"
   proof::reports error-to-stdout "${script}"
+  assert "${STDOUT}" contains "usage.sh:3:3 warning error message written to standard output: add >&2 [error-to-stdout]"
 }
 
 test_bashq_leaves_redirected_messages_and_usage_on_its_own() {
@@ -89,6 +90,7 @@ test_the_redirections_bashq_accepts_all_reach_standard_error() {
   assert "${STDOUT}" == $'error: one\nerror: two\nfatal: three'
   capture bash -c 'bash "$1" 2>/dev/null' _ "${NOT_REPORTED}"
   assert "${STDOUT}" empty
+  assert "${STATUS}" == 1
 }
 
 test_dev_stderr_truncates_a_standard_error_redirected_to_a_file() {

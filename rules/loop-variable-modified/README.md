@@ -15,7 +15,9 @@ loop, the variable holds what the body made of the last item.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+`backup.sh`:
+
+```bash
 #!/usr/bin/env bash
 for f in a.txt b.txt; do
   f=${f%.txt}
@@ -24,18 +26,12 @@ done
 echo "after: ${f}"
 ```
 
-```console
-$ bashq check --rule loop-variable-modified backup.sh
+```text
 backup.sh:3:3 warning f is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]
-
-✗ 1 issue: loop-variable-modified 1 (1 file, 0 functions)
-$ bash backup.sh
-item a
-item b
-after: b
 ```
 
-The body lost the file name: `a.txt` is no longer anywhere.
+The script prints `item a`, `item b`, then `after: b`. The body lost the
+file name: `a.txt` is no longer anywhere.
 
 ## How to fix it
 
@@ -43,7 +39,7 @@ Put the new value in another variable: `name=${f%.txt}`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 for f in a.txt b.txt; do
   name=${f%.txt}
@@ -51,20 +47,15 @@ for f in a.txt b.txt; do
 done
 ```
 
-```console
-$ bashq check --rule loop-variable-modified backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh
-item a from a.txt
-item b from b.txt
-```
+The body keeps both: it prints `item a from a.txt`, then
+`item b from b.txt`.
 
 ## What bashq reports
 
 Every assignment to the loop variable in the body counts: plain,
 arithmetic (`(( x++ ))`), `read x`, a nested `for x`, and a `local x`.
 
-```bash file=all.sh
+```bash
 #!/usr/bin/env bash
 g() {
   for x in 1 2; do
@@ -76,44 +67,18 @@ g() {
 }
 ```
 
-```console
-$ bashq check --rule loop-variable-modified all.sh
-all.sh:4:13 warning x is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]
-all.sh:5:8 warning x is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]
-all.sh:6:9 warning x is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]
-all.sh:7:11 warning x is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]
-
-✗ 4 issues: loop-variable-modified 4 (1 file, 1 function)
-```
-
-Each of them changes the item:
-
-```console
-$ for x in 5; do read -r x <<<"line"; echo "$x"; done
-line
-$ for x in 5; do (( x++ )); echo "$x"; done
-6
-$ for x in 5; do for x in a b; do :; done; echo "$x"; done
-b
-```
+Each of them is reported on the name it assigns, and each changes the
+item: `read -r x` puts the line read in `x`, `(( x++ ))` turns `5` into
+`6`, and a nested `for x in a b` leaves `b` in `x`.
 
 A `local x` in the loop is not a new variable for each iteration. The loop
 writes its first item into the global, which loses its value; `local f`
-then makes a local, and the loop writes its next items into that local:
+then makes a local, and the loop writes its next items into that local. In
+a function `g` that loops over `a.txt b.txt` with `local f=${f%.txt}`, `g`
+ends with `f` at `b`, and the global `f` holds `a.txt`.
 
-```console
-$ bash -c 'g() { for f in a.txt b.txt; do local f=${f%.txt}; done; echo "in g: $f"; }; f=global; g; echo "global: $f"'
-in g: b
-global: a.txt
-```
-
-And a bare `local x` empties the item the first time:
-
-```console
-$ bash -c 'g() { for f in a b; do local f; echo "[$f]"; done; }; g'
-[]
-[b]
-```
+And a bare `local x` empties the item the first time: looping over `a b`
+with `local f` in the body, the body sees an empty `f`, then `b`.
 
 ## What is not reported
 
@@ -122,7 +87,7 @@ $ bash -c 'g() { for f in a b; do local f; echo "[$f]"; done; }; g'
 - the counter of a C-style loop (`for ((i = 0; i < 3; i++))`), which is the
   loop's own.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 for f in a.txt b.txt; do
   ( f=x )
@@ -132,16 +97,8 @@ done
 for ((i = 0; i < 3; i++)); do echo "${i}"; done
 ```
 
-```console
-$ bashq check --rule loop-variable-modified kept.sh
-✓ No issues (1 file, 0 functions)
-$ bash kept.sh
-a.txt y
-b.txt y
-0
-1
-2
-```
+None of these is reported. The subshells leave the item: the script prints
+`a.txt y`, `b.txt y`, then the counter, `0`, `1`, `2`.
 
 ## Resources
 

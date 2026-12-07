@@ -71,6 +71,19 @@ SH
   assert "${STDOUT}" == "i=1"
 }
 
+test_bashq_counts_the_e_of_the_shebang_as_a_set_e() {
+  local script
+  script="$(proof::write shebang.sh <<'SH'
+#!/bin/bash -e
+total=1
+(( total - 1 ))
+echo "carried on"
+SH
+)"
+  proof::reports arithmetic-errexit "${script}"
+  assert "${STDOUT}" contains "shebang.sh:3:1 error this arithmetic command fails when its value is 0"
+}
+
 test_a_value_of_0_is_a_status_of_1() {
   capture bash -c 'i=0; (( i++ ))'
   assert "${STATUS}" == 1

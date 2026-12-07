@@ -16,7 +16,9 @@ returns.
 
 ### Noncompliant code example
 
-```bash file=counter.sh
+`counter.sh`:
+
+```bash
 #!/usr/bin/env bash
 count=0
 bump() { count=$(( count + 1 )); echo "bump sees ${count}"; }
@@ -30,19 +32,13 @@ run
 echo "after run: ${count}"
 ```
 
-```console
-$ bashq check --rule shadowed-variable counter.sh
+```text
 counter.sh:6:9 warning local count in run hides the global count that bump uses: rename one of them [shadowed-variable]
-
-✗ 1 issue: shadowed-variable 1 (1 file, 3 functions)
-$ bash counter.sh
-bump sees 11
-global count: 11
-after run: 0
 ```
 
-`bump` counted from `run`'s 10, not from the global 0, and after `run` the
-global count is still 0.
+The script prints `bump sees 11`, `global count: 11`, then
+`after run: 0`: `bump` counted from `run`'s 10, not from the global 0, and
+after `run` the global count is still 0.
 
 ## How to fix it
 
@@ -50,7 +46,7 @@ Rename the local, or pass the value as an argument.
 
 ### Compliant solution
 
-```bash file=counter.sh
+```bash
 #!/usr/bin/env bash
 count=0
 bump() { count=$(( count + 1 )); echo "bump sees ${count}"; }
@@ -64,14 +60,8 @@ run
 echo "after run: ${count}"
 ```
 
-```console
-$ bashq check --rule shadowed-variable counter.sh
-✓ No issues (1 file, 3 functions)
-$ bash counter.sh
-bump sees 1
-global count: 1
-after run: 1
-```
+`bump` now counts the global: the script prints `bump sees 1`,
+`global count: 1`, then `after run: 1`.
 
 ## What bashq reports
 
@@ -87,7 +77,7 @@ it local itself.
 - a local whose callees declare the name local themselves (`bump` below);
 - `declare -g`, which names the global and is not a local.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 count=0
 bump() { local count=1; echo "${count}"; }
@@ -96,18 +86,9 @@ reset() { declare -g count=0; bump; }
 run() { local count=10; bump; }
 ```
 
-```console
-$ bashq check --rule shadowed-variable kept.sh
-✓ No issues (1 file, 4 functions)
-```
-
-`declare -g` sets the global even under a caller's local:
-
-```console
-$ bash -c 'count=0; set_it() { declare -g count=5; }; run() { local count=1; set_it; echo "local: $count"; }; run; echo "global: $count"'
-local: 1
-global: 5
-```
+`declare -g` sets the global even under a caller's local: when `run`
+declares `local count=1` and calls a function that runs
+`declare -g count=5`, `run` still sees 1 and the global becomes 5.
 
 ## Resources
 

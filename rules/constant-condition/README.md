@@ -16,7 +16,9 @@ script looks as if it decides something, and does not.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+`backup.sh`:
+
+```bash
 #!/usr/bin/env bash
 name=$1
 if [[ -n name ]]; then echo "named"; fi
@@ -32,44 +34,14 @@ until true; do echo "until true"; break; done
 while (( 0 )); do echo "while 0"; break; done
 ```
 
-```console
-$ bashq check --rule constant-condition backup.sh
+```text
 backup.sh:3:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:4:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:5:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:6:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:7:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:8:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:9:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:10:4 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:11:7 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:12:7 warning this condition is made of literals: its answer never changes [constant-condition]
-backup.sh:13:7 warning this condition is made of literals: its answer never changes [constant-condition]
-
-✗ 11 issues: constant-condition 11 (1 file, 0 functions)
-$ bash backup.sh ""
-named
-yes
-one
-two
-true
-$ bash backup.sh backup
-named
-yes
-one
-two
-true
-$ name= yes= bash backup.sh 1
-named
-yes
-one
-two
-true
 ```
 
-Whatever the argument and the environment, the script prints the same
-lines, and the three loops never run. With no name given, it still says
-`named`.
+Whatever the argument and the environment (an empty name, `backup`, or
+`name` and `yes` set in the environment), the script prints the same lines,
+`named`, `yes`, `one`, `two` and `true`, and the three loops never run.
+With no name given, it still says `named`.
 
 ## How to fix it
 
@@ -78,19 +50,13 @@ branch and keep the code that always runs.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 name=$1
 if [[ -n $name ]]; then echo "named"; fi
 ```
 
-```console
-$ bashq check --rule constant-condition backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh ""
-$ bash backup.sh backup
-named
-```
+With an empty name it prints nothing; with `backup`, it prints `named`.
 
 ## What bashq reports
 
@@ -110,7 +76,7 @@ that never run (`while false`, `until true`, `while (( 0 ))`).
 - a literal next to an expansion (`[[ -n "$x " ]]`), always true too, which
   ShellCheck reports (SC2157).
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 x=$1
 while true; do break; done
@@ -121,44 +87,11 @@ if [ -d /tmp ]; then echo "tmp"; fi
 if [[ -n "$x " ]]; then echo "x"; fi
 ```
 
-```console
-$ bashq check --rule constant-condition kept.sh
-✓ No issues (1 file, 0 functions)
-```
-
-The endless loops do not end on their own, `timeout` stops them (status
-124):
-
-```console requires=timeout
-$ timeout 0.2 bash -c 'while true; do :; done'; echo "exit status: $?"
-exit status: 124
-$ timeout 0.2 bash -c 'until false; do :; done'; echo "exit status: $?"
-exit status: 124
-$ timeout 0.2 bash -c 'while (( 1 )); do :; done'; echo "exit status: $?"
-exit status: 124
-```
-
-A file test changes its answer with the disk:
-
-```console
-$ [ -d logs ]; echo "exit status: $?"
-exit status: 1
-$ mkdir logs && [ -d logs ]; echo "exit status: $?"
-exit status: 0
-```
-
-A literal next to an empty expansion is never empty, and ShellCheck says
-so:
-
-```console
-$ x=; [[ -n "$x " ]]; echo "exit status: $?"
-exit status: 0
-```
-
-```console requires=shellcheck
-$ shellcheck --format=gcc kept.sh | grep -o SC2157
-SC2157
-```
+None of these is reported. The endless loops do not end on their own:
+`timeout` stops them (status 124). A file test changes its answer with the
+disk: `[ -d logs ]` fails, then succeeds once `mkdir logs` has run. A
+literal next to an empty expansion is never empty (`x=; [[ -n "$x " ]]`
+succeeds), and ShellCheck reports it as SC2157.
 
 ## Resources
 

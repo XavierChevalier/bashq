@@ -66,3 +66,8 @@ test_a_conditional_guard_before_the_call_stops_it() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == $'try 3\ntry 2\ntry 1'
 }
+
+test_each_call_tries_again_with_the_next_number() {
+  capture bash -c 'ulimit -s 1024 && exec bash "$1"' _ "${BAD}"
+  assert "$(head -n 3 <<<"${STDOUT}")" == $'try 1\ntry 2\ntry 3'
+}

@@ -50,6 +50,14 @@ test_bashq_reports_the_literal_conditions() {
   proof::silent constant-condition "${FIXED}"
 }
 
+test_bashq_reports_each_literal_condition_at_its_place() {
+  proof::reports constant-condition "${BAD}"
+  local place
+  for place in 3:4 4:4 5:4 6:4 7:4 8:4 9:4 10:4 11:7 12:7 13:7; do
+    assert "${STDOUT}" contains "backup.sh:${place} warning this condition is made of literals"
+  done
+}
+
 test_bashq_leaves_endless_loops_boolean_words_file_tests_and_expansions() {
   proof::silent constant-condition "${NOT_REPORTED}"
 }

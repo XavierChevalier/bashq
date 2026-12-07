@@ -61,7 +61,7 @@ rm -r "$dir"
 SH
 )"
   proof::reports missing-double-dash "${script}"
-  assert "${STDOUT}" contains "more.sh:2:6 warning grep takes the pattern from an expansion"
+  assert "${STDOUT}" contains "more.sh:2:6 warning grep takes the pattern from an expansion: a value starting with - is read as an option; put -- before it [missing-double-dash]"
   assert "${STDOUT}" contains "more.sh:4:4 warning rm takes a file"
   assert "${STDOUT}" contains "more.sh:6:7 warning rm takes a file"
 }

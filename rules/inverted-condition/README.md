@@ -18,7 +18,9 @@ success, and the branch meant for large numbers runs.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+`backup.sh`:
+
+```bash
 #!/usr/bin/env bash
 n=$1
 if ! [[ $n -le 3 ]]; then echo "more than 3"; fi
@@ -27,37 +29,9 @@ if ! (( n < 3 )); then echo "not below 3"; fi
 if ! [[ $1 != b ]]; then echo "b"; fi
 ```
 
-```console
-$ bashq check --rule inverted-condition backup.sh
-backup.sh:3:4 note negated comparison: use -gt instead of the ! [inverted-condition]
-backup.sh:4:7 note negated comparison: use -ge instead of the ! [inverted-condition]
-backup.sh:5:4 note negated comparison: use >= instead of the ! [inverted-condition]
-backup.sh:6:4 note negated comparison: use == instead of the ! [inverted-condition]
-
-✗ 4 issues: inverted-condition 4 (1 file, 0 functions)
-$ bash backup.sh 4
-more than 3
-3 or more
-not below 3
-$ bash backup.sh 1.5 2>/dev/null
-more than 3
-3 or more
-not below 3
-$ for v in -1 0 2 3 4 10 a b "" x; do echo "[$v] $(bash backup.sh "$v" | paste -sd,)"; done
-[-1]
-[0]
-[2]
-[3] 3 or more,not below 3
-[4] more than 3,3 or more,not below 3
-[10] more than 3,3 or more,not below 3
-[a]
-[b] b
-[]
-[x]
-```
-
-`1.5` is not more than 3, yet all three branches ran: each comparison
-failed with an error, and its `!` made the failure a success.
+Run with `4`, the script prints its three lines for large numbers. Run with
+`1.5`, it prints them too, though `1.5` is not more than 3: each comparison
+fails with an error, and its `!` makes the failure a success.
 
 ## How to fix it
 
@@ -65,7 +39,7 @@ Use the opposite operator and drop the `!`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 n=$1
 if [[ $n -gt 3 ]]; then echo "more than 3"; fi
@@ -74,32 +48,9 @@ if (( n >= 3 )); then echo "not below 3"; fi
 if [[ $1 == b ]]; then echo "b"; fi
 ```
 
-```console
-$ bashq check --rule inverted-condition backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh 4
-more than 3
-3 or more
-not below 3
-$ bash backup.sh 1.5 2>/dev/null
-```
-
 On `1.5`, every comparison now fails and no branch runs. On numbers and
-strings, the fixed script answers as the old one did, line for line:
-
-```console
-$ for v in -1 0 2 3 4 10 a b "" x; do echo "[$v] $(bash backup.sh "$v" | paste -sd,)"; done
-[-1]
-[0]
-[2]
-[3] 3 or more,not below 3
-[4] more than 3,3 or more,not below 3
-[10] more than 3,3 or more,not below 3
-[a]
-[b] b
-[]
-[x]
-```
+strings (`-1`, `0`, `2`, `3`, `4`, `10`, `a`, `b`, `x`, the empty string),
+the fixed script answers as the old one did, line for line.
 
 ## What bashq reports
 
@@ -107,45 +58,31 @@ A comparison negated as a whole: `! [[ … ]]`, `! (( … ))`, `[[ ! … ]]`
 (also around parentheses, `[[ ! ( … ) ]]`) or `(( !( … ) ))`, whose operator
 has an opposite: `-eq`/`-ne`, `-lt`/`-ge`, `-le`/`-gt`, and `==` (or `=`)/`!=`
 in `[[ ]]`; `==`/`!=`, `<`/`>=`, `<=`/`>` in `(( ))`. The finding is on the
-`!` and names the operator to use.
+`!` and names the operator to use:
 
-On a value that is not a number, the comparison fails with an error, the
-`!` makes it a success, and the opposite operator fails:
-
-```console
-$ bash -c '! [[ $1 -lt 3 ]]' _ 1.5 2>&1 | grep -c "syntax error"
-1
-$ bash -c '! [[ $1 -lt 3 ]]' _ 1.5 2>/dev/null; echo "exit status: $?"
-exit status: 0
-$ bash -c '[[ $1 -ge 3 ]]' _ 1.5 2>/dev/null; echo "exit status: $?"
-exit status: 1
-$ bash -c '! (( $1 < 3 ))' _ 1.5 2>/dev/null; echo "exit status: $?"
-exit status: 0
-$ bash -c '(( $1 >= 3 ))' _ 1.5 2>/dev/null; echo "exit status: $?"
-exit status: 1
+```text
+backup.sh:3:4 note negated comparison: use -gt instead of the ! [inverted-condition]
 ```
+
+On a value that is not a number, the comparison fails with a syntax error,
+the `!` makes it a success (status 0), and the opposite operator fails
+(status 1), in `[[ ]]` as in `(( ))`.
 
 ## What is not reported
 
 - negated file tests (`! [[ -f $f ]]`): there is no opposite operator;
 - negated `&&` and `||` inside `[[ ]]`;
-- string `<` and `>` in `[[ ]]`: `[[ a >= b ]]` does not parse;
+- string `<` and `>` in `[[ ]]`: `[[ a >= b ]]` does not parse, bash
+  exits with status 2;
 - negated commands (`! grep -q x -- "$f"`).
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 f=$1
 if ! [[ -f $f ]]; then echo "no file"; fi
 if ! [[ $f == a && $f == b ]]; then echo "not both"; fi
 if ! [[ $f < b ]]; then echo "not before b"; fi
 if ! grep -q x -- "$f"; then echo "no x"; fi
-```
-
-```console
-$ bashq check --rule inverted-condition kept.sh
-✓ No issues (1 file, 0 functions)
-$ bash -c '[[ a >= b ]]' 2>/dev/null; echo "exit status: $?"
-exit status: 2
 ```
 
 ## Resources

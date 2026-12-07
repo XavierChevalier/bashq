@@ -16,7 +16,9 @@ longer on spaces.
 
 ### Noncompliant code example
 
-```bash file=import.sh
+`import.sh`:
+
+```bash
 #!/usr/bin/env bash
 list="a b,c"
 parse() {
@@ -32,20 +34,12 @@ read -r one two <<<"1 2"
 echo "one=${one}"
 ```
 
-```console
-$ bashq check --rule ifs-not-restored import.sh
+```text
 import.sh:6:3 warning IFS is changed for everything that follows: use local IFS, a prefix (IFS=, read …), or restore it [ifs-not-restored]
-
-✗ 1 issue: ifs-not-restored 1 (1 file, 1 function)
-$ bash import.sh
-parse x,y z
-first=x
-[a b]
-[c]
-one=1 2
 ```
 
-After `parse`, the loop splits `a b,c` on the comma, not on the space, and
+`parse` reads `x` as the first field, as meant. But after it, the loop
+splits `a b,c` on the comma, not on the space, into `a b` and `c`, and
 `read` puts `1 2` whole in `one`.
 
 ## How to fix it
@@ -56,7 +50,7 @@ restore it.
 
 ### Compliant solution
 
-```bash file=import.sh
+```bash
 #!/usr/bin/env bash
 list="a b,c"
 parse() {
@@ -72,16 +66,8 @@ read -r one two <<<"1 2"
 echo "one=${one}"
 ```
 
-```console
-$ bashq check --rule ifs-not-restored import.sh
-✓ No issues (1 file, 1 function)
-$ bash import.sh
-parse x,y z
-first=x
-[a]
-[b,c]
-one=1
-```
+`parse` still reads `x`, and the rest of the script splits on the space
+again: the loop prints `a` and `b,c`, and `one` gets `1`.
 
 ## What bashq reports
 
@@ -92,16 +78,8 @@ assignment of a saved value (`IFS=$old_ifs`), of the default
 (`IFS=$' \t\n'`), or `unset IFS`, after the change.
 
 Each of the three restores brings back the default splitting, on space, tab
-and newline, here into three words:
-
-```console
-$ bash -c 'old_ifs=$IFS; IFS=,; IFS=$old_ifs; set -- $1; echo "$#"' _ $'a b\tc,d'
-3
-$ bash -c 'IFS=,; IFS=$'"'"' \t\n'"'"'; set -- $1; echo "$#"' _ $'a b\tc,d'
-3
-$ bash -c 'IFS=,; unset IFS; set -- $1; echo "$#"' _ $'a b\tc,d'
-3
-```
+and newline: after it, `a b`, a tab and `c,d` split into three words,
+`a`, `b` and `c,d`.
 
 ## What is not reported
 
@@ -111,7 +89,7 @@ $ bash -c 'IFS=,; unset IFS; set -- $1; echo "$#"' _ $'a b\tc,d'
 - the strict mode's `IFS=$'\n\t'` at the top level, set for the whole
   script on purpose.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 list="a b,c"
 IFS=, read -r first rest <<<"x,y z"
@@ -127,29 +105,17 @@ unset IFS
 for w in $list; do echo "[${w}]"; done
 ```
 
-```bash file=strict.sh
+```bash
 #!/usr/bin/env bash
 set -euo pipefail
 IFS=$'\n\t'
 ```
 
-```console
-$ bashq check --rule ifs-not-restored kept.sh strict.sh
-✓ No issues (2 files, 0 functions)
-$ bash kept.sh
-x
-[a]
-[b,c]
-```
+None of these is reported. The first script prints `x`, then `[a]` and
+`[b,c]`: the loop at its end splits on the space again.
 
-The loop at the end of `kept.sh` splits on the space again. A prefix leaves
-`IFS` as it was:
-
-```console
-$ bash -c 'IFS=, read -r a b <<<"1,2"; echo "$a"; printf "%q\n" "$IFS"'
-1
-$' \t\n'
-```
+A prefix leaves `IFS` as it was: after `IFS=, read -r a b <<<"1,2"`, `a`
+is `1` and `IFS` is still `$' \t\n'`.
 
 ## Resources
 

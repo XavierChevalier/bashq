@@ -24,6 +24,18 @@ for f in a.txt b.txt; do
 done
 SH
 )"
+  ALL="$(proof::write all.sh <<'SH'
+#!/usr/bin/env bash
+g() {
+  for x in 1 2; do
+    read -r x
+    (( x++ ))
+    for x in a; do :; done
+    local x=0
+  done
+}
+SH
+)"
   NOT_REPORTED="$(proof::write kept.sh <<'SH'
 #!/usr/bin/env bash
 for f in a.txt b.txt; do
@@ -43,21 +55,16 @@ test_bashq_reports_the_assignment_to_the_loop_variable() {
 }
 
 test_bashq_reports_read_arithmetic_a_nested_for_and_a_local() {
-  local script
-  script="$(proof::write all.sh <<'SH'
-#!/usr/bin/env bash
-g() {
-  for x in 1 2; do
-    read -r x
-    (( x++ ))
-    for x in a; do :; done
-    local x=0
-  done
-}
-SH
-)"
-  proof::reports loop-variable-modified "${script}"
+  proof::reports loop-variable-modified "${ALL}"
   assert "$(grep -c '\[loop-variable-modified\]' <<<"${STDOUT}")" == 4
+}
+
+test_bashq_reports_each_assignment_on_the_name_it_assigns() {
+  local place
+  proof::reports loop-variable-modified "${ALL}"
+  for place in 4:13 5:8 6:9 7:11; do
+    assert "${STDOUT}" contains "all.sh:${place} warning x is the loop variable and is assigned in the loop: use another variable [loop-variable-modified]"
+  done
 }
 
 test_bashq_leaves_subshells_and_the_counter_of_a_c_style_loop() {
