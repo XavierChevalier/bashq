@@ -67,6 +67,8 @@ for k in sys.argv[1:]:
     v = r[k] if k == "Cmd" else r["HostConfig"].get(k)
     if k == "CapAdd":  # recent clients add CAP_
         v = [c.removeprefix("CAP_") for c in v or []]
+    if isinstance(v, list) and k != "Cmd":  # the client lists them in any order
+        v = sorted(v)
     print(f"{k}: {json.dumps(v)}")
 PY
 asked() { python3 -I asked.py "$@"; }
@@ -187,7 +189,7 @@ The command line asks the daemon for each of them:
 
 ```console requires=docker,python3
 $ docker create -v /var/run/docker.sock:/var/run/docker.sock -v /:/host img >/dev/null 2>&1; asked Binds
-Binds: ["/var/run/docker.sock:/var/run/docker.sock", "/:/host"]
+Binds: ["/:/host", "/var/run/docker.sock:/var/run/docker.sock"]
 $ docker create --network host --ipc=host --uts=host --userns=host --cap-add=SYS_ADMIN \
 >   --security-opt seccomp=unconfined img >/dev/null 2>&1
 $ asked NetworkMode IpcMode UTSMode UsernsMode CapAdd SecurityOpt
