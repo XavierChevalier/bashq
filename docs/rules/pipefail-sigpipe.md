@@ -57,6 +57,14 @@ $ bash -o pipefail -c 'echo "fix: the crash" | grep -q fix; echo "status: $?"'
 status: 0
 ```
 
+A short output written in pieces fails when a piece comes after the reader
+stopped:
+
+```console
+$ bash -o pipefail -c '{ echo fix; sleep 0.2; echo more; } | grep -q fix; echo "status: $?"'
+status: 141
+```
+
 ## How to fix it
 
 Let the reader read to the end, with the forms of the table below, or test
@@ -92,14 +100,28 @@ A writer that never ends (`yes`, `tail -f`, `journalctl -f`,
 only stops by SIGPIPE, and reading to the end would hang: the message
 then asks to ignore its status on purpose.
 
-```bash
+```bash file=password.sh
+#!/usr/bin/env bash
+set -euo pipefail
 password=$({ tr -dc 'A-Za-z0-9' </dev/urandom || true; } | head -c 32)
+echo "${#password} characters"
 ```
 
 ```console
-$ bash -o pipefail -c 'password=$({ tr -dc "A-Za-z0-9" </dev/urandom || true; } | head -c 32); echo "${#password} characters, status: $?"'
-32 characters, status: 0
+$ bash -o pipefail -c 'yes | head -n 1'; echo "status: $?"
+y
+status: 141
+$ timeout 0.5 bash -c 'yes | sed -n 1p'; echo "status: $?"
+status: 124
+$ bashq check --rule pipefail-sigpipe password.sh
+✓ No issues (1 file, 0 functions)
+$ bash password.sh; echo "exit status: $?"
+32 characters
+exit status: 0
 ```
+
+Read to the end, `yes` would never end: `timeout` stops it, with status
+124.
 
 ## What bashq reports
 
@@ -125,6 +147,127 @@ keeps the rightmost failure, theirs. A reader that takes a file
 another mistake, not this one. A `while read` loop with a `break` stops
 early too, but bashq does not follow loops.
 
+Each row of the table, run: `pipe` writes a `pipefail` script that tests
+`seq 100000 | reader` in an `if`, and prints the status of the pipeline,
+then what bashq says of the script. The reader writes into a pipe, as in
+the script: GNU `grep` reads its whole input when it writes to
+`/dev/null`.
+
+```bash file=stop-early.txt
+grep -q 1
+grep --quiet 1
+grep --silent 1
+grep -qE 1
+grep 1 -q
+grep -m 2 1
+grep --max-count 2 1
+head -n 1
+head -1
+head
+head -n 3
+head -c 5
+sed 5q
+sed -n '1p;q'
+sed '/^5$/q'
+awk 'NR == 1 { print; exit }'
+awk 'BEGIN { exit }'
+```
+
+```bash file=to-the-end.txt
+grep 1 >/dev/null
+grep -c 1
+grep -E 1 >/dev/null
+grep 1 | sed -n 1,2p
+sed -n 1p
+sed -n 1,10p
+awk 'NR <= 3'
+{ head -c 5; cat >/dev/null; }
+sed -n 1,5p
+sed -n '1,/^5$/p'
+awk 'NR == 1'
+awk '/1/ && !n++'
+grep 1
+wc -l
+sort
+tail -n 1
+cut -c 1
+sed -n '$p'
+sed '$q'
+awk 'END { exit }'
+head -n -5
+awk '{ exit 1 }'
+sed q1
+cmp -s - /dev/null
+```
+
+```console
+$ pipe() {
+>   printf '%s\n' '#!/usr/bin/env bash' 'set -o pipefail' \
+>     "if seq 100000 | $1; then echo passed; fi" >pipe.sh
+>   local verdict=silent
+>   bashq check --rule pipefail-sigpipe pipe.sh >/dev/null || verdict=reported
+>   local out status
+>   out=$(bash -o pipefail -c "seq 100000 | $1" 2>/dev/null); status=$?
+>   printf '%-3s %-9s %s\n' "$status" "$verdict" "$1"
+> }
+$ while IFS= read -r reader; do pipe "$reader"; done <stop-early.txt
+141 reported  grep -q 1
+141 reported  grep --quiet 1
+141 reported  grep --silent 1
+141 reported  grep -qE 1
+141 reported  grep 1 -q
+141 reported  grep -m 2 1
+141 reported  grep --max-count 2 1
+141 reported  head -n 1
+141 reported  head -1
+141 reported  head
+141 reported  head -n 3
+141 reported  head -c 5
+141 reported  sed 5q
+141 reported  sed -n '1p;q'
+141 reported  sed '/^5$/q'
+141 reported  awk 'NR == 1 { print; exit }'
+141 reported  awk 'BEGIN { exit }'
+$ while IFS= read -r reader; do pipe "$reader"; done <to-the-end.txt
+0   silent    grep 1 >/dev/null
+0   silent    grep -c 1
+0   silent    grep -E 1 >/dev/null
+0   silent    grep 1 | sed -n 1,2p
+0   silent    sed -n 1p
+0   silent    sed -n 1,10p
+0   silent    awk 'NR <= 3'
+0   silent    { head -c 5; cat >/dev/null; }
+0   silent    sed -n 1,5p
+0   silent    sed -n '1,/^5$/p'
+0   silent    awk 'NR == 1'
+0   silent    awk '/1/ && !n++'
+0   silent    grep 1
+0   silent    wc -l
+0   silent    sort
+0   silent    tail -n 1
+0   silent    cut -c 1
+0   silent    sed -n '$p'
+0   silent    sed '$q'
+0   silent    awk 'END { exit }'
+0   silent    head -n -5
+1   silent    awk '{ exit 1 }'
+1   silent    sed q1
+1   silent    cmp -s - /dev/null
+```
+
+The readers that fail when they stop end the pipeline with their own
+status, 1: `pipefail` keeps the rightmost failure. `head -n -5` reads to
+the end with GNU and uutils `head`; BSD `head` refuses it.
+
+`read` with `lastpipe` stops after one line too:
+
+```console
+$ bash -c 'set -o pipefail; shopt -s lastpipe; seq 100000 | read -r line; echo "$? $line"'
+141 1
+$ bash -c 'set -o pipefail; line=$(seq 100000 | sed -n 1p); echo "$? $line"'
+0 1
+```
+
 ### The writer
 
  bashq cannot know how much a command writes, so any
@@ -149,6 +292,41 @@ write a lot, except those that write little:
 - a writer whose output goes elsewhere (`make >build.log | …`), and a
   writer that ignores its status on purpose: `{ yes || true; } | head`.
 
+```bash file=writers.txt
+echo usr | grep -q usr
+printf '%s\n' a b | head -n 1
+uname | grep -q .
+seq 100000 | tail -n 20 | grep -q 9
+echo "$PATH" | tr ':' '\n' | grep -qx /usr/bin
+seq 100000 >/dev/null | head -n 1
+{ yes || true; } | head -n 1
+```
+
+```console
+$ while IFS= read -r pipeline; do
+>   printf '%s\n' '#!/usr/bin/env bash' 'set -o pipefail' "if $pipeline; then :; fi" >writer.sh
+>   bashq check --rule pipefail-sigpipe writer.sh >/dev/null && verdict=silent || verdict=reported
+>   out=$(bash -o pipefail -c "$pipeline" 2>/dev/null); status=$?
+>   printf '%-3s %-9s %s\n' "$status" "$verdict" "$pipeline"
+> done <writers.txt
+0   silent    echo usr | grep -q usr
+0   silent    printf '%s\n' a b | head -n 1
+0   silent    uname | grep -q .
+0   silent    seq 100000 | tail -n 20 | grep -q 9
+0   silent    echo "$PATH" | tr ':' '\n' | grep -qx /usr/bin
+0   silent    seq 100000 >/dev/null | head -n 1
+0   silent    { yes || true; } | head -n 1
+```
+
+A variable larger than the pipe fails like a command; a here-string passes:
+
+```console
+$ bash -o pipefail -c 'big=$(seq 100000); echo "$big" | grep -q 1'; echo "status: $?"
+status: 141
+$ bash -o pipefail -c 'big=$(seq 100000); grep -q 1 <<<"$big"'; echo "status: $?"
+status: 0
+```
+
 ### Where the status counts
 
  The pipeline is reported only where its
@@ -163,7 +341,77 @@ return their own status; a `$( … )` in an argument
 that is not the last command of its `$( … )`; a statement in a script
 without `set -e`; a pipeline in the background.
 
+```bash file=last.sh
+#!/usr/bin/env bash
+set -o pipefail
+seq 100000 | head -n 1
+```
+
+```console
+$ bashq check --rule pipefail-sigpipe last.sh
+last.sh:3:14 warning head stops reading after its first lines: seq gets SIGPIPE when its output is long, and pipefail fails the pipeline; use sed -n 1p, which reads to the end [pipefail-sigpipe]
+
+✗ 1 issue: pipefail-sigpipe 1 (1 file, 0 functions)
+$ bash last.sh; echo "exit status: $?"
+1
+exit status: 141
+```
+
+The statuses nobody reads do not stop a `set -e` script, and a statement
+does not stop a script without `set -e`:
+
+```bash file=ignored.sh
+#!/usr/bin/env bash
+set -euo pipefail
+seq 100000 | grep -q 1 || true
+f() { local first=$(seq 100000 | head -n 1); echo "local: ${first}"; }
+f
+echo "argument: $(seq 100000 | head -n 1)"
+x=$(seq 100000 | head -n 1; echo last)
+echo "not last: ${x}"
+seq 100000 | head -n 1 >/dev/null &
+wait
+echo "end"
+```
+
+```bash file=no-e.sh
+#!/usr/bin/env bash
+set -o pipefail
+seq 100000 | head -n 1 >/dev/null
+echo "end"
+```
+
+```console
+$ bashq check --rule pipefail-sigpipe ignored.sh no-e.sh
+✓ No issues (2 files, 1 function)
+$ bash ignored.sh; echo "exit status: $?"
+local: 1
+argument: 1
+not last: 1
+last
+end
+exit status: 0
+$ bash no-e.sh; echo "exit status: $?"
+end
+exit status: 0
+```
+
 `pipefail` is on when the shebang or a `set` at the top level of the file
 turns it on, as for [`strict-mode`](strict-mode.md); a `set +o pipefail`
 above the pipeline, in its function or at the top level, turns it off
 again. A library that sets nothing is not checked.
+
+```bash file=off.sh
+#!/usr/bin/env bash
+set -eo pipefail
+set +o pipefail
+if seq 100000 | grep -q 1; then echo "found"; fi
+```
+
+```console
+$ bashq check --rule pipefail-sigpipe off.sh
+✓ No issues (1 file, 0 functions)
+$ bash off.sh; echo "exit status: $?"
+found
+exit status: 0
+```
