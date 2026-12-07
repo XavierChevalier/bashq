@@ -166,13 +166,13 @@ forms.sh:10:6 error a URL with a password puts a secret on the command line, whe
 ✗ 10 issues: secret-on-command-line 10 (1 file, 0 functions)
 ```
 
-`curl -u` blanks the password in its own arguments once started, so `ps`
-no longer shows it (the spaces it leaves are squeezed here); the arguments it was started with, which `strace` (or
-auditd) records, hold it:
+`curl -u` hides the password in its own arguments once started, so `ps`
+no longer shows it (blanked or starred, depending on the curl build); the
+arguments it was started with, which `strace` (or auditd) records, hold it:
 
 ```console requires=python3,curl,ps,pgrep
-$ seen curl -fsS -u "deploy:${API_TOKEN}" "${API}/releases" | sed -n '1s/  */ /gp'
-curl -fsS -u http://127.0.0.1:…/releases
+$ seen curl -fsS -u "deploy:${API_TOKEN}" "${API}/releases" | awk -v t="${API_TOKEN}" '/releases/ { print (index($0, t) ? "token visible" : "token hidden") }'
+token hidden
 ```
 
 ```console requires=curl,strace

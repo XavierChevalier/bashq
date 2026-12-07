@@ -85,12 +85,12 @@ built
 $ bash release.sh "${PWD}/app; touch ${PWD}/injected"; ls injected
 building …/app; touch …/injected on build.example.com
 injected
-$ bash release.sh "${PWD}/my app" 2>/dev/null; echo "exit status: $?"; ls "my app"
+$ bash release.sh "${PWD}/my app" 2>/dev/null || echo "failed"; ls "my app"
 building …/my app on build.example.com
-exit status: 1
-$ bash release.sh "${PWD}/it's" 2>/dev/null; echo "exit status: $?"; ls "it's"
+failed
+$ bash release.sh "${PWD}/it's" 2>/dev/null || echo "failed"; ls "it's"
 building …/it's on build.example.com
-exit status: 2
+failed
 ```
 
 ## How to fix it
