@@ -59,6 +59,11 @@ read-without-ifs                on     -     while read without IFS= trims the l
 error-to-stdout                 on     -     an error message is written to standard output
 ifs-not-restored                on     -     IFS is changed for the whole script
 curl-without-fail               on     -     curl without --fail: an HTTP error passes
+exit-status-lost                on     -     an exit or return after a failure reports success: exit with no status, exit 0
+short-circuit-at-end            on     -     a function ends with test && command: it fails when the test is false
+exit-in-subshell                on     -     exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell
+readonly-in-function            on     -     readonly in a function makes a global constant: the second call fails
+function-shadows-builtin        on     -     a function is named like a builtin or a keyword: test, cd, echo
 network-timeout                 on     -     a network command has no timeout
 tmp-without-cleanup             on     -     a temporary file with no trap to remove it
 background-not-waited           on     -     a command runs in the background and is never waited for
@@ -70,6 +75,19 @@ missing-arg-check               on     -     a function reads $1 without checkin
 bash-version                    on     -     a feature newer than the bash version targeted
 missing-usage                   on     -     a script takes arguments and has no usage
 retry-without-backoff           on     -     a retry loop waits the same time between tries
+trap-overwritten                on     -     a trap replaces an earlier trap on the same signal: the first never runs
+signal-trap-without-exit        on     -     an INT or TERM trap does not exit: the script goes on after Ctrl-C
+exit-trap-status                on     -     an EXIT trap exits with a status of its own: the script's failure is lost
+err-trap-without-errtrace       on     -     trap … ERR without set -E: it does not fire in functions
+pipefail-sigpipe                on     -     under pipefail, grep -q or head stops reading and fails the pipeline
+polling-without-timeout         on     -     a loop waits for a condition with no count and no deadline
+getopts-optind                  on     -     getopts in a function without local OPTIND: the next call parses nothing
+getopts-without-shift           on     -     the operands are read after getopts without shift $((OPTIND - 1))
+option-not-restored             on     -     a function changes set or shopt options for its callers
+interactive-command             on     -     a command waits for an answer or a terminal: apt-get without -y, docker -it
+undefined-function              on     -     a function is called that no file defines
+source-not-found                on     -     a file sourced from the script's directory does not exist
+dollar-zero-path                on     -     the script's directory taken from $0, wrong when the file is sourced
 tls-verification-disabled       on     -     TLS certificates are not checked: curl -k, wget --no-check-certificate
 host-key-verification-disabled  on     -     SSH host keys are not checked: StrictHostKeyChecking=no
 clear-text-protocol             on     -     a download or clone over http, ftp or telnet
@@ -93,6 +111,8 @@ docker-privileged               on     -     a container with root access to the
 hardcoded-ip                    on     -     an IP address written in the code
 hardcoded-uri                   on     -     the same URL written twice in a file: make it a constant
 sudo-in-script                  on     -     sudo in the middle of a script
+arithmetic-injection            on     -     an argument evaluated as arithmetic unchecked: a[$(cmd)] runs cmd
+download-without-checksum       on     -     a downloaded file is run or installed without a checksum or signature check
 variable-naming                 on     -     a local variable name does not follow the naming convention
 constant-naming                 on     -     a readonly or exported name does not follow the naming convention
 missing-readonly                on     -     a global assigned once and never changed is not readonly

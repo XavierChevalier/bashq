@@ -16,7 +16,7 @@ SonarQube, for the language SonarQube's free edition does not analyse.
   scripts, whatever their indentation, quoting style or comments.
 - **Gate** with `bashq check`. It applies thresholds, merges in ShellCheck's
   findings, and fails on new issues only: a baseline keeps today's debt, and
-  that baseline can only shrink. Beyond the measures, [122 rules](docs/rules.md)
+  that baseline can only shrink. Beyond the measures, [142 rules](docs/rules.md)
   check what ShellCheck does not: dead and duplicated functions across
   files, identical branches, variables that leak out of functions, `(( ))`
   that stops a `set -e` script, network calls with no timeout, scripts

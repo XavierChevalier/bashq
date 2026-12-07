@@ -74,6 +74,11 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`error-to-stdout`](#error-to-stdout) | on | an error message is written to standard output |
 | [`ifs-not-restored`](#ifs-not-restored) | on | IFS is changed for the whole script |
 | [`curl-without-fail`](#curl-without-fail) | on | curl without --fail: an HTTP error passes |
+| [`exit-status-lost`](#exit-status-lost) | on, error | an exit or return after a failure reports success: exit with no status, exit 0 |
+| [`short-circuit-at-end`](#short-circuit-at-end) | on | a function ends with test && command: it fails when the test is false |
+| [`exit-in-subshell`](#exit-in-subshell) | on | exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell |
+| [`readonly-in-function`](#readonly-in-function) | on | readonly in a function makes a global constant: the second call fails |
+| [`function-shadows-builtin`](#function-shadows-builtin) | on | a function is named like a builtin or a keyword: test, cd, echo |
 | **Reliability** | | |
 | [`network-timeout`](#network-timeout) | on | a network command has no timeout |
 | [`tmp-without-cleanup`](#tmp-without-cleanup) | on | a temporary file with no trap to remove it |
@@ -86,6 +91,19 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`bash-version`](#bash-version) | on, target 3.2 | a feature newer than the bash version targeted |
 | [`missing-usage`](#missing-usage) | on | a script takes arguments and has no usage |
 | [`retry-without-backoff`](#retry-without-backoff) | on, note | a retry loop waits the same time between tries |
+| [`trap-overwritten`](#trap-overwritten) | on | a trap replaces an earlier trap on the same signal: the first never runs |
+| [`signal-trap-without-exit`](#signal-trap-without-exit) | on | an INT or TERM trap does not exit: the script goes on after Ctrl-C |
+| [`exit-trap-status`](#exit-trap-status) | on | an EXIT trap exits with a status of its own: the script's failure is lost |
+| [`err-trap-without-errtrace`](#err-trap-without-errtrace) | on | trap … ERR without set -E: it does not fire in functions |
+| [`pipefail-sigpipe`](#pipefail-sigpipe) | on | under pipefail, grep -q or head stops reading and fails the pipeline |
+| [`polling-without-timeout`](#polling-without-timeout) | on | a loop waits for a condition with no count and no deadline |
+| [`getopts-optind`](#getopts-optind) | on | getopts in a function without local OPTIND: the next call parses nothing |
+| [`getopts-without-shift`](#getopts-without-shift) | on | the operands are read after getopts without shift $((OPTIND - 1)) |
+| [`option-not-restored`](#option-not-restored) | on | a function changes set or shopt options for its callers |
+| [`interactive-command`](#interactive-command) | on | a command waits for an answer or a terminal: apt-get without -y, docker -it |
+| [`undefined-function`](#undefined-function) | on | a function is called that no file defines |
+| [`source-not-found`](#source-not-found) | on | a file sourced from the script's directory does not exist |
+| [`dollar-zero-path`](#dollar-zero-path) | on | the script's directory taken from $0, wrong when the file is sourced |
 | **Security: network, secrets, host and packages** | | |
 | [`tls-verification-disabled`](#tls-verification-disabled) | on, error | TLS certificates are not checked: curl -k, wget --no-check-certificate |
 | [`host-key-verification-disabled`](#host-key-verification-disabled) | on, error | SSH host keys are not checked: StrictHostKeyChecking=no |
@@ -110,6 +128,8 @@ settings in force (defaults, then [`.bashq.yaml`](configuration.md)).
 | [`hardcoded-ip`](#hardcoded-ip) | on | an IP address written in the code |
 | [`hardcoded-uri`](#hardcoded-uri) | on, note | the same URL written twice in a file: make it a constant |
 | [`sudo-in-script`](#sudo-in-script) | on | sudo in the middle of a script |
+| [`arithmetic-injection`](#arithmetic-injection) | on | an argument evaluated as arithmetic unchecked: a[$(cmd)] runs cmd |
+| [`download-without-checksum`](#download-without-checksum) | on | a downloaded file is run or installed without a checksum or signature check |
 | **Style and conventions** | | |
 | [`variable-naming`](#variable-naming) | on, pattern | a local variable name does not follow the naming convention |
 | [`constant-naming`](#constant-naming) | on, pattern | a readonly or exported name does not follow the naming convention |
@@ -1367,6 +1387,26 @@ the terminal.
 
 **Fix it.** `curl -fsSL "$url" -o app.tgz`.
 
+## exit-status-lost
+
+STUB(exit-status-lost): an exit or return after a failure reports success: exit with no status, exit 0.
+
+## short-circuit-at-end
+
+STUB(short-circuit-at-end): a function ends with test && command: it fails when the test is false.
+
+## exit-in-subshell
+
+STUB(exit-in-subshell): exit or return in a pipeline, ( … ) or $( … ) only leaves the subshell.
+
+## readonly-in-function
+
+STUB(readonly-in-function): readonly in a function makes a global constant: the second call fails.
+
+## function-shadows-builtin
+
+STUB(function-shadows-builtin): a function is named like a builtin or a keyword: test, cd, echo.
+
 ## network-timeout
 
 A network command has no timeout. The day the other end stops answering, a
@@ -1643,6 +1683,58 @@ for attempt in 1 2 3 4 5; do
   sleep $((2 ** attempt))
 done
 ```
+
+## trap-overwritten
+
+STUB(trap-overwritten): a trap replaces an earlier trap on the same signal: the first never runs.
+
+## signal-trap-without-exit
+
+STUB(signal-trap-without-exit): an INT or TERM trap does not exit: the script goes on after Ctrl-C.
+
+## exit-trap-status
+
+STUB(exit-trap-status): an EXIT trap exits with a status of its own: the script's failure is lost.
+
+## err-trap-without-errtrace
+
+STUB(err-trap-without-errtrace): trap … ERR without set -E: it does not fire in functions.
+
+## pipefail-sigpipe
+
+STUB(pipefail-sigpipe): under pipefail, grep -q or head stops reading and fails the pipeline.
+
+## polling-without-timeout
+
+STUB(polling-without-timeout): a loop waits for a condition with no count and no deadline.
+
+## getopts-optind
+
+STUB(getopts-optind): getopts in a function without local OPTIND: the next call parses nothing.
+
+## getopts-without-shift
+
+STUB(getopts-without-shift): the operands are read after getopts without shift $((OPTIND - 1)).
+
+## option-not-restored
+
+STUB(option-not-restored): a function changes set or shopt options for its callers.
+
+## interactive-command
+
+STUB(interactive-command): a command waits for an answer or a terminal: apt-get without -y, docker -it.
+
+## undefined-function
+
+STUB(undefined-function): a function is called that no file defines.
+
+## source-not-found
+
+STUB(source-not-found): a file sourced from the script's directory does not exist.
+
+## dollar-zero-path
+
+STUB(dollar-zero-path): the script's directory taken from $0, wrong when the file is sourced.
 
 ## tls-verification-disabled
 
@@ -2247,6 +2339,14 @@ Not reported:
 **Fix it.** Check for root at the top and re-run the script with `sudo`
 once, or document in the script's comment which commands need which
 privilege, and give the CI user a sudoers rule for exactly those.
+
+## arithmetic-injection
+
+STUB(arithmetic-injection): an argument evaluated as arithmetic unchecked: a[$(cmd)] runs cmd.
+
+## download-without-checksum
+
+STUB(download-without-checksum): a downloaded file is run or installed without a checksum or signature check.
 
 ## variable-naming
 
