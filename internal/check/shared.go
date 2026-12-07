@@ -1,6 +1,7 @@
 package check
 
 import (
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -260,9 +261,9 @@ func ConventionsShebang(firstLine string) (shell, style string) {
 // sources.
 func deadcodeSourced(files []*ProjectFile) map[*ProjectFile][]*ProjectFile {
 	out := map[*ProjectFile][]*ProjectFile{}
-	for f, calls := range deadcodeSourceCalls(files) {
+	for f, calls := range DeadcodeSourceCalls(files) {
 		for _, c := range calls {
-			out[f] = append(out[f], c.file)
+			out[f] = append(out[f], c.File)
 		}
 	}
 	return out
@@ -396,4 +397,117 @@ func SecurityhostWordText(w *syntax.Word) string {
 	var b strings.Builder
 	syntax.NewPrinter().Print(&b, w)
 	return b.String()
+}
+
+// DeadcodeSourceCall is a source x or . x that loads a file of the
+// project, at its offset in the file that runs it.
+type DeadcodeSourceCall struct {
+	Offset uint
+	File   *ProjectFile
+}
+
+// DeadcodeSourceCalls returns, for every file, the source x and . x it runs
+// that load files of the project, in source order, matched on the literal
+// end of the path ("${dir}/lib/log.sh" matches lib/log.sh). When several
+// files match and one is at that path beside the file, it is that one.
+func DeadcodeSourceCalls(files []*ProjectFile) map[*ProjectFile][]DeadcodeSourceCall {
+	out := map[*ProjectFile][]DeadcodeSourceCall{}
+	for _, f := range files {
+		syntax.Walk(f.Tree, func(n syntax.Node) bool {
+			c, ok := n.(*syntax.CallExpr)
+			if !ok || len(c.Args) < 2 {
+				return true
+			}
+			if name, _ := Static(c.Args[0]); name != "source" && name != "." {
+				return true
+			}
+			suffix := strings.TrimLeft(strings.TrimPrefix(deadcodeLiteralSuffix(c.Args[1]), "./"), "/")
+			if suffix == "" || strings.HasSuffix(suffix, "/") {
+				return true
+			}
+			var matches, besides []*ProjectFile
+			beside := path.Join(path.Dir(filepath.ToSlash(f.File.Path)), suffix)
+			for _, g := range files {
+				p := filepath.ToSlash(g.File.Path)
+				if g != f && (p == suffix || strings.HasSuffix(p, "/"+suffix)) {
+					matches = append(matches, g)
+					if p == beside {
+						besides = append(besides, g)
+					}
+				}
+			}
+			// Two tools that each have their lib/log.sh: each sources the
+			// one beside it.
+			if len(besides) > 0 {
+				matches = besides
+			}
+			for _, g := range matches {
+				out[f] = append(out[f], DeadcodeSourceCall{c.Pos().Offset(), g})
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// deadcodeLiteralSuffix returns the literal text a word ends with, after
+// its last expansion: "${dir}/lib.sh" ends with /lib.sh.
+func deadcodeLiteralSuffix(w *syntax.Word) string {
+	var b strings.Builder
+	var lit func(parts []syntax.WordPart)
+	lit = func(parts []syntax.WordPart) {
+		for _, part := range parts {
+			switch p := part.(type) {
+			case *syntax.Lit:
+				b.WriteString(p.Value)
+			case *syntax.SglQuoted:
+				b.WriteString(p.Value)
+			case *syntax.DblQuoted:
+				lit(p.Parts)
+			default:
+				b.Reset()
+			}
+		}
+	}
+	lit(w.Parts)
+	return b.String()
+}
+
+// DeadcodeCall returns the name and the arguments of a plain call
+// statement, or "".
+func DeadcodeCall(s *syntax.Stmt) (string, []*syntax.Word) {
+	if s == nil || s.Negated || s.Background || len(s.Redirs) > 0 {
+		return "", nil
+	}
+	c, ok := s.Cmd.(*syntax.CallExpr)
+	if !ok || len(c.Assigns) > 0 || len(c.Args) == 0 {
+		return "", nil
+	}
+	name, _ := Static(c.Args[0])
+	return name, c.Args[1:]
+}
+
+// DeadcodeBody returns the statements of a function body: { … } or ( … ).
+func DeadcodeBody(fn *syntax.FuncDecl) []*syntax.Stmt {
+	switch c := fn.Body.Cmd.(type) {
+	case *syntax.Block:
+		return c.Stmts
+	case *syntax.Subshell:
+		return c.Stmts
+	}
+	return []*syntax.Stmt{fn.Body}
+}
+
+// DeadcodeNoop reports whether a statement does nothing: `:` or `true`,
+// with no argument, redirection or assignment.
+func DeadcodeNoop(s *syntax.Stmt) bool {
+	if s.Negated || s.Background || len(s.Redirs) > 0 {
+		return false
+	}
+	c, ok := s.Cmd.(*syntax.CallExpr)
+	if !ok || len(c.Assigns) > 0 || len(c.Args) != 1 {
+		return false
+	}
+	name, _ := Static(c.Args[0])
+	return name == ":" || name == "true"
 }
