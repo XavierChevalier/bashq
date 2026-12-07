@@ -93,9 +93,28 @@ f "$1"
 SH
 )"
   proof::reports else-after-return "${group}"
+  assert "${STDOUT}" contains "group.sh:5:3 note else after a branch that leaves"
   capture bash -c 'f() { { echo "no host" >&2; return 1; }; echo "after the group"; }; f'
   assert "${STATUS}" == 1
+  assert "${STDERR}" == "no host"
   assert "${STDOUT}" empty
+}
+
+test_a_continue_in_a_loop_leaves_the_branch() {
+  local loop
+  loop="$(proof::write loop.sh <<'SH'
+#!/usr/bin/env bash
+for f in "$@"; do
+  if [[ ! -f $f ]]; then
+    continue
+  else
+    echo "$f"
+  fi
+done
+SH
+)"
+  proof::reports else-after-return "${loop}"
+  assert "${STDOUT}" contains "loop.sh:5:3 note else after a branch that leaves"
 }
 
 test_an_else_after_a_branch_that_does_not_leave_is_needed() {

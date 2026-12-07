@@ -14,9 +14,10 @@ and from there on every call runs it, even the calls written for the other.
 
 ### Noncompliant code example
 
-The script sources the logging library, then defines its own `log`:
+The script, `project/run.sh`, sources the logging library,
+`project/lib/log.sh`, then defines its own `log`:
 
-```bash file=project/lib/log.sh
+```bash
 #!/usr/bin/env bash
 # Logging of the scripts.
 log() {
@@ -24,7 +25,7 @@ log() {
 }
 ```
 
-```bash file=project/run.sh
+```bash
 #!/usr/bin/env bash
 # Runs the build and logs each step.
 set -euo pipefail
@@ -44,21 +45,14 @@ log "${STEPS}"
 log "built"
 ```
 
-Before the second definition, the library's `log` runs; after it, only the
-script's, even for the "built" meant for the library's log on standard
-error. Bash gives no warning and exits with 0:
+Before the second definition, the library's `log` runs and writes
+`[lib] building` on standard error; after it, only the script's runs, even
+for the "built" meant for the library's log: `[run] built` goes to standard
+output. Bash gives no warning and exits with 0. bashq reports the second
+definition:
 
-```console
-$ bashq check --rule duplicate-function project
+```text
 project/run.sh:12:1 warning log is already defined at project/lib/log.sh:3: this definition replaces it [duplicate-function]
-
-✗ 1 issue: duplicate-function 1 (2 files, 2 functions)
-$ bash project/run.sh 2>/dev/null; echo "exit status: $?"
-[run] compile test
-[run] built
-exit status: 0
-$ bash project/run.sh >/dev/null
-[lib] building
 ```
 
 ## How to fix it
@@ -68,7 +62,7 @@ purpose, give the new one its own name.
 
 ### Compliant solution
 
-```bash file=project/run.sh
+```bash
 #!/usr/bin/env bash
 # Runs the build and logs each step.
 set -euo pipefail
@@ -88,17 +82,8 @@ log_step "${STEPS}"
 log "built"
 ```
 
-Both functions now do their own job:
-
-```console
-$ bashq check --rule duplicate-function project
-✓ No issues (2 files, 2 functions)
-$ bash project/run.sh 2>/dev/null
-[run] compile test
-$ bash project/run.sh >/dev/null
-[lib] building
-[lib] built
-```
+Both functions now do their own job: `[run] compile test` on standard
+output, `[lib] building` and `[lib] built` on standard error.
 
 ## What bashq reports
 
@@ -107,90 +92,61 @@ file, or in two files of which one sources the other (directly or not),
 or that a third one sources. Sourcing is read from `source x` and `. x`,
 matched on the literal end of the path (`"$(dirname "$0")/lib/log.sh"`
 matches `lib/log.sh`; of several, the one beside the script). The finding
-is on the definition bash runs last: a sourced file's definitions come
+is on the definition that runs last: a sourced file's definitions come
 where the `source` is, so a library sourced after the script's own `log`
-replaces it, and the finding is in the library.
+replaces it, and the finding is in the library. Here `late/app.sh` prints
+`[lib] deploying`, and the finding is on `late/lib/log.sh`, the same
+library as above:
 
-```bash file=late/lib/log.sh
-#!/usr/bin/env bash
-# Logging of the scripts.
-log() {
-  echo "[lib] $*" >&2
-}
-```
-
-```bash file=late/app.sh
+```bash
 #!/usr/bin/env bash
 log() { echo "[app] $*"; }
 source "$(dirname "$0")/lib/log.sh"
 log "deploying" 2>&1
 ```
 
-```console
-$ bashq check --rule duplicate-function late
-late/lib/log.sh:3:1 warning log is already defined at late/app.sh:2: this definition replaces it [duplicate-function]
+Of two libraries that a script sources, the last one wins: `run.sh` prints
+`chat`, and the finding is on `lib/chat.sh`.
 
-✗ 1 issue: duplicate-function 1 (2 files, 2 functions)
-$ bash late/app.sh
-[lib] deploying
-```
-
-Of two libraries that a script sources, the last one wins:
-
-```bash file=both/lib/mail.sh
+```bash
+# lib/mail.sh
 notify() { echo "mail"; }
 ```
 
-```bash file=both/lib/chat.sh
+```bash
+# lib/chat.sh
 notify() { echo "chat"; }
 ```
 
-```bash file=both/run.sh
+```bash
 #!/usr/bin/env bash
 source lib/mail.sh
 source lib/chat.sh
 notify
 ```
 
-```console
-$ bashq check --rule duplicate-function both
-both/lib/chat.sh:1:1 warning notify is already defined at both/lib/mail.sh:1: this definition replaces it [duplicate-function]
-
-✗ 1 issue: duplicate-function 1 (3 files, 2 functions)
-$ (cd both && bash run.sh)
-chat
-```
-
 ## What is not reported
 
 Two independent scripts that each define `usage` or `main`: they never run
-together.
+together, and each prints its own usage.
 
-```bash file=apart/a.sh
+```bash
 #!/usr/bin/env bash
 usage() { echo "usage: a.sh"; }
 usage
 ```
 
-```bash file=apart/b.sh
+```bash
 #!/usr/bin/env bash
 usage() { echo "usage: b.sh"; }
 usage
 ```
 
-```console
-$ bashq check --rule duplicate-function apart
-✓ No issues (2 files, 2 functions)
-$ bash apart/a.sh; bash apart/b.sh
-usage: a.sh
-usage: b.sh
-```
-
 Alternatives in the branches of an `if`
 (`if mac; then f() { …; }; else f() { …; }; fi`): only one of them is
-defined.
+defined. This script prints `shasum` for `mac`, `sha256sum` otherwise.
 
-```bash file=alt.sh
+```bash
 #!/usr/bin/env bash
 if [[ $1 == mac ]]; then
   checksum() { echo "shasum"; }
@@ -200,18 +156,10 @@ fi
 checksum
 ```
 
-```console
-$ bashq check --rule duplicate-function alt.sh
-✓ No issues (1 file, 2 functions)
-$ bash alt.sh mac; bash alt.sh linux
-shasum
-sha256sum
-```
-
 Functions declared inside a function: they are only defined once that
-function runs.
+function runs. This script prints `top`, then `inner`.
 
-```bash file=nested.sh
+```bash
 #!/usr/bin/env bash
 helper() { echo "top"; }
 setup() {
@@ -220,14 +168,6 @@ setup() {
 helper
 setup
 helper
-```
-
-```console
-$ bashq check --rule duplicate-function nested.sh
-✓ No issues (1 file, 3 functions)
-$ bash nested.sh
-top
-inner
 ```
 
 ## Resources

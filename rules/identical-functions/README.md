@@ -14,7 +14,9 @@ and the copies drift apart.
 
 ### Noncompliant code example
 
-```bash file=tools/release.sh
+`tools/release.sh`:
+
+```bash
 #!/usr/bin/env bash
 # Switches the current release to the version of $1.
 
@@ -28,7 +30,9 @@ switch_release() {
 switch_release "$1"
 ```
 
-```bash file=tools/rollback.sh
+`tools/rollback.sh`:
+
+```bash
 #!/usr/bin/env bash
 # Switches the current release back to the version of $1.
 
@@ -41,19 +45,12 @@ rollback_switch() { local version="$1"; rm -f current; ln -s "releases/${version
 rollback_switch "${PREVIOUS}"
 ```
 
-The finding is on the later function and names the first, even though one
-is written on one line. Both do the same:
+Both scripts do the same: given `1.2`, each points `current` at
+`releases/1.2`. The finding is on the later function and names the first,
+even though one is written on one line:
 
-```console
-$ bashq check --rule identical-functions tools
+```text
 tools/rollback.sh:8:1 warning rollback_switch has the same body as switch_release at tools/release.sh:5: keep one, in a library both source [identical-functions]
-
-✗ 1 issue: identical-functions 1 (2 files, 2 functions)
-$ mkdir -p a/releases/1.2 b/releases/1.2
-$ (cd a && bash ../tools/release.sh 1.2) && readlink a/current
-releases/1.2
-$ (cd b && bash ../tools/rollback.sh 1.2) && readlink b/current
-releases/1.2
 ```
 
 ## How to fix it
@@ -62,7 +59,9 @@ Keep one function in a library that both scripts source.
 
 ### Compliant solution
 
-```bash file=tools/lib/release.sh
+`tools/lib/release.sh`:
+
+```bash
 # Points current at the release of a version.
 switch_release() {
   local version="$1"
@@ -71,24 +70,13 @@ switch_release() {
 }
 ```
 
-```bash file=tools/release.sh
+`tools/release.sh` and `tools/rollback.sh`, which still point `current` at
+the release:
+
+```bash
 #!/usr/bin/env bash
 source "$(dirname "$0")/lib/release.sh"
 switch_release "$1"
-```
-
-```bash file=tools/rollback.sh
-#!/usr/bin/env bash
-source "$(dirname "$0")/lib/release.sh"
-switch_release "$1"
-```
-
-```console
-$ bashq check --rule identical-functions tools
-✓ No issues (3 files, 1 function)
-$ mkdir -p c/releases/1.2
-$ (cd c && bash ../tools/rollback.sh 1.2) && readlink c/current
-releases/1.2
 ```
 
 ## What bashq reports
@@ -101,25 +89,16 @@ finds the short ones it misses, and names the function.
 ## What is not reported
 
 Quoting counts, as it changes what a body does: unquoted, `$v` is split
-into words.
+into words, and `f` prints `a b` where `g` prints `a  b`.
 
-```bash file=quoted.sh
+```bash
 f() { local v="a  b"; echo $v; echo; }
 g() { local v="a  b"; echo "$v"; echo; }
 ```
 
-```console
-$ bashq check --rule identical-functions quoted.sh
-✓ No issues (1 file, 2 functions)
-$ bash -c 'f() { local v="a  b"; echo $v; }; f'
-a b
-$ bash -c 'g() { local v="a  b"; echo "$v"; }; g'
-a  b
-```
-
 Comments count too:
 
-```bash file=commented.sh
+```bash
 f() {
   echo a
   echo b
@@ -133,55 +112,36 @@ g() {
 }
 ```
 
-```console
-$ bashq check --rule identical-functions commented.sh
-✓ No issues (1 file, 2 functions)
-```
-
 Bodies of fewer than 3 commands are not compared: two one-line wrappers
 alike are no copy worth a library.
 
-```bash file=short.sh
+```bash
 f() { echo a; echo b; }
 g() { echo a; echo b; }
 ```
 
-```console
-$ bashq check --rule identical-functions short.sh
-✓ No issues (1 file, 2 functions)
-```
-
 A function with a `( … )` body runs in a subshell, and never matches one
 with a `{ … }` body: its changes to variables and to the directory do not
-last.
+last. After `f`, `n` is 1 and the directory is `/`; after `g`, `n` is unset
+and the directory is the one before.
 
-```bash file=sub.sh
+```bash
 f() { n=1; cd /; echo "$n"; }
 g() ( n=1; cd /; echo "$n"; )
-```
-
-```console
-$ bashq check --rule identical-functions sub.sh
-✓ No issues (1 file, 2 functions)
-$ bash -c 'cd /tmp; f() { n=1; cd /; }; f; echo "${n:-unset} $PWD"'
-1 /
-$ bash -c 'cd /tmp; g() ( n=1; cd /; ); g; echo "${n:-unset} $PWD"'
-unset /tmp
 ```
 
 The same function defined twice in one file is
 [`duplicate-function`](../duplicate-function/README.md)'s finding, not this one's:
 
-```bash file=twice.sh
+```bash
 f() { echo a; echo b; echo c; }
 f() { echo a; echo b; echo c; }
 ```
 
-```console
-$ bashq check --rule identical-functions twice.sh
-✓ No issues (1 file, 2 functions)
-$ bashq check --rule duplicate-function twice.sh
+```text
 twice.sh:2:1 warning f is already defined at twice.sh:1: this definition replaces it [duplicate-function]
-
-✗ 1 issue: duplicate-function 1 (1 file, 2 functions)
 ```
+
+## Resources
+
+- [Bash manual: Shell Functions](https://www.gnu.org/software/bash/manual/bash.html#Shell-Functions)

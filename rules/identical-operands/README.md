@@ -15,7 +15,7 @@ what should have been compared.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Says whether the checksum of $1 is the one of $2.
 set -euo pipefail
@@ -27,15 +27,11 @@ b="$2"
 [[ "$a" == "$a" ]] && echo "match" || echo "differ"
 ```
 
-Two different checksums match:
+Two different checksums match: given `1111` and `2222`, the script prints
+`match`.
 
-```console
-$ bashq check --rule identical-operands backup.sh
+```text
 backup.sh:9:9 warning both sides of == are the same: one of them is probably a typo [identical-operands]
-
-✗ 1 issue: identical-operands 1 (1 file, 0 functions)
-$ bash backup.sh 1111 2222
-match
 ```
 
 ## How to fix it
@@ -44,7 +40,7 @@ Compare with what was meant: `[[ $a == "$b" ]]`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Says whether the checksum of $1 is the one of $2.
 set -euo pipefail
@@ -56,14 +52,8 @@ b="$2"
 [[ $a == "$b" ]] && echo "match" || echo "differ"
 ```
 
-```console
-$ bashq check --rule identical-operands backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh 1111 2222
-differ
-$ bash backup.sh 1111 1111
-match
-```
+Given `1111` and `2222`, the script prints `differ`; given `1111` twice,
+`match`.
 
 ## What bashq reports
 
@@ -72,88 +62,46 @@ Checked: the binary operators of `[[ ]]`, `[ ]` and `test`; the arithmetic
 between two identical tests.
 
 `[[ $a == $a ]]` is reported too. Unquoted, its right side is a pattern, so
-it is not even always true: it is false when `$a` is `[ab]`.
+it is not even always true: this script prints `equal` for `abc`, but
+`not equal` for `[ab]`, a pattern that does not match itself.
 
-```bash file=unquoted.sh
+```bash
 #!/usr/bin/env bash
 a="$1"
 [[ $a == $a ]] && echo "equal" || echo "not equal"
 ```
 
-```console
-$ bashq check --rule identical-operands unquoted.sh
-unquoted.sh:3:7 warning both sides of == are the same: one of them is probably a typo [identical-operands]
+`n - n` is 0 whatever `n` holds (`0`, `7`, `-3`, `1+1`), so `(( n - n ))`
+always fails:
 
-✗ 1 issue: identical-operands 1 (1 file, 0 functions)
-$ bash unquoted.sh abc
-equal
-$ bash unquoted.sh '[ab]'
-not equal
-```
-
-`n - n` is 0 whatever `n` holds, so `(( n - n ))` always fails:
-
-```bash file=minus.sh
+```bash
 n=$1
 (( n - n )) && echo nonzero
 ```
 
-```console
-$ bashq check --rule identical-operands minus.sh
-minus.sh:2:6 warning both sides of - are the same: one of them is probably a typo [identical-operands]
+The same test twice is one test: its status is the status of the test
+alone, for a file that exists and for one that does not.
 
-✗ 1 issue: identical-operands 1 (1 file, 0 functions)
-$ for n in 0 7 -3 '1+1'; do bash -c 'n=$1; echo "$(( n - n ))"; (( n - n )); echo "status $?"' _ "$n"; done
-0
-status 1
-0
-status 1
-0
-status 1
-0
-status 1
-```
-
-The same test twice is one test:
-
-```bash file=twice.sh
+```bash
 f=$1
 [[ -f $f ]] || [[ -f $f ]]
 ```
 
-```console
-$ bashq check --rule identical-operands twice.sh
-twice.sh:2:13 warning both sides of || are the same: one of them is probably a typo [identical-operands]
-
-✗ 1 issue: identical-operands 1 (1 file, 0 functions)
-$ touch present
-$ for f in present missing; do bash -c '[[ -f $1 ]]; echo "$1: once $?"; [[ -f $1 ]] || [[ -f $1 ]]; echo "$1: twice $?"' _ "$f"; done
-present: once 0
-present: twice 0
-missing: once 1
-missing: twice 1
-```
-
 ## What is not reported
 
-`+` and `*`: `a * a` is a square, `a + a` a double, not constants.
+`+` and `*`: `a * a` is a square, `a + a` a double, not constants. Given
+`3`, this prints `9 6`.
 
-```bash file=square.sh
+```bash
 a=$1
 echo $(( a * a )) $(( a + a ))
 ```
 
-```console
-$ bashq check --rule identical-operands square.sh
-✓ No issues (1 file, 0 functions)
-$ bash square.sh 3
-9 6
-```
-
 A side with a command substitution or `$RANDOM`: it may differ between
-the two sides.
+the two sides. This script prints `not equal`, then
+`RANDOM - RANDOM is not 0`.
 
-```bash file=subst.sh
+```bash
 #!/usr/bin/env bash
 tick() { echo x >>ticks; wc -l <ticks; }
 [[ $(tick) == $(tick) ]] && echo "equal" || echo "not equal"
@@ -161,30 +109,15 @@ RANDOM=1
 (( RANDOM - RANDOM )) && echo "RANDOM - RANDOM is not 0"
 ```
 
-```console
-$ bashq check --rule identical-operands subst.sh
-✓ No issues (1 file, 1 function)
-$ bash subst.sh
-not equal
-RANDOM - RANDOM is not 0
-```
-
 Two literals (`test yes = yes`) are
 [`constant-condition`](../constant-condition/README.md)'s:
 
-```bash file=literals.sh
+```bash
 if test yes = yes; then echo always; fi
 ```
 
-```console
-$ bashq check --rule identical-operands literals.sh
-✓ No issues (1 file, 0 functions)
-$ bashq check --rule constant-condition literals.sh
+```text
 literals.sh:1:4 warning this condition is made of literals: its answer never changes [constant-condition]
-
-✗ 1 issue: constant-condition 1 (1 file, 0 functions)
-$ bash literals.sh
-always
 ```
 
 ## Resources

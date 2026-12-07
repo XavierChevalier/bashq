@@ -80,6 +80,9 @@ SH
 )"
   proof::check boolean-literal "${tests}"
   assert "$(grep -c '\[boolean-literal\]' <<<"${STDOUT}")" == 3
+  assert "${STDOUT}" contains "tests.sh:2:4 warning [[ false ]] is always true: a non-empty string; run the command, or compare a variable with == false"
+  assert "${STDOUT}" contains "tests.sh:3:3 warning [ false ] is always true: a non-empty string; run the command, or compare a variable with = false"
+  assert "${STDOUT}" contains "tests.sh:4:6 warning test false is always true: a non-empty string; run the command, or compare a variable with = false"
   capture bash "${tests}"
   assert "${STDOUT}" == "[[ false ]] is true
 [ false ] is true

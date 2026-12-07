@@ -16,19 +16,7 @@ more nested and reads as if it were a special case. The severity is `note`.
 
 ### Noncompliant code example
 
-<!--
-ssh is a stand-in on the PATH that prints how it was called: nothing
-connects.
-
-```bash run
-mkdir -p bin
-printf '%s\n' '#!/usr/bin/env bash' 'echo "ssh $*"' >bin/ssh
-chmod +x bin/ssh
-export PATH="$PWD/bin:$PATH"
-```
--->
-
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Checks that the host of $1 answers.
 host="${1:-}"
@@ -45,19 +33,11 @@ check_host() {
 check_host
 ```
 
-`ssh` here is a stand-in that prints how it is called. Without a host the
-function returns 1 and runs nothing; with one, it runs the `else` body:
+Without a host, the function returns 1 and runs nothing; with one, it runs
+the `else` body, `ssh`. bashq reports the `else`:
 
-```console
-$ bashq check --rule else-after-return sync.sh
+```text
 sync.sh:9:3 note else after a branch that leaves: move its body after the fi [else-after-return]
-
-✗ 1 issue: else-after-return 1 (1 file, 1 function)
-$ bash sync.sh; echo "exit status: $?"
-exit status: 1
-$ bash sync.sh web1; echo "exit status: $?"
-ssh web1 true
-exit status: 0
 ```
 
 ## How to fix it
@@ -68,7 +48,7 @@ return 1`.
 
 ### Compliant solution
 
-```bash file=sync.sh
+```bash
 #!/usr/bin/env bash
 # Checks that the host of $1 answers.
 host="${1:-}"
@@ -82,26 +62,18 @@ check_host() {
 check_host
 ```
 
-The script does the same in both cases:
-
-```console
-$ bashq check --rule else-after-return sync.sh
-✓ No issues (1 file, 1 function)
-$ bash sync.sh; echo "exit status: $?"
-exit status: 1
-$ bash sync.sh web1; echo "exit status: $?"
-ssh web1 true
-exit status: 0
-```
+The script does the same in both cases: without a host it returns 1 and
+runs nothing, with one it runs `ssh`.
 
 ## What bashq reports
 
 The finding is on the `else`, when every branch before it ends with
 `return`, `exit`, `break` or `continue`. A branch that ends with a
 `{ …; return 1; }` group counts as leaving: the group runs in the same
-shell, so its `return` leaves the function.
+shell, so its `return` leaves the function, and nothing after the group
+runs.
 
-```bash file=group.sh
+```bash
 #!/usr/bin/env bash
 f() {
   if [[ -z $1 ]]; then
@@ -113,19 +85,9 @@ f() {
 f "$1"
 ```
 
-```console
-$ bashq check --rule else-after-return group.sh
-group.sh:5:3 note else after a branch that leaves: move its body after the fi [else-after-return]
-
-✗ 1 issue: else-after-return 1 (1 file, 1 function)
-$ bash -c 'f() { { echo "no host" >&2; return 1; }; echo "after the group"; }; f'; echo "exit status: $?"
-no host
-exit status: 1
-```
-
 In a loop, `continue` and `break` leave the branch the same way:
 
-```bash file=loop.sh
+```bash
 #!/usr/bin/env bash
 for f in "$@"; do
   if [[ ! -f $f ]]; then
@@ -136,19 +98,13 @@ for f in "$@"; do
 done
 ```
 
-```console
-$ bashq check --rule else-after-return loop.sh
-loop.sh:5:3 note else after a branch that leaves: move its body after the fi [else-after-return]
-
-✗ 1 issue: else-after-return 1 (1 file, 0 functions)
-```
-
 ## What is not reported
 
 If any branch does not leave, the `else` is needed: moved after the `fi`,
-its body would also run after that branch.
+its body would also run after that branch. Here `f a` prints `one`; with
+the `else` body moved after the `fi`, it would print `one` then `two`.
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 f() {
   if [[ $1 == a ]]; then
@@ -162,12 +118,6 @@ f() {
 f "$1"
 ```
 
-```console
-$ bashq check --rule else-after-return kept.sh
-✓ No issues (1 file, 1 function)
-$ bash kept.sh a
-one
-$ bash -c 'f() { if [[ $1 == a ]]; then echo one; elif [[ $1 == b ]]; then return 1; fi; echo two; }; f a'
-one
-two
-```
+## Resources
+
+- [Bash manual: Bourne Shell Builtins (`break`, `continue`, `return`)](https://www.gnu.org/software/bash/manual/bash.html#Bourne-Shell-Builtins)

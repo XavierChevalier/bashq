@@ -68,6 +68,7 @@ SH
   proof::silent case-without-default "${among}"
   capture bash "${among}" stpo
   assert "${STATUS}" == 2
+  assert "${STDERR}" == "usage: among.sh start"
 }
 
 test_a_quoted_star_matches_only_a_star() {
@@ -81,6 +82,7 @@ esac
 SH
 )"
   proof::reports case-without-default "${quoted}"
+  assert "${STDOUT}" contains "quoted.sh:2:1 warning case on an argument with no *) branch"
   capture bash "${quoted}" stpo
   assert "${STATUS}" == 0
   assert "${STDOUT}" empty
@@ -98,7 +100,7 @@ case $mode in
   fast) echo "fast" ;;
 esac
 case $0 in
-  *.sh) echo "script" ;;
+  others.sh) echo "script" ;;
 esac
 case $(kind "$1") in
   file) echo "a file" ;;

@@ -59,7 +59,13 @@ test_the_joined_if_does_the_same() {
     assert "${STATUS}" == "${bad_status}"
   done
   capture bash "${FIXED}" full.tar
+  assert "${STATUS}" == 0
   assert "${STDOUT}" == "uploading full.tar"
+  for archive in empty.tar missing.tar; do
+    capture bash "${FIXED}" "${archive}"
+    assert "${STATUS}" == 0
+    assert "${STDOUT}" empty
+  done
 }
 
 test_the_second_condition_runs_only_after_the_first() {
@@ -79,4 +85,34 @@ test_the_joined_if_has_one_point_of_cognitive_complexity_less() {
   assert "$(cut -f4 <<<"${STDOUT}" | tail -1)" == 3
   capture "${BASHQ}" metrics --format tsv "${FIXED}"
   assert "$(cut -f4 <<<"${STDOUT}" | tail -1)" == 2
+}
+
+test_the_joined_if_has_one_level_of_nesting_less() {
+  capture "${BASHQ}" metrics --format tsv "${BAD}"
+  assert "$(cut -f7 <<<"${STDOUT}" | tail -1)" == 2
+  capture "${BASHQ}" metrics --format tsv "${FIXED}"
+  assert "$(cut -f7 <<<"${STDOUT}" | tail -1)" == 1
+}
+
+test_an_else_cannot_be_kept_once_the_conditions_are_joined() {
+  local kept
+  kept="$(proof::write kept.sh <<'SH'
+#!/usr/bin/env bash
+if [[ -f $1 ]]; then
+  if [[ -s $1 ]]; then
+    echo "uploading $1"
+  fi
+else
+  echo "no archive $1"
+fi
+SH
+)"
+  proof::silent collapsible-if "${kept}"
+  capture bash "${kept}" missing.tar
+  assert "${STDOUT}" == "no archive missing.tar"
+  capture bash "${kept}" empty.tar
+  assert "${STDOUT}" empty
+  # Joined, the else would also run for an empty archive.
+  capture bash -c 'if [[ -f $1 ]] && [[ -s $1 ]]; then echo "uploading $1"; else echo "no archive $1"; fi' _ empty.tar
+  assert "${STDOUT}" == "no archive empty.tar"
 }

@@ -16,7 +16,7 @@ case, with one level of nesting less, which is also one point of
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Uploads the archive of $1 when it exists and is not empty.
 
@@ -32,20 +32,12 @@ upload() {
 upload "$1"
 ```
 
-```console
-$ bashq check --rule collapsible-if backup.sh
-backup.sh:6:3 note this if only holds another if: join their conditions with && [collapsible-if]
+The script uploads a full archive, and does nothing for an empty or a
+missing one; it exits with 0 in all three cases. `upload` has a cognitive
+complexity of 3 and a nesting of 2 (`bashq metrics`).
 
-✗ 1 issue: collapsible-if 1 (1 file, 1 function)
-$ touch empty.tar && echo data >full.tar
-$ for archive in full.tar empty.tar missing.tar; do bash backup.sh "$archive"; echo "$archive: exit status $?"; done
-uploading full.tar
-full.tar: exit status 0
-empty.tar: exit status 0
-missing.tar: exit status 0
-$ bashq metrics --format tsv backup.sh
-path	line	function	cognitive	cyclomatic	lines	nesting
-backup.sh	5	upload	3	3	7	2
+```text
+backup.sh:6:3 note this if only holds another if: join their conditions with && [collapsible-if]
 ```
 
 ## How to fix it
@@ -54,7 +46,7 @@ Join the conditions: `if a && b; then …; fi`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Uploads the archive of $1 when it exists and is not empty.
 
@@ -68,37 +60,13 @@ upload() {
 upload "$1"
 ```
 
-The script does the same for every archive, and its function has one
-point of cognitive complexity less:
-
-```console
-$ bashq check --rule collapsible-if backup.sh
-✓ No issues (1 file, 1 function)
-$ for archive in full.tar empty.tar missing.tar; do bash backup.sh "$archive"; echo "$archive: exit status $?"; done
-uploading full.tar
-full.tar: exit status 0
-empty.tar: exit status 0
-missing.tar: exit status 0
-$ bashq metrics --format tsv backup.sh
-path	line	function	cognitive	cyclomatic	lines	nesting
-backup.sh	5	upload	2	3	5	1
-```
+The script does the same for every archive, and `upload` has one point of
+cognitive complexity less: 2.
 
 `&&` runs the second condition only when the first is true, as the inner
-`if` did. Each condition here prints its name, then succeeds or fails as
-told:
-
-```console
-$ for a in true false; do for b in true false; do
->   nested=$(bash -c 'a() { echo a; $1; }; b() { echo b; $2; }; if a "$@"; then if b "$@"; then echo run; fi; fi' _ "$a" "$b" | paste -sd ' ' -)
->   joined=$(bash -c 'a() { echo a; $1; }; b() { echo b; $2; }; if a "$@" && b "$@"; then echo run; fi' _ "$a" "$b" | paste -sd ' ' -)
->   echo "$a $b: nested [$nested] joined [$joined]"
-> done; done
-true true: nested [a b run] joined [a b run]
-true false: nested [a b] joined [a b]
-false true: nested [a] joined [a]
-false false: nested [a] joined [a]
-```
+`if` did: for each of the four answers of the two conditions, the nested
+and the joined `if` run the same conditions, in the same order, and the
+same body.
 
 ## What bashq reports
 
@@ -111,7 +79,7 @@ An `elif` or an `else` on either `if`: the conditions cannot be joined
 without changing what runs. Here the `else` runs for a missing archive
 only; joined, it would also run for an empty one:
 
-```bash file=kept.sh
+```bash
 #!/usr/bin/env bash
 if [[ -f $1 ]]; then
   if [[ -s $1 ]]; then
@@ -120,16 +88,6 @@ if [[ -f $1 ]]; then
 else
   echo "no archive $1"
 fi
-```
-
-```console
-$ bashq check --rule collapsible-if kept.sh
-✓ No issues (1 file, 0 functions)
-$ bash kept.sh missing.tar
-no archive missing.tar
-$ bash kept.sh empty.tar
-$ bash -c 'if [[ -f $1 ]] && [[ -s $1 ]]; then echo "uploading $1"; else echo "no archive $1"; fi' _ empty.tar
-no archive empty.tar
 ```
 
 ## Resources

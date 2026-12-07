@@ -131,4 +131,6 @@ SH
 )"
   proof::silent identical-functions "${twice}"
   proof::reports duplicate-function "${twice}"
+  assert "${STDOUT}" contains "twice.sh:2:1 warning f is already defined at "
+  assert "${STDOUT}" contains "twice.sh:1: this definition replaces it [duplicate-function]"
 }

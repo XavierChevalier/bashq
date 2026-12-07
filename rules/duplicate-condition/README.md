@@ -15,7 +15,7 @@ usually meant to test something else, and that case is not handled.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Says what the backup of the mode of $1 keeps.
 set -euo pipefail
@@ -42,15 +42,11 @@ elif [[ $1 == "${FULL}" ]]; then
 fi
 ```
 
-The second branch never runs, whatever the mode:
+The second branch never runs, whatever the mode: `full`, `daily`, any
+other, or none, the script never prints `keeps 7 days`.
 
-```console
-$ bashq check --rule duplicate-condition backup.sh
+```text
 backup.sh:22:1 warning this condition was already tested earlier in the chain: its branch never runs [duplicate-condition]
-
-✗ 1 issue: duplicate-condition 1 (1 file, 1 function)
-$ for mode in full daily other ''; do bash backup.sh "$mode"; done | grep -c 'keeps 7 days'
-0
 ```
 
 ## How to fix it
@@ -59,7 +55,7 @@ Test what the branch was meant to test, or delete it.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Says what the backup of the mode of $1 keeps.
 set -euo pipefail
@@ -86,14 +82,7 @@ elif [[ $1 == "${DAILY}" ]]; then
 fi
 ```
 
-```console
-$ bashq check --rule duplicate-condition backup.sh
-✓ No issues (1 file, 1 function)
-$ bash backup.sh daily
-mode: daily
-kept by default: 7 days
-keeps 7 days
-```
+With `daily`, the script now prints `keeps 7 days`.
 
 ## What bashq reports
 
@@ -107,9 +96,10 @@ A condition that runs a command (`read`, `shift`, a function), reads
 `$RANDOM`, or assigns, may answer differently the second time, and its
 branch can run.
 
-A function:
+A function: here it fails the first time and succeeds the second, so the
+script prints `second`.
 
-```bash file=fn.sh
+```bash
 #!/usr/bin/env bash
 n=0
 second() { n=$((n + 1)); ((n == 2)); }
@@ -120,16 +110,10 @@ elif second; then
 fi
 ```
 
-```console
-$ bashq check --rule duplicate-condition fn.sh
-✓ No issues (1 file, 1 function)
-$ bash fn.sh
-second
-```
+`read`, which reads the next line: given the lines `no` and `yes`, this
+script prints `second`.
 
-`read`, which reads the next line:
-
-```bash file=read.sh
+```bash
 #!/usr/bin/env bash
 if read -r line && [[ $line == yes ]]; then
   echo "first"
@@ -138,16 +122,10 @@ elif read -r line && [[ $line == yes ]]; then
 fi
 ```
 
-```console
-$ bashq check --rule duplicate-condition read.sh
-✓ No issues (1 file, 0 functions)
-$ printf 'no\nyes\n' | bash read.sh
-second
-```
+An assignment, and `$RANDOM`, which changes at each read: the first chain
+prints `second`, and two reads of `$RANDOM` give two values.
 
-An assignment, and `$RANDOM`, which changes at each read:
-
-```bash file=changing.sh
+```bash
 #!/usr/bin/env bash
 n=0
 if (( n++ == 1 )); then
@@ -163,18 +141,10 @@ elif (( RANDOM % 2 == 0 )); then
 fi
 ```
 
-```console
-$ bashq check --rule duplicate-condition changing.sh
-✓ No issues (1 file, 0 functions)
-$ bash changing.sh | head -n 1
-second
-$ bash -c 'RANDOM=1; a=$RANDOM; b=$RANDOM; [[ $a != "$b" ]] && echo "two reads differ"'
-two reads differ
-```
+A command substitution, which runs its command each time: the second
+`tick` counts 2, and the script prints `second`.
 
-A command substitution, which runs its command each time:
-
-```bash file=subst.sh
+```bash
 #!/usr/bin/env bash
 tick() { echo x >>ticks; wc -l <ticks; }
 if [[ $(tick) -eq 2 ]]; then
@@ -184,30 +154,15 @@ elif [[ $(tick) -eq 2 ]]; then
 fi
 ```
 
-```console
-$ bashq check --rule duplicate-condition subst.sh
-✓ No issues (1 file, 1 function)
-$ bash subst.sh
-second
-```
+The same pattern twice in a `case` never runs either (with `full`, this
+prints `first` only); ShellCheck reports it (SC2221, SC2222):
 
-The same pattern twice in a `case` never runs either; ShellCheck reports
-it (SC2221, SC2222):
-
-```bash file=twice.sh
+```bash
 #!/usr/bin/env bash
 case $1 in
   full) echo "first" ;;
   full) echo "second" ;;
 esac
-```
-
-```console requires=shellcheck
-$ bash twice.sh full
-first
-$ shellcheck -f gcc twice.sh | grep -o 'SC222[12]'
-SC2221
-SC2222
 ```
 
 ## Resources

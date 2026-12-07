@@ -16,7 +16,7 @@ or, under `set -u`, the line stops the script.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Prints the target directory of the backup.
 export TARGET="/srv/backup"
@@ -27,15 +27,12 @@ x=$x
 declare -p x
 ```
 
-```console
-$ bashq check --rule self-assignment backup.sh
+`TARGET` stays exported with its value, and `x` keeps its value, spaces
+included: the two lines do nothing.
+
+```text
 backup.sh:5:1 warning TARGET is assigned its own value: the line does nothing [self-assignment]
 backup.sh:7:1 warning x is assigned its own value: the line does nothing [self-assignment]
-
-✗ 2 issues: self-assignment 2 (1 file, 0 functions)
-$ bash backup.sh '/data  dir'
-declare -x TARGET="/srv/backup"
-declare -- x="/data  dir"
 ```
 
 ## How to fix it
@@ -45,7 +42,7 @@ and empty on purpose, say so with `x=${x-}`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Prints the target directory of the backup.
 export TARGET="/srv/backup"
@@ -54,35 +51,14 @@ declare -p TARGET
 declare -p x
 ```
 
-The script prints the same, value and attributes:
+The script prints the same, value and attributes.
 
-```console
-$ bashq check --rule self-assignment backup.sh
-✓ No issues (1 file, 0 functions)
-$ bash backup.sh '/data  dir'
-declare -x TARGET="/srv/backup"
-declare -- x="/data  dir"
-```
-
-The attributes of an integer or of an array survive the line too:
-
-```console
-$ bash -c 'declare -i n=5; declare -a a=(1 2); n=$n; a=$a; declare -p n a'
-declare -i n="5"
-declare -a a=([0]="1" [1]="2")
-```
+The attributes of an integer or of an array survive the line too: after
+`n=$n` and `a=$a`, `n` is still an integer and `a` still an array with all
+its elements.
 
 An unset variable becomes set and empty; under `set -u`, the line stops
-the script:
-
-```console
-$ bash -c 'unset x; [[ -v x ]] || echo "unset"; x=$x; [[ -v x ]] && echo "set to \"$x\""'
-unset
-set to ""
-$ bash -c 'set -u; unset x; x=$x; echo "after"' || echo "the script failed"
-…x: unbound variable
-the script failed
-```
+the script with an "unbound variable" error.
 
 ## What bashq reports
 
@@ -94,48 +70,27 @@ A plain assignment whose value is only the variable itself: `x=$x`,
 `local x=$x`, which copies the value into a new scope: the function changes
 its own `x`, not the caller's.
 
-```bash file=local.sh
+```bash
 f() {
   local x=$x
   x=inner
 }
 ```
 
-```console
-$ bashq check --rule self-assignment local.sh
-✓ No issues (1 file, 1 function)
-$ bash -c 'x=outer; f() { local x=$x; echo "$x"; x=inner; }; f; echo "$x"'
-outer
-outer
-```
+`export X=$X`, which exports the value to the commands the script runs: a
+child bash sees `X` only after the `export`.
 
-`export X=$X`, which exports the value to the commands the script runs:
-
-```bash file=export.sh
+```bash
 export X=$X
 ```
 
-```console
-$ bashq check --rule self-assignment export.sh
-✓ No issues (1 file, 0 functions)
-$ bash -c 'X=value; bash -c "echo \"[\$X]\""; export X=$X; bash -c "echo \"[\$X]\""'
-[]
-[value]
-```
-
 `x=${x:-default}` and any other expansion with an operator, and `x+=$x`:
-they change the value.
+they change the value. An empty `x` becomes `default`, and `y=ab` becomes
+`abab`.
 
-```bash file=ops.sh
+```bash
 x=${x:-default}
 y+=$y
-```
-
-```console
-$ bashq check --rule self-assignment ops.sh
-✓ No issues (1 file, 0 functions)
-$ bash -c 'x=""; x=${x:-default}; y=ab; y+=$y; echo "$x $y"'
-default abab
 ```
 
 ## Resources

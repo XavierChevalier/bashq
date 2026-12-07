@@ -15,7 +15,7 @@ ran.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Starts or stops the backup service: backup.sh start|stop.
 start() { echo "started"; }
@@ -27,15 +27,10 @@ case "$1" in
 esac
 ```
 
-The typo `stpo` passes with no message and status 0:
+The typo `stpo` passes with no message and status 0.
 
-```console
-$ bashq check --rule case-without-default backup.sh
+```text
 backup.sh:6:1 warning case on an argument with no *) branch: an unexpected value passes silently; add *) with an error [case-without-default]
-
-✗ 1 issue: case-without-default 1 (1 file, 2 functions)
-$ bash backup.sh stpo; echo "exit status: $?"
-exit status: 0
 ```
 
 ## How to fix it
@@ -45,7 +40,7 @@ fails.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Starts or stops the backup service: backup.sh start|stop.
 start() { echo "started"; }
@@ -58,23 +53,16 @@ case "$1" in
 esac
 ```
 
-```console
-$ bashq check --rule case-without-default backup.sh
-✓ No issues (1 file, 2 functions)
-$ bash backup.sh stpo; echo "exit status: $?"
-unknown command: stpo
-exit status: 2
-$ bash backup.sh stop; echo "exit status: $?"
-stopped
-exit status: 0
-```
+The typo `stpo` now prints `unknown command: stpo` on standard error and
+exits with 2; `stop` still prints `stopped`.
 
 ## What bashq reports
 
 A `case` on an argument with no `*` pattern. A `*` pattern anywhere counts,
-alone or among others (`help|*)`): it matches any value.
+alone or among others (`help|*)`): it matches any value, and here `stpo`
+prints the usage and exits with 2.
 
-```bash file=among.sh
+```bash
 #!/usr/bin/env bash
 case $1 in
   start) echo "started" ;;
@@ -82,17 +70,10 @@ case $1 in
 esac
 ```
 
-```console
-$ bashq check --rule case-without-default among.sh
-✓ No issues (1 file, 0 functions)
-$ bash among.sh stpo; echo "exit status: $?"
-usage: among.sh start
-exit status: 2
-```
-
 A quoted `'*'` is a literal: it matches only a star, and does not count.
+Here `stpo` passes silently with status 0, and only `*` prints `a star`.
 
-```bash file=quoted.sh
+```bash
 #!/usr/bin/env bash
 case $1 in
   start) echo "started" ;;
@@ -100,15 +81,8 @@ case $1 in
 esac
 ```
 
-```console
-$ bashq check --rule case-without-default quoted.sh
+```text
 quoted.sh:2:1 warning case on an argument with no *) branch: an unexpected value passes silently; add *) with an error [case-without-default]
-
-✗ 1 issue: case-without-default 1 (1 file, 0 functions)
-$ bash quoted.sh stpo; echo "exit status: $?"
-exit status: 0
-$ bash quoted.sh '*'
-a star
 ```
 
 ## What is not reported
@@ -117,7 +91,7 @@ A `case` on another variable, on `$0`, or on the output of a command
 (`case $(kind "$1") in`): their values come from the script, not from the
 user.
 
-```bash file=others.sh
+```bash
 #!/usr/bin/env bash
 kind() { echo "file"; }
 mode=fast
@@ -130,11 +104,6 @@ esac
 case $(kind "$1") in
   file) echo "a file" ;;
 esac
-```
-
-```console
-$ bashq check --rule case-without-default others.sh
-✓ No issues (1 file, 1 function)
 ```
 
 ## Resources

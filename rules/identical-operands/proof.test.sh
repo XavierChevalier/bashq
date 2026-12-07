@@ -58,6 +58,7 @@ a="$1"
 SH
 )"
   proof::reports identical-operands "${unquoted}"
+  assert "${STDOUT}" contains "unquoted.sh:3:7 warning both sides of == are the same"
   capture bash "${unquoted}" abc
   assert "${STDOUT}" == "equal"
   capture bash "${unquoted}" '[ab]'
@@ -72,6 +73,7 @@ test_n_minus_n_is_always_0() {
     assert "${STATUS}" == 1
   done
   proof::reports identical-operands "$(printf '%s\n' 'n=$1' '(( n - n )) && echo nonzero' | proof::write minus.sh)"
+  assert "${STDOUT}" contains "minus.sh:2:6 warning both sides of - are the same"
 }
 
 test_the_same_test_twice_is_one_test() {
@@ -85,6 +87,7 @@ test_the_same_test_twice_is_one_test() {
     assert "${STATUS}" == "${status}"
   done
   proof::reports identical-operands "$(printf '%s\n' 'f=$1' '[[ -f $f ]] || [[ -f $f ]]' | proof::write twice.sh)"
+  assert "${STDOUT}" contains "twice.sh:2:13 warning both sides of || are the same"
 }
 
 test_a_times_a_is_a_square() {
@@ -100,13 +103,14 @@ test_a_command_substitution_or_random_differs_between_the_sides() {
 tick() { echo x >>ticks; wc -l <ticks; }
 [[ $(tick) == $(tick) ]] && echo "equal" || echo "not equal"
 RANDOM=1
-echo $(( RANDOM - RANDOM ))
+(( RANDOM - RANDOM )) && echo "RANDOM - RANDOM is not 0"
 SH
 )"
   proof::silent identical-operands "${subst}"
   cd "$(test::tmp_dir)"
   capture bash "${subst}"
-  assert "${STDOUT}" matches $'^not equal\n-?[1-9][0-9]*$'
+  assert "${STDOUT}" == "not equal
+RANDOM - RANDOM is not 0"
 }
 
 test_two_literals_are_constant_condition() {
@@ -114,6 +118,7 @@ test_two_literals_are_constant_condition() {
   literals="$(printf '%s\n' 'if test yes = yes; then echo always; fi' | proof::write literals.sh)"
   proof::silent identical-operands "${literals}"
   proof::reports constant-condition "${literals}"
+  assert "${STDOUT}" contains "literals.sh:1:4 warning this condition is made of literals"
   capture bash "${literals}"
   assert "${STDOUT}" == "always"
 }

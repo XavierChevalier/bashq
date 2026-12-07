@@ -18,7 +18,7 @@ Bash has no booleans, and the words `true` and `false` set two traps:
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Backs up the database; -v prints each step.
 
@@ -39,30 +39,16 @@ backup() {
 backup
 ```
 
-The script works while `verbose` holds `true` or `false`:
+The script works while `verbose` holds `true` or `false`: with `-v`, it
+prints each step.
 
-```console
-$ bashq check --rule boolean-literal backup.sh
+```text
 backup.sh:12:6 warning $verbose runs its value as a command: test it with [[ $verbose == true ]] [boolean-literal]
-
-✗ 1 issue: boolean-literal 1 (1 file, 1 function)
-$ bash backup.sh -v
-dumping the database
-done
 ```
 
-But `if $verbose` runs whatever the variable holds. A typo runs nothing,
-and the script goes on with status 0; a command line runs:
-
-```console
-$ bash -c 'verbose=ture; if $verbose; then echo on; fi; echo "went on"'; echo "exit status: $?"
-…ture: command not found
-went on
-exit status: 0
-$ bash -c 'verbose="touch ran"; if $verbose; then echo on; fi'; ls ran
-on
-ran
-```
+But `if $verbose` runs whatever the variable holds. A typo, `ture`, runs
+nothing: bash says "command not found", and the script goes on with status
+0. A command line, `touch ran`, runs, and creates the file.
 
 ## How to fix it
 
@@ -70,7 +56,7 @@ Compare the variable: `if [[ $verbose == true ]]; then`.
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Backs up the database; -v prints each step.
 
@@ -92,43 +78,24 @@ backup
 ```
 
 The script does the same with `true` and `false`, and comparing the value
-runs nothing:
-
-```console
-$ bashq check --rule boolean-literal backup.sh
-✓ No issues (1 file, 1 function)
-$ bash backup.sh -v
-dumping the database
-done
-$ bash backup.sh
-done
-$ rm -f ran; bash -c 'verbose="touch ran"; if [[ $verbose == true ]]; then echo on; fi'; ls ran 2>/dev/null || echo "nothing ran"
-nothing ran
-```
+runs nothing: with `verbose="touch ran"`, no file is created.
 
 ## What bashq reports
 
 The words `true` and `false` alone in a test, `[[ false ]]`, `[ false ]`,
-`test false`: each is true.
+`test false`: each is true, and each line of this script prints.
 
-```bash file=tests.sh
+```bash
 #!/usr/bin/env bash
 [[ false ]] && echo "[[ false ]] is true"
 [ false ] && echo "[ false ] is true"
 test false && echo "test false is true"
 ```
 
-```console
-$ bashq check --rule boolean-literal tests.sh
+```text
 tests.sh:2:4 warning [[ false ]] is always true: a non-empty string; run the command, or compare a variable with == false [boolean-literal]
 tests.sh:3:3 warning [ false ] is always true: a non-empty string; run the command, or compare a variable with = false [boolean-literal]
 tests.sh:4:6 warning test false is always true: a non-empty string; run the command, or compare a variable with = false [boolean-literal]
-
-✗ 3 issues: boolean-literal 3 (1 file, 0 functions)
-$ bash tests.sh
-[[ false ]] is true
-[ false ] is true
-test false is true
 ```
 
 And a variable that only ever holds `true` or `false` in the file, run as
@@ -139,18 +106,11 @@ a condition, as in the example above.
 `[[ $flag == true ]]`, the safe idiom. Nor are the commands `true` and
 `false` themselves (`if true`, see
 [`constant-condition`](../constant-condition/README.md)): they are commands, and do
-what their name says.
+what their name says. This prints `yes` only.
 
-```bash file=commands.sh
+```bash
 if true; then echo yes; fi
 if false; then echo no; fi
-```
-
-```console
-$ bashq check --rule boolean-literal commands.sh
-✓ No issues (1 file, 0 functions)
-$ bash commands.sh
-yes
 ```
 
 ## Resources

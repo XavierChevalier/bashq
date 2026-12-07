@@ -60,6 +60,8 @@ SH
 )"
   proof::check loop-runs-once "${loops}"
   assert "$(grep -c '\[loop-runs-once\]' <<<"${STDOUT}")" == 2
+  assert "${STDOUT}" contains "loops.sh:3:3 warning loop always stops in its first iteration: remove the loop, or the return at its end"
+  assert "${STDOUT}" contains "loops.sh:9:1 warning loop always stops in its first iteration: remove the loop, or the exit at its end"
   capture bash "${loops}"
   assert "${STDOUT}" == "turn
 turn"

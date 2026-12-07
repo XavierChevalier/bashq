@@ -15,7 +15,7 @@ one branch will miss the other.
 
 ### Noncompliant code example
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Backs up the database, or says what the command of $1 does.
 set -euo pipefail
@@ -39,22 +39,12 @@ case $1 in
 esac
 ```
 
-```console
-$ bashq check --rule identical-branches backup.sh
+`full` and `daily` do the same: dump the database, then upload. bashq
+reports the later branch of each pair:
+
+```text
 backup.sh:14:1 warning this branch does the same as an earlier one: merge their conditions [identical-branches]
 backup.sh:20:3 warning this branch does the same as an earlier one: join their patterns (a|b) [identical-branches]
-
-✗ 2 issues: identical-branches 2 (1 file, 1 function)
-$ for arg in full daily help other; do echo "== $arg"; bash backup.sh "$arg"; done
-== full
-dump the database
-upload
-== daily
-dump the database
-upload
-== help
-usage: backup.sh full|daily|help
-== other
 ```
 
 ## How to fix it
@@ -64,7 +54,7 @@ Merge the conditions (`if a || b; then`) or the patterns
 
 ### Compliant solution
 
-```bash file=backup.sh
+```bash
 #!/usr/bin/env bash
 # Backs up the database, or says what the command of $1 does.
 set -euo pipefail
@@ -85,29 +75,16 @@ case $1 in
 esac
 ```
 
-The script does the same for every argument:
-
-```console
-$ bashq check --rule identical-branches backup.sh
-✓ No issues (1 file, 1 function)
-$ for arg in full daily help other; do echo "== $arg"; bash backup.sh "$arg"; done
-== full
-dump the database
-upload
-== daily
-dump the database
-upload
-== help
-usage: backup.sh full|daily|help
-== other
-```
+The script prints the same as before for every argument: `full`, `daily`,
+`help` or any other.
 
 ## What bashq reports
 
 The later branch is reported. Bodies are compared once printed
-canonically, so indentation, line breaks and comments do not matter:
+canonically, so indentation, line breaks and comments do not matter: the
+second branch here is reported.
 
-```bash file=layout.sh
+```bash
 if [[ $1 == a ]]; then
   echo "x"; echo "y"
 elif [[ $1 == b ]]; then
@@ -117,19 +94,12 @@ elif [[ $1 == b ]]; then
 fi
 ```
 
-```console
-$ bashq check --rule identical-branches layout.sh
-layout.sh:3:1 warning this branch does the same as an earlier one: merge their conditions [identical-branches]
-
-✗ 1 issue: identical-branches 1 (1 file, 0 functions)
-```
-
 ## What is not reported
 
-Bodies that differ in quoting: `echo "$2"` and `echo $2` print `1  2`
-differently.
+Bodies that differ in quoting: given `1  2`, `echo "$2"` prints `1  2` and
+`echo $2` prints `1 2`.
 
-```bash file=quoted.sh
+```bash
 if [[ $1 == a ]]; then
   echo "$2"
 elif [[ $1 == b ]]; then
@@ -137,19 +107,11 @@ elif [[ $1 == b ]]; then
 fi
 ```
 
-```console
-$ bashq check --rule identical-branches quoted.sh
-✓ No issues (1 file, 0 functions)
-$ bash quoted.sh a '1  2'
-1  2
-$ bash quoted.sh b '1  2'
-1 2
-```
-
 `case` items that fall through (`;&`, `;;&`): they run more than their own
-body, so they are not the same as another item.
+body, so they are not the same as another item. Here `a` prints `x` twice
+and `y` twice, `b` prints `x` once.
 
-```bash file=through.sh
+```bash
 case $1 in
   a) echo "x" ;&
   b) echo "x" ;;
@@ -160,31 +122,14 @@ case $1 in
 esac
 ```
 
-```console
-$ bashq check --rule identical-branches through.sh
-✓ No issues (1 file, 0 functions)
-$ bash through.sh a
-x
-x
-y
-y
-$ bash through.sh b
-x
-```
-
 Empty `case` items, which only say that a value is expected:
 
-```bash file=empty.sh
+```bash
 case $1 in
   a) ;;
   b) ;;
   *) echo "other" ;;
 esac
-```
-
-```console
-$ bashq check --rule identical-branches empty.sh
-✓ No issues (1 file, 0 functions)
 ```
 
 ## Resources

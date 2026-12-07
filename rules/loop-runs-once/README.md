@@ -16,7 +16,7 @@ loop that says "repeat" for code that runs once.
 
 ### Noncompliant code example
 
-```bash file=find.sh
+```bash
 #!/usr/bin/env bash
 # Prints the first log of the directory of $1.
 cd "${1:-.}"
@@ -26,28 +26,25 @@ for f in *.log; do
 done
 ```
 
-```console
-$ bashq check --rule loop-runs-once find.sh
-find.sh:4:1 warning loop always stops in its first iteration: remove the loop, or the break at its end [loop-runs-once]
+In a directory with `a.log`, `b.log` and `c.log`, the script prints
+`a.log` only: the loop runs its body once, whatever the number of items.
 
-✗ 1 issue: loop-runs-once 1 (1 file, 0 functions)
-$ mkdir logs && touch logs/a.log logs/b.log logs/c.log
-$ bash find.sh logs
-a.log
-$ bash -c 'n=0; for i in 1 2 3; do n=$((n + 1)); break; done; echo "iterations: $n"'
-iterations: 1
+```text
+find.sh:4:1 warning loop always stops in its first iteration: remove the loop, or the break at its end [loop-runs-once]
 ```
 
 ## How to fix it
 
 If only the first item matters, take it directly: `set -- *.log` for the
-first file, `read -r first < file` for the first line. If the loop is a way
+first file, `read -r first < file` for the first line, which reads the
+same line as a `while read` loop that breaks at once. If the loop is a way
 to jump forward with `break` (a "one-time loop"), write a function and
-`return` from it.
+`return` from it: `steps() { false || return; echo "step 2"; }` skips the
+same steps as `while true; do false || break; echo "step 2"; break; done`.
 
 ### Compliant solution
 
-```bash file=find.sh
+```bash
 #!/usr/bin/env bash
 # Prints the first log of the directory of $1.
 cd "${1:-.}"
@@ -55,39 +52,15 @@ set -- *.log
 echo "$1"
 ```
 
-```console
-$ bashq check --rule loop-runs-once find.sh
-✓ No issues (1 file, 0 functions)
-$ bash find.sh logs
-a.log
-```
-
-`read` takes the first line of a file, as the loop did:
-
-```console
-$ printf '%s\n' one two three >lines
-$ bash -c 'while read -r line; do echo "${line}"; break; done <lines'
-one
-$ bash -c 'read -r first <lines; echo "${first}"'
-one
-```
-
-A function with `return` jumps forward as the one-time loop did:
-
-```console
-$ bash -c 'while true; do false || break; echo "step 2"; break; done; echo end'
-end
-$ bash -c 'steps() { false || return; echo "step 2"; }; steps; echo end'
-end
-```
+The script prints `a.log`, as the loop did.
 
 ## What bashq reports
 
 The finding is on the loop, when its body ends with `break`, `return` or
 `exit` outside any `if`. A `return` or an `exit` at the end stops the loop
-too:
+too: this script prints `turn` twice, once per loop, and exits with 3.
 
-```bash file=loops.sh
+```bash
 #!/usr/bin/env bash
 first() {
   while true; do
@@ -102,24 +75,17 @@ until false; do
 done
 ```
 
-```console
-$ bashq check --rule loop-runs-once loops.sh
+```text
 loops.sh:3:3 warning loop always stops in its first iteration: remove the loop, or the return at its end [loop-runs-once]
 loops.sh:9:1 warning loop always stops in its first iteration: remove the loop, or the exit at its end [loop-runs-once]
-
-✗ 2 issues: loop-runs-once 2 (1 file, 1 function)
-$ bash loops.sh; echo "exit status: $?"
-turn
-turn
-exit status: 3
 ```
 
 ## What is not reported
 
 A loop with a `continue` anywhere in its body: the `continue` can skip the
-end. This loop finds the first file that exists:
+end. This loop finds the first file that exists, `logs/b.log`:
 
-```bash file=skip.sh
+```bash
 #!/usr/bin/env bash
 for f in x.conf logs/b.log logs/c.log; do
   [[ -f $f ]] || continue
@@ -128,17 +94,10 @@ for f in x.conf logs/b.log logs/c.log; do
 done
 ```
 
-```console
-$ bashq check --rule loop-runs-once skip.sh
-✓ No issues (1 file, 0 functions)
-$ bash skip.sh
-logs/b.log
-```
-
 A `break` inside an `if`, which lets the loop go on while the condition is
-false:
+false: this loop prints `x.conf`, then `logs/b.log`, and stops.
 
-```bash file=cond.sh
+```bash
 #!/usr/bin/env bash
 for f in x.conf logs/b.log logs/c.log; do
   echo "${f}"
@@ -146,14 +105,6 @@ for f in x.conf logs/b.log logs/c.log; do
     break
   fi
 done
-```
-
-```console
-$ bashq check --rule loop-runs-once cond.sh
-✓ No issues (1 file, 0 functions)
-$ bash cond.sh
-x.conf
-logs/b.log
 ```
 
 ## Resources

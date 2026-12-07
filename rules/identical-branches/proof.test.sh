@@ -87,6 +87,7 @@ fi
 SH
 )"
   proof::reports identical-branches "${layout}"
+  assert "${STDOUT}" contains "layout.sh:3:1 warning this branch does the same as an earlier one: merge their conditions"
 }
 
 test_quoting_counts_as_it_can_change_what_a_branch_does() {
