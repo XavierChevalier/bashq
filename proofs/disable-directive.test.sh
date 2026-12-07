@@ -5,7 +5,7 @@
 # cannot be turned off by a comment, and that --no-ratchet skips the "turns
 # off nothing" check.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   cd "$(test::tmp_dir)"

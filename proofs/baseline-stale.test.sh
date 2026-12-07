@@ -5,7 +5,7 @@
 # debt paid off cannot come back unnoticed, and that --no-ratchet turns the
 # rule off for one run.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   cd "$(test::tmp_dir)"

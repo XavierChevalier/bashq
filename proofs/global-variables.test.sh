@@ -5,7 +5,7 @@
 # command does not last. The other cases check what the count of
 # docs/rules.md takes in: over 20 names, each once, on line 1.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _globals <file>
 #   Prints the number of globals bashq counts in the file (max 1, so nothing

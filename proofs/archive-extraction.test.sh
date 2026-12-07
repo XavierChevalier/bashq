@@ -7,7 +7,7 @@
 # The mirror is a python3 http.server on 127.0.0.1; the absolute paths of
 # the archives point into the case's temporary directory.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write install.sh <<'SH'

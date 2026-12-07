@@ -4,7 +4,7 @@
 # loop run zero times, failglob stops the command, and [[ -e $f ]] ||
 # continue skips the pattern.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write rotate.sh <<'SH'

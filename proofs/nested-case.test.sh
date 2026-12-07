@@ -5,7 +5,7 @@
 # (the inner case moved to a function), the section's claims about what is
 # reported, and that the fix decides as the nested case did.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write cli.sh <<'SH'

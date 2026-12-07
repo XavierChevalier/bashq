@@ -7,7 +7,7 @@
 # with 126, 127, 128…, $# is the count of arguments, and a quoted let
 # expression is read as arithmetic (bashq missed its numbers before).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write retry.sh <<'SH'

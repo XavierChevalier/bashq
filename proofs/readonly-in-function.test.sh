@@ -2,7 +2,7 @@
 # Proof of readonly-in-function: readonly NAME=value in a function makes a
 # global constant; the second call fails with "NAME: readonly variable".
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   cd "$(test::tmp_dir)"

@@ -4,7 +4,7 @@
 # up; return hands the status back. An exit in ( … ) or $( … ) only ends
 # the subshell.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write lib/net.sh <<'SH'

@@ -5,7 +5,7 @@
 # and of the top level added up, over 200, on line 1, while every function
 # can stay under cognitive-complexity's max.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _functions <from> <to>
 #   Prints functions step<from> to step<to>, each of cognitive complexity 15:

@@ -5,9 +5,9 @@
 # score), the bashq explain output that page shows, and that the rewrites of
 # "Fix it" lower the score and do what the code they replace did.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-REPO="$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)"
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # _cognitive <file> <function>
 #   Prints the cognitive complexity bashq metrics gives the function.

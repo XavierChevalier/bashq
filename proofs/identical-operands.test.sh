@@ -5,7 +5,7 @@
 # so [[ $a == $a ]] is false for a value like [ab]. a * a is a square, not
 # a constant. A side with $( … ) or $RANDOM changes between the two sides.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

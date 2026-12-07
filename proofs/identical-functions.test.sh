@@ -5,7 +5,7 @@
 # bash: quoting changes what a body does, and a ( … ) body runs in a
 # subshell, so its changes to variables and to the directory do not last.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   PROJECT="$(test::tmp_dir)"

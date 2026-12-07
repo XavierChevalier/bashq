@@ -3,7 +3,7 @@
 # from a function that declares local count reads and changes that local,
 # not the global count. declare -g names the global.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write counter.sh <<'SH'

@@ -5,7 +5,7 @@
 # if, never define the function together; a function declared inside a
 # function is only defined when that function runs.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   PROJECT="$(test::tmp_dir)"

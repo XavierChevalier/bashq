@@ -4,7 +4,7 @@
 # status it was exiting with, unless the EXIT trap exits with a status of
 # its own: exit 0 turns the failure into a success.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

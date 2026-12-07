@@ -4,7 +4,7 @@
 # Assignments and setup (set, shopt, trap, umask, source) before the
 # functions run no function and are not reported.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write sync.sh <<'SH'

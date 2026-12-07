@@ -5,7 +5,7 @@
 # a global behind; local, declare and typeset keep it inside, and a prefix
 # assignment or a subshell lets nothing out.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write sync.sh <<'SH'

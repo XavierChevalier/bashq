@@ -12,7 +12,7 @@
 # that another user planted there, and fs.protected_regular refuses to
 # open their file for writing: the script then fails instead.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

@@ -10,7 +10,7 @@
 # are only checked with bashq). The fix relies on errexit: without set -e,
 # a failed sha256sum -c does not stop the next line (shown below).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write install.sh <<'SH'

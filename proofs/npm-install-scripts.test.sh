@@ -9,7 +9,7 @@
 # a, whose postinstall logs a line, and a on b, whose preinstall does. npm
 # and yarn keep their configuration and caches in the case's directory.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_all() {
   command -v npm >/dev/null || return 0

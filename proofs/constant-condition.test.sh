@@ -4,7 +4,7 @@
 # runs. The loops left to unbounded-loop never end, a file test reads the
 # disk, and a literal next to an expansion is ShellCheck's SC2157.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

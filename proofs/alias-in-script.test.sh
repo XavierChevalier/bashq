@@ -5,7 +5,7 @@
 # an alias takes no arguments: they are only appended to its text. A
 # function has none of these limits.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

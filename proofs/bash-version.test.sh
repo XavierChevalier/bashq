@@ -9,7 +9,7 @@
 # proof checks what bashq reports, and that each older form of the fix
 # gives what the newer feature gives, with the bash that runs it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write sync.sh <<'SH'

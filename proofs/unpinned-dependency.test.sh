@@ -10,7 +10,7 @@
 # there, to keep the case on versions. The other package managers of the
 # table are not run: bashq's report of them is checked.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build-image.sh <<'SH'

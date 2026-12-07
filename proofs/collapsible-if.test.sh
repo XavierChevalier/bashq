@@ -4,7 +4,7 @@
 # condition runs only when the first is true in both. The joined if has
 # one point of cognitive complexity less (bashq metrics).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

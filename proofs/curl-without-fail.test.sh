@@ -4,7 +4,7 @@
 # The server is a python3 one on 127.0.0.1 that answers 404 with an error
 # page, except for /ok.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _serve: starts the server and sets URL to its address.
 _serve() {

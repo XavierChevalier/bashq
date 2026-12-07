@@ -6,7 +6,7 @@
 # minority style with the documented message, the project's count, and on
 # a tie the f() style, and not the fix.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   PROJECT="$(test::tmp_dir)"

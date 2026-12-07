@@ -5,7 +5,7 @@
 # convention: the cases check that bashq reports each kind of code the
 # section lists, not the prose, once per block.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write cleanup.sh <<'SH'

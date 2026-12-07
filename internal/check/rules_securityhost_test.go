@@ -79,7 +79,7 @@ func TestSourceFromUntrusted(t *testing.T) {
 		t.Errorf("message = %q", f.Message)
 	}
 	fs, _ = findingsOf(t, "source-from-untrusted", ". lib/net.sh\n", "")
-	if f := fs[0]; f.Message != ". sources lib/net.sh from the current directory, not from the script's: anchor it, . \"${BASH_SOURCE%/*}/lib/net.sh\"" {
+	if f := fs[0]; f.Message != ". sources lib/net.sh from the current directory, not from the script's: anchor it, . \"$(dirname \"${BASH_SOURCE[0]}\")/lib/net.sh\"" {
 		t.Errorf("message = %q", f.Message)
 	}
 }

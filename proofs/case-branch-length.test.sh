@@ -4,7 +4,7 @@
 # check the length of docs/rules.md: from the pattern to the ;; (or to the
 # last command when there is none), over 10 lines.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _branch <lines>
 #   Prints a deploy) branch of <lines> lines, pattern and ;; included.

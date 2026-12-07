@@ -941,7 +941,7 @@ func securityhostSource(in *inspector) {
 			return true
 		}
 		rel := strings.TrimPrefix(p, "./")
-		in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s from the current directory, not from the script's: anchor it, %s \"${BASH_SOURCE%%/*}/%s\"", c.Args[0].Lit(), firstField(p), c.Args[0].Lit(), firstField(rel)))
+		in.add("source-from-untrusted", c.Pos(), 1, fmt.Sprintf("%s sources %s from the current directory, not from the script's: anchor it, %s \"$(dirname \"${BASH_SOURCE[0]}\")/%s\"", c.Args[0].Lit(), firstField(p), c.Args[0].Lit(), firstField(rel)))
 		return true
 	})
 }

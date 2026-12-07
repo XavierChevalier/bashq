@@ -7,7 +7,7 @@
 # other code is not run either (no such kernel here), nor the sudo rule of
 # the fix (it needs root).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   cd "$(test::tmp_dir)"

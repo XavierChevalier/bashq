@@ -3,7 +3,7 @@
 # counts the functions a file defines. The cases check the count of
 # docs/rules.md: over 30, nested functions included, on line 1.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _functions <prefix> <from> <to>
 #   Prints functions <prefix><from> to <prefix><to>.

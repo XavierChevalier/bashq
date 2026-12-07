@@ -4,7 +4,7 @@
 # other cases check the length of docs/rules.md: the body, over 50 lines, on
 # the <<; not a heredoc an interpreter reads, not a here-string.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _body <lines>
 #   Prints <lines> lines of a page that use ${name}.

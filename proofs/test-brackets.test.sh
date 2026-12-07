@@ -4,7 +4,7 @@
 # holds a space or a glob; [[ … ]] does neither, and knows &&, ||, pattern ==
 # and =~, which [ rejects. dash, a POSIX sh, has no [[.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

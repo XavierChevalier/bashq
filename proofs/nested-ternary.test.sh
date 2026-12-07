@@ -4,7 +4,7 @@
 # the section's two examples, a ?: in the condition, each inner ?: once, and
 # not the fix (an if / elif); and that the fix gives the same values.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write calc.sh <<'SH'

@@ -6,7 +6,7 @@
 # case branch changes nothing; that an empty case branch before others keeps
 # its values out of them; and that a comment silences the rule.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write check.sh <<'SH'

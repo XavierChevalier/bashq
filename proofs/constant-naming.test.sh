@@ -8,7 +8,7 @@
 # local; local -r is a constant of the call; export -f and readonly -f name
 # functions, declare -n a reference to another variable.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

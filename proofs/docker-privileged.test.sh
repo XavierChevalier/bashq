@@ -11,7 +11,7 @@
 # daemon on 127.0.0.1 (python3) that records the container it is asked to
 # create.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write ci.sh <<'SH'

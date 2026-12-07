@@ -8,7 +8,7 @@
 # outputs and returns described: it never did, the summary now says
 # arguments only, and a case checks it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write lib/fs.sh <<'SH'

@@ -3,7 +3,7 @@
 # status of 1, and set -e (or -e in the shebang) stops the script there, on
 # the first iteration of a counter that starts at 0.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

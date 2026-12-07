@@ -4,7 +4,7 @@
 # mktemp at the case's directory; Ctrl-C is a SIGINT the script sends
 # itself (a job started with & ignores the SIGINT of kill).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

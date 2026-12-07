@@ -7,7 +7,7 @@
 # are from its manual, too long to run. A firewall that drops packets needs
 # root to set up, and is not run.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _silent: starts the server and sets PORT and URL.
 _silent() {

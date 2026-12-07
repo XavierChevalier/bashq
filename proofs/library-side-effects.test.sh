@@ -3,7 +3,7 @@
 # runs in the script that sources it, and changes that script: its shell
 # options, directory, traps, file mode mask, or ends it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   cd "$(test::tmp_dir)"

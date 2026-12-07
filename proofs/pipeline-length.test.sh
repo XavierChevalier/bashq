@@ -5,7 +5,7 @@
 # reports the 7 stages and not the named steps, the section's claims about
 # what counts, and that the error of a middle stage is lost.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write report.sh <<'SH'

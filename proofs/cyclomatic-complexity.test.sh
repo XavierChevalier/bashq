@@ -4,7 +4,7 @@
 # by default, that --rule and the configuration of docs/rules.md turn it on,
 # and the decisions docs/metrics.md counts.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _cyclomatic <file> <function>
 #   Prints the cyclomatic complexity bashq metrics gives the function.

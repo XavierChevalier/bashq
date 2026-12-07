@@ -4,7 +4,7 @@
 # thresholds, where the finding goes, and that the fix (one function in a
 # library both scripts source) prints what the copies printed.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _block <n> [<per line>]: prints n echo commands, <per line> on a line.
 _block() {

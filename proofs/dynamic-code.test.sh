@@ -4,7 +4,7 @@
 # a file name with a ; in it runs a command. The command in an array, or
 # the value passed to bash -c as an argument, stays a value.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

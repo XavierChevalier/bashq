@@ -4,7 +4,7 @@
 # --severity=warning unless the configuration says otherwise. Every case
 # needs ShellCheck and is skipped without it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   proof::requires shellcheck

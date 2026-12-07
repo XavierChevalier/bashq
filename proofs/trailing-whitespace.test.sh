@@ -10,7 +10,7 @@
 # claim about editors that strip blanks on save. The sed -i form is GNU sed's
 # (BSD sed wants -i '').
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(printf '%s\n' '#!/usr/bin/env bash' '# Backs up the database.  ' 'echo "backup done"   ' 'echo "bye"	' | proof::write backup.sh)"

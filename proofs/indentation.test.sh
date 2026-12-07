@@ -9,7 +9,7 @@
 # reindenting them would change the output. When shfmt is installed, the fix
 # (shfmt reindents) is run too.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

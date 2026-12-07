@@ -6,7 +6,7 @@
 # before the trap (bash 5.2; dash returns the last command's), so it is not
 # reported there. The cases check these, and what bashq reports.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write lib.sh <<'SH'

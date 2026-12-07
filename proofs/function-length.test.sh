@@ -4,7 +4,7 @@
 # docs/metrics.md define: from the line of the name to the line of the
 # closing brace, blank and comment lines included, over 70 reported.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _function <name> <lines>
 #   Prints a function of <lines> lines: its name, steps announced by

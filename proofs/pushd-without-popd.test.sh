@@ -3,7 +3,7 @@
 # leaves its caller in another directory, where the caller's relative paths
 # point somewhere else. popd, or cd in a subshell, leaves it where it was.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

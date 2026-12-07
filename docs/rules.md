@@ -3463,7 +3463,7 @@ directory next to the script.
   left there. A bare name (`. config.sh`) is searched in the `PATH` first.
 
 ```text
-release.sh:4:1 warning . sources lib/net.sh from the current directory, not from the script's: anchor it, . "${BASH_SOURCE%/*}/lib/net.sh" [source-from-untrusted]
+release.sh:4:1 warning . sources lib/net.sh from the current directory, not from the script's: anchor it, . "$(dirname "${BASH_SOURCE[0]}")/lib/net.sh" [source-from-untrusted]
 ```
 
 Not reported: absolute paths (`/etc/os-release`), the home directory
@@ -3472,10 +3472,10 @@ to the script or are not judged: `"$(dirname "$0")/lib.sh"`,
 `"${BASH_SOURCE%/*}/lib.sh"`, `"$SCRIPT_DIR/lib.sh"`, `"$HOME/.env"`.
 
 **Fix it.** Anchor the path to the script:
-`source "${BASH_SOURCE%/*}/lib/net.sh"`. Run as `bash release.sh` from its
-own directory, `${BASH_SOURCE%/*}` is `release.sh` itself and the source
-fails; `"$(dirname "${BASH_SOURCE[0]}")/lib/net.sh"` covers that case too.
-Keep the files it sources in directories only their owner can write.
+`source "$(dirname "${BASH_SOURCE[0]}")/lib/net.sh"`. The shorter
+`"${BASH_SOURCE%/*}/lib/net.sh"` fails when the script is run as
+`bash release.sh` from its own directory: `${BASH_SOURCE%/*}` is then
+`release.sh` itself. Keep the files it sources in directories only their owner can write.
 
 ## archive-extraction
 

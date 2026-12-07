@@ -5,7 +5,7 @@
 # Where the commands stand is otherwise a layout convention: the other cases
 # check what bashq reports and what it leaves alone.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

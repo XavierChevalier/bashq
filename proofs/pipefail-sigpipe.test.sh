@@ -9,7 +9,7 @@
 # commits: no repository is needed. grep >/dev/null reading to the end is
 # GNU grep's behaviour; head -n -5 is GNU head's.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

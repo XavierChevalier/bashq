@@ -7,7 +7,7 @@
 # single-quoted awk program breaks the script, not the program in a file;
 # and that the fix finds its awk file from any directory.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _awk_body prints a 32-line awk program: counts, sums, and how many
 # values reach each of 1 to 29.

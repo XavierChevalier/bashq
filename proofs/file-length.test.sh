@@ -3,7 +3,7 @@
 # a script that sources libraries runs their code as if it were its own. The
 # other cases check the count: lines of the file, over 1000, on line 1.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _lines <n> <from>
 #   Prints <n> lines of code, numbered from <from>.

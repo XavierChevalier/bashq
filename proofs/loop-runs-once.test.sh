@@ -3,7 +3,7 @@
 # exit, outside any if, never reaches a second iteration. A continue, or a
 # break inside an if, can let it go on.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write find.sh <<'SH'

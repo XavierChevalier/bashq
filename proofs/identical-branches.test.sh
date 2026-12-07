@@ -4,7 +4,7 @@
 # what the script does. A case item that falls through (;& or ;;&) runs
 # more than its own body, and is not the same as another.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

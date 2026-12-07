@@ -5,7 +5,7 @@
 # section's example with its message, not the fix, and follows a pattern
 # set in the configuration.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write lib.sh <<'SH'

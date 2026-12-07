@@ -5,7 +5,7 @@
 # commands bashq trusts print a path that starts with /, while a plain
 # readlink and dirname of a relative name can print -rf.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write cleanup.sh <<'SH'

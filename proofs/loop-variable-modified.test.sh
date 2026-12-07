@@ -4,7 +4,7 @@
 # body no longer works on the item. read, (( x++ )), a nested for and a
 # local in the loop all assign it; a subshell does not.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

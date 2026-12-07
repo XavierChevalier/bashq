@@ -10,7 +10,7 @@
 # dash 0.5.12 rejects set -o pipefail (newer dash accepts it), hence
 # set -eu in sh. env -S on the shebang needs GNU coreutils 8.30 or a BSD env.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

@@ -3,7 +3,7 @@
 # to pass six arguments in order, with no name to say which is which; one
 # left out shifts the others. The other cases check what the value counts.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _parameters <file>
 #   Prints "<function> <value>" for each function bashq reports with max 1.

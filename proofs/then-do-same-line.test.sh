@@ -6,7 +6,7 @@
 # condition over several lines, and that the `for x in …; { …; }` form,
 # which has no do, runs in bash.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

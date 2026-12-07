@@ -4,7 +4,7 @@
 # stops at a missing one, when the function reads it. The cases check what
 # bashq reports and not, and each of these behaviours.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

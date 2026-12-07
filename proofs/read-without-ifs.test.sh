@@ -4,7 +4,7 @@
 # them. With several variables, or -a, read splits on IFS, which is the
 # point. A missing -r, which eats backslashes, is ShellCheck's SC2162.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write import.sh <<'SH'

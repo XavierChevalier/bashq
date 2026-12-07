@@ -5,7 +5,7 @@
 # a base URL repeated with other paths counts, and that a scheme alone,
 # heredoc bodies and comments do not; and not the fix, a constant.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

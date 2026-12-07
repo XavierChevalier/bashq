@@ -4,7 +4,7 @@
 # turned on it reports each marker as a word, with severity note, and not
 # the comment once the work is tracked in an issue.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write deploy.sh <<'SH'

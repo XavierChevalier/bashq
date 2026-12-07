@@ -6,7 +6,7 @@
 # Not run: the count of findings on 158 system scripts that the section
 # gives for the default (off), which needs those scripts.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

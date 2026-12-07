@@ -3,7 +3,7 @@
 # tells nothing to whoever runs it with no argument, a wrong one or --help:
 # it runs with what it got. The fix prints how to call it and exits 2.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

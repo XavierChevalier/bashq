@@ -4,7 +4,7 @@
 # splits on it. local IFS, a prefix assignment, a subshell, or a restore
 # (saved value, the default, unset IFS) leave the rest of the script alone.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write import.sh <<'SH'

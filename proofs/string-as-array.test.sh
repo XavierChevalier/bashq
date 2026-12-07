@@ -5,7 +5,7 @@
 # it. An array passes each word whole. (Not run: rsync, which the section's
 # example calls; a function that prints its arguments stands for it.)
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write sync.sh <<'SH'

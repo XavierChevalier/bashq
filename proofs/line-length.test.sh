@@ -5,7 +5,7 @@
 # not bytes; a tab is 1; the \r of CRLF does not count; comments, strings
 # and heredocs count), the exclude setting, and the baseline count.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _repeat <char> <n>
 #   Prints <char> <n> times.

@@ -4,7 +4,7 @@
 # 0. A * pattern, alone or among others, matches any value; a quoted '*'
 # only matches a star.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

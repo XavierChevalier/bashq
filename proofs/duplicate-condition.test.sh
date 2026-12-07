@@ -5,7 +5,7 @@
 # differently the second time, and its branch can run. ShellCheck finds
 # the same pattern twice in a case (SC2221, SC2222).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

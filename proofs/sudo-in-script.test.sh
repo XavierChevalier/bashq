@@ -13,7 +13,7 @@
 # </dev/null` printed "sudo: a terminal is required to read the password"
 # and exited 1: sudo fails at once there, it does not wait.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write setup.sh <<'SH'

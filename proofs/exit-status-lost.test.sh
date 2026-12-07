@@ -2,7 +2,7 @@
 # Proof of exit-status-lost: an exit with no status after an error message
 # exits with the message's status, 0.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

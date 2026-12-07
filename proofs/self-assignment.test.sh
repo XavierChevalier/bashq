@@ -4,7 +4,7 @@
 # empty, or, under set -u, the line stops the script. local x=$x, export
 # X=$X, x=${x:-default} and x+=$x do change something.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

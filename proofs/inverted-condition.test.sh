@@ -4,7 +4,7 @@
 # value that is not a number, where the ! turns bash's error into a success.
 # The string < and > of [[ ]] have no opposite: [[ a >= b ]] does not parse.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

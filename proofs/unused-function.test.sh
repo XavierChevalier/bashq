@@ -7,7 +7,7 @@
 # Not run: complete -F, which calls its function only in an interactive
 # shell, on <Tab>.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _write <path> writes standard input to <path> in WORK, the case's
 # directory, and prints the file's path: the files of a project must share

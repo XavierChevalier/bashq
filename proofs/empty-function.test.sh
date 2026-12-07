@@ -5,7 +5,7 @@
 # that bashq reports the function, not the fix, nor a function whose body
 # says in a comment why it is empty.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write hooks.sh <<'SH'

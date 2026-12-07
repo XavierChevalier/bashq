@@ -2,7 +2,7 @@
 # Proof of arithmetic-injection: bash evaluates a value used in arithmetic
 # as an expression, and the subscript of a[...] in it runs $(...).
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write count.sh <<'SH'

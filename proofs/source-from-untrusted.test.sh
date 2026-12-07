@@ -8,7 +8,7 @@
 # Not run: another user creating the file in /tmp, which needs a second
 # account; what is shown is the mode of those directories.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write project/release.sh <<'SH'
@@ -23,7 +23,7 @@ SH
 #!/usr/bin/env bash
 set -euo pipefail
 # Publishes the release.
-. "${BASH_SOURCE%/*}/lib/net.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/lib/net.sh"
 net::upload
 SH
 )"
@@ -41,7 +41,7 @@ _lib() {
 
 test_bashq_reports_the_relative_source() {
   proof::reports source-from-untrusted "${BAD}"
-  assert "${STDOUT}" contains 'release.sh:4:1 warning . sources lib/net.sh from the current directory, not from the script'"'"'s: anchor it, . "${BASH_SOURCE%/*}/lib/net.sh"'
+  assert "${STDOUT}" contains 'release.sh:4:1 warning . sources lib/net.sh from the current directory, not from the script'"'"'s: anchor it, . "$(dirname "${BASH_SOURCE[0]}")/lib/net.sh"'
   proof::silent source-from-untrusted "${FIXED}"
 }
 
@@ -89,15 +89,15 @@ test_the_anchored_path_reads_the_script_s_file_wherever_it_runs_from() {
   assert "${STDOUT}" == "the project's upload"
 }
 
-test_the_bash_source_anchor_breaks_when_the_script_is_run_by_its_bare_name() {
+test_the_short_bash_source_anchor_breaks_when_the_script_is_run_by_its_bare_name() {
   cd "${FIXED%/*}"
+  capture bash release.sh
+  assert "${STDOUT}" == "the project's upload"
+  sed -i 's|"$(dirname "${BASH_SOURCE\[0\]}")/lib/net.sh"|"${BASH_SOURCE%/*}/lib/net.sh"|' release.sh
+  assert release.sh !has 'dirname'
   capture bash release.sh
   assert "${STATUS}" == 1
   assert "${STDERR}" contains "release.sh/lib/net.sh: Not a directory"
-  sed -i 's|"${BASH_SOURCE%/\*}/lib/net.sh"|"$(dirname "${BASH_SOURCE[0]}")/lib/net.sh"|' release.sh
-  assert release.sh has 'dirname'
-  capture bash release.sh
-  assert "${STDOUT}" == "the project's upload"
 }
 
 test_the_shared_temporary_directories_let_any_user_create_a_file() {

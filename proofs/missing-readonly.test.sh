@@ -6,7 +6,7 @@
 # readonly; a library declaring a readonly fails when sourced twice; a value
 # with an expansion differs from one run to the next.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

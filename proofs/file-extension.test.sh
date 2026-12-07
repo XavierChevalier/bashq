@@ -4,7 +4,7 @@
 # language can change without renaming the command; a library is sourced,
 # which needs no executable bit.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _put <path>: writes standard input to <path>, under the current directory.
 _put() {

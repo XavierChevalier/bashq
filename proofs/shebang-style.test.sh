@@ -4,7 +4,7 @@
 # an option or env -S does not change the shell. Which way a project uses is
 # a convention: the cases check the count and the message the docs show.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _put <path>: writes standard input to <path>, under the current directory.
 _put() {

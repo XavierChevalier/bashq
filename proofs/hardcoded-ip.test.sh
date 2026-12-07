@@ -6,7 +6,7 @@
 # ${DB_HOST:?}, takes the host from the environment and stops without it.
 # ssh is a mock: nothing leaves the machine.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

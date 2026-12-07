@@ -6,7 +6,7 @@
 # xargs, sh and bash --posix read it as a directory named ~ under the
 # current one. An unquoted ~/bin, even after a colon, is the home.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write project/env.sh <<'SH'

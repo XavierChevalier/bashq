@@ -4,7 +4,7 @@
 # section's example (a 32-line function at line 12 of sync.sh, max 20) with
 # its message, not the fix, and where the comment must be.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _function <name> <lines>: prints a function of <lines> lines.
 _function() {

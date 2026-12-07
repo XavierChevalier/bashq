@@ -4,7 +4,7 @@
 # error. >&2, 1>&2, >/dev/stderr and a redirection around a function send
 # it to standard error.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write deploy-db.sh <<'SH'

@@ -7,7 +7,7 @@
 # without set -e the failure is lost unless it is the last command. With
 # set -E the handler runs where the command fails.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 HANDLER='trap '\''echo "error on line ${LINENO}: ${BASH_COMMAND}" >&2'\'' ERR'
 

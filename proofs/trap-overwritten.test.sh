@@ -4,7 +4,7 @@
 # cleans everything runs both. The cases of the "Not reported" list keep
 # or restore the first handler, or set a trap that ends with its subshell.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write serve.sh <<'SH'

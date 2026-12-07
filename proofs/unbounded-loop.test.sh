@@ -7,7 +7,7 @@
 # The service is a closed port on 127.0.0.1 (down) or a local python3 HTTP
 # server (up); sleep is mocked so that 30 tries take no time.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write deploy.sh <<'SH'

@@ -8,7 +8,7 @@
 # learns the name from the log line the script prints. A real attacker has
 # to guess it or win a race; what is shown is that nothing stops it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

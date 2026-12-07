@@ -4,7 +4,7 @@
 # a command, whatever it holds: a typo fails with 127 and the script goes
 # on, a command line runs. [[ $verbose == true ]] runs nothing.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

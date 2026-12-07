@@ -4,7 +4,7 @@
 # command of the value and rejects the others. The other cases check the
 # count of docs/rules.md: one branch per pattern list, over 30.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _case <branches> <lines before>
 #   Prints a function cli whose case, at line <lines before> + 2, column 3,

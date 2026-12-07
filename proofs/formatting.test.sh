@@ -7,7 +7,7 @@
 # indent option switches to tabs; and, when shfmt is installed, that the
 # command of the message produces a file bashq accepts.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write backup.sh <<'SH'

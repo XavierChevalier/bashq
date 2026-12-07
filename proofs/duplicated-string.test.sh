@@ -5,7 +5,7 @@
 # the message of docs/rules.md, counts what the section says it counts, and
 # leaves alone what it says it does not count.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write release.sh <<'SH'

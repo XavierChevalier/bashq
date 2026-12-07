@@ -4,7 +4,7 @@
 # bash. zsh syntax is not bash: bash -n rejects it. The check fails on a
 # parse error whatever the baseline or the comments say.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   cd "$(test::tmp_dir)"

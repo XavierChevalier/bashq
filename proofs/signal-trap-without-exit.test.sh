@@ -11,7 +11,7 @@
 # case of a signal that interrupts a running command sends TERM, as a CI
 # job cancelled does; the others send the signal with kill to the script.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write build.sh <<'SH'

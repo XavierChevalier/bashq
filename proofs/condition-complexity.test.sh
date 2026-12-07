@@ -4,7 +4,7 @@
 # The other cases check what docs/rules.md says counts as one condition, the
 # message, and the baseline row of a measure rule.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _operators <body of f>
 #   Prints the operators bashq counts in the conditions of f (each finding

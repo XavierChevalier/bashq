@@ -6,7 +6,7 @@
 # sees and changes, and the guarded call runs main when the file is run, not
 # when it is sourced.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # main_function::steps <n> <indent>
 #   Prints n steps of a backup, each indented with <indent>.

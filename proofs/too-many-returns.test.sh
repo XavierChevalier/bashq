@@ -4,7 +4,7 @@
 # and exit, guards included, not those of nested functions, not the top
 # level.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _returns <file>
 #   Prints "<function> <count>" for each function bashq reports with max 1.

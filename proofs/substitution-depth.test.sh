@@ -5,7 +5,7 @@
 # counts (backticks, process substitutions, side by side), and that the
 # named results give the same directory.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write setup.sh <<'SH'

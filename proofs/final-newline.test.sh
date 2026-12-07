@@ -2,7 +2,7 @@
 # Proof of final-newline: a last line with no line feed is not counted by
 # wc -l, is skipped by while read, and shows as changed in the next edit.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(printf '#!/usr/bin/env bash\necho "backing up"\ntar -czf backup.tgz data' | proof::write backup.sh)"
