@@ -3,7 +3,7 @@
 # the line, so a call of a name no file defines runs until that line, then
 # fails with command not found, status 127.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _write <path>: writes standard input to <path> under the case's WORK
 # directory, so that the files of a project are in one tree (each call of

@@ -9,7 +9,7 @@
 # shown to change nothing in this Python: only builds that apply PEP 493,
 # such as Red Hat's, read it.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_all() {
   CERTS="$(test::suite_tmp_dir)"

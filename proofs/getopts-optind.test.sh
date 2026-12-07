@@ -4,7 +4,7 @@
 # the last one stopped: it ignores its options, or takes its operands for
 # options.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write lib/log.sh <<'SH'

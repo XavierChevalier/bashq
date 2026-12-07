@@ -4,7 +4,7 @@
 # script. local - restores the options of set when the function returns,
 # not those of shopt. The probe's curl asks a closed port of 127.0.0.1.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write lib/net.sh <<'SH'

@@ -5,7 +5,7 @@
 # a database that never starts. The fix's deadline is 1 second here instead
 # of 60, to keep the case short.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write wait.sh <<'SH'

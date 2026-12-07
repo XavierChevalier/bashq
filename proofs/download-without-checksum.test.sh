@@ -5,7 +5,7 @@
 # claim is about what the bytes are, which TLS does not vouch for), whose
 # install script has been tampered with: it leaves a file named pwned.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write install/get.sh <<'SH'

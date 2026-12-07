@@ -4,7 +4,7 @@
 # it is run, and loads from another directory when a test or another
 # script sources it; ${BASH_SOURCE[0]} is the file, run or sourced.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _write <path>: writes standard input to <path> under the case's WORK
 # directory, so that the files of a project are in one tree (each call of

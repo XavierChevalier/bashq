@@ -12,7 +12,7 @@
 # Not run: yum, dnf, microdnf, zypper, pacman, terraform, tofu and podman,
 # not installed here; their questions are taken from their documentation.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 before_each() {
   BAD="$(proof::write setup.sh <<'SH'

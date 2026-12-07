@@ -6,7 +6,7 @@
 # file it does not follow as SC1091, at info level, and resolves the path
 # from the current directory.
 source "${BASHX_LIB:-$(bashx lib)}/bashx.sh"
-source "${BASH_SOURCE[0]%/*}/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # _write <path>: writes standard input to <path> under the case's WORK
 # directory, so that the files of a project are in one tree (each call of
