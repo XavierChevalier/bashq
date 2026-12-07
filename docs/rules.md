@@ -2575,7 +2575,76 @@ STUB(interactive-command): a command waits for an answer or a terminal: apt-get 
 
 ## undefined-function
 
-STUB(undefined-function): a function is called that no file defines.
+A function in a namespace, `deploy::switch`, is called, and no file
+defines it. Bash finds out only when it runs the line: the call fails with
+`command not found` (status 127), often in a branch that rarely runs, after
+a rename or with a typo. ShellCheck reads one file at a time and cannot see
+it; bashq reads every file of the run.
+
+```text
+bin/deploy:7:3 warning deploy::swtich is not defined in any file: the call fails with command not found; did you mean deploy::switch? [undefined-function]
+lib/net.sh:12:5 warning net::cleanup is not defined in any file analysed: the call fails with command not found [undefined-function]
+```
+
+Only names with `::` are checked: no program on the PATH is named so, so
+the name can only be a function's. A call is reported when:
+
+- no analysed file defines a function of that name: at the top level, in
+  a branch, in another function, in any file, sourced by the caller or not;
+- the namespace is the project's: an analysed file defines a function
+  `deploy::…` (for `a::b::c`, `a::b::…`). The API of a library left out of
+  the run is not, so a test that calls bashx's `test::cases` or
+  `mock::calls` without `bashx.sh` in the run is not reported.
+
+The suggestion is the function of the same namespace one or two edits away
+(Levenshtein), when there is one; among several, a swap of two letters
+counts as one edit (`log::wran`: `log::warn`, not `log::run`).
+
+Besides a command, bashq reads as calls:
+
+| Where | Example |
+| --- | --- |
+| the action of a `trap` | `trap 'rm -f "$tmp"; deploy::cleanup' EXIT` |
+| the code of an `eval` | `eval 'deploy::setup'` |
+| an argument that a function of the project runs as a command: it runs `"$1"`, `"$2"`…, or `"$@"` after a fixed number of `shift` at the top of its body | `retry 3 deploy::fetch`, with `retry() { local n=$1; shift; …; "$@"; }` |
+
+Not reported:
+
+- a name built at run time: `"deploy::$action"`, `deploy::"$step"`;
+- a name written anywhere else in the analysed code, other than as the
+  command: in a check that it exists
+  (`declare -F deploy::hook >/dev/null && deploy::hook`, `type -t`,
+  `command -v`), an argument (`mock deploy::fetch`,
+  `register deploy::build`), a string, a heredoc, an
+  `alias deploy::log=…`. That code may define the function, or call it
+  only when it exists;
+- a name that a string defines at run time:
+  `eval "config::get_${key}() { …; }"` defines every `config::get_…`;
+- the calls of a file that may load functions bashq does not see: it, or
+  a file it sources (transitively), sources a path that is not an analysed
+  file (`source "$HOME/.deployrc"`, `. /etc/os-release`, `source "$f"`,
+  `source <( … )`), or evals the output of a command
+  (`eval "$(tool init bash)"`); and the calls of a library (no shebang)
+  that only such files source, since it runs in their shell. A test file
+  that sources a test framework left out of the run is such a file, and so
+  is a helper library only tests source; a library that a script sources
+  too is still checked. A sourced path is matched on its literal end
+  (`"$(dirname "$0")/../lib/log.sh"` is `lib/log.sh`), and `source "$0"`
+  is the script itself;
+- anything, in a project that defines `command_not_found_handle`: it runs
+  instead of the error.
+
+Analyse the whole project in one run (`bashq check .`): a function defined
+only in a file left out looks undefined.
+
+**Fix it.** Correct the name, or define the function. A hook that the
+scripts using a library may define or not: call it only when it exists.
+
+```bash
+if declare -F deploy::post_hook >/dev/null; then
+  deploy::post_hook
+fi
+```
 
 ## source-not-found
 
