@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/XavierChevalier/bashq/compare/v0.3.0...v0.3.1) (2026-12-14)
+
+
+### Documentation
+
+* compare each rule with SonarQube's shell rules ([#18](https://github.com/XavierChevalier/bashq/issues/18)) ([bddc922](https://github.com/XavierChevalier/bashq/commit/bddc922080faff1c08d8965c7163b1e60edbc38e))
+
 ## [0.3.0](https://github.com/XavierChevalier/bashq/compare/v0.2.1...v0.3.0) (2026-12-05)
 
 
