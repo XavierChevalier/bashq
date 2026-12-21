@@ -78,6 +78,9 @@ func (in *Inspector) AddFinding(f Finding) {
 	in.found = append(in.found, f)
 }
 
+// Fix gives the edits that fix the finding added last.
+func (in *Inspector) Fix(edits ...Edit) { in.found[len(in.found)-1].Fix = edits }
+
 // Max returns the max of a rule: the configuration's, or its default.
 func (in *Inspector) Max(rule string) int {
 	if in.s == nil {

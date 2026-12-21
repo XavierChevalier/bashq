@@ -37,7 +37,8 @@ the directory and all it holds.
 ## How to fix it
 
 Put `--` before the operands: `rm -- "$f"`. Or make relative names start
-with a literal: `rm ./"$f"`.
+with a literal: `rm ./"$f"`. [`bashq fix`](../../docs/cli.md#bashq-fix) puts
+the `--` where no word can be an option.
 
 ### Compliant solution
 

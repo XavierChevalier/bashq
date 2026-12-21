@@ -73,6 +73,7 @@ func logicMissingDoubleDash(in *check.Inspector) {
 		return
 	}
 	safe := logicSafePathVariables(in.Tree)
+	options := logicOptionVariables(in.Tree)
 	syntax.Walk(in.Tree, func(n syntax.Node) bool {
 		c, ok := n.(*syntax.CallExpr)
 		if !ok {
@@ -83,22 +84,29 @@ func logicMissingDoubleDash(in *check.Inspector) {
 		if !ok {
 			return true
 		}
+		first := -1 // the first operand
 		for i := 0; i < len(args); i++ {
 			w := args[i]
 			v, isStatic := check.Static(w)
-			if isStatic {
-				if v == "--" {
-					return true
+			if v == "--" {
+				return true
+			}
+			if option := check.Prefix(w); strings.HasPrefix(option, "-") && option != "-" {
+				next := isStatic && logicTakesNext(name, v)
+				switch {
+				case name == "grep" && (strings.HasPrefix(option, "--regexp") || strings.HasPrefix(option, "--file") ||
+					!strings.HasPrefix(option, "--") && next && strings.ContainsAny(option[len(option)-1:], "ef")):
+					skip = -1 // the pattern is given: the operands are files
+				case strings.HasPrefix(option, "--reference"):
+					skip = 0 // the mode or the owner is given
 				}
-				if strings.HasPrefix(v, "-") && len(v) > 1 {
-					if name == "grep" && (v == "-e" || v == "-f" || strings.HasPrefix(v, "--regexp") || strings.HasPrefix(v, "--file")) {
-						skip = -1 // the pattern is given: the operands are files
-					}
-					if logicTakesNext(name, v) {
-						i++
-					}
-					continue
+				if next {
+					i++
 				}
+				continue
+			}
+			if first < 0 {
+				first = i
 			}
 			if skip > 0 {
 				skip--
@@ -113,6 +121,9 @@ func logicMissingDoubleDash(in *check.Inspector) {
 					what = "the pattern"
 				}
 				in.Add("missing-double-dash", w.Pos(), 1, fmt.Sprintf("%s takes %s from an expansion: a value starting with - is read as an option; put -- before it", name, what))
+				if at := args[first].Pos(); logicOnlyOperands(args[first:], options) && check.Holds(in.Src, at, logicSource(args[first])) {
+					in.Fix(check.Edit{Start: int(at.Offset()), End: int(at.Offset()), Text: "-- "})
+				}
 				return true
 			}
 			if name == "grep" && skip == 0 {
@@ -285,4 +296,59 @@ func logicLeadingVariable(w *syntax.Word) string {
 		return ""
 	}
 	return p.Param.Value
+}
+
+// logicSource returns the text of a word.
+func logicSource(w *syntax.Word) string {
+	var b strings.Builder
+	_ = syntax.NewPrinter().Print(&b, w)
+	return b.String()
+}
+
+// logicOptionVariables returns the variables a file assigns a text that
+// starts with -: flag=-f.
+func logicOptionVariables(tree *syntax.File) map[string]bool {
+	out := map[string]bool{}
+	syntax.Walk(tree, func(n syntax.Node) bool {
+		if a, ok := n.(*syntax.Assign); ok && a.Name != nil && a.Value != nil && strings.HasPrefix(check.Prefix(a.Value), "-") {
+			out[a.Name.Value] = true
+		}
+		return true
+	})
+	return out
+}
+
+// logicOnlyOperands reports whether none of the words may be an option: --
+// before them would make it a file. $opts, "${opts[@]}" and "${v:+-f}" may
+// be, and so may an option after the files, cp "$a" "$b" -v.
+func logicOnlyOperands(words []*syntax.Word, options map[string]bool) bool {
+	for _, w := range words {
+		if v, ok := check.Static(w); ok {
+			if strings.HasPrefix(v, "-") {
+				return false
+			}
+			continue
+		}
+		if p := check.Prefix(w); p != "" && p[0] != '-' {
+			continue // ./"$f", "/srv/$f"
+		} else if p != "" {
+			return false // --reference="$f"
+		}
+		quoted, ok := w.Parts[0].(*syntax.DblQuoted)
+		if !ok || len(quoted.Parts) == 0 {
+			return false
+		}
+		switch p := quoted.Parts[0].(type) {
+		case *syntax.CmdSubst:
+		case *syntax.ParamExp:
+			// "${1:?}" only checks the value.
+			replaced := p.Exp != nil && p.Exp.Op != syntax.ErrorUnset && p.Exp.Op != syntax.ErrorUnsetOrNull
+			if p.Param == nil || p.Param.Value == "@" || p.Param.Value == "*" || replaced || p.Index != nil || p.Excl || options[p.Param.Value] {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }

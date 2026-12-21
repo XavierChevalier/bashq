@@ -41,6 +41,11 @@ type Directive struct {
 	From, To int
 	// used counts, per rule, the findings it turned off.
 	used map[string]int
+	// text is its line, that starts at offset in the file. closed tells that
+	// a bashq-enable ends it.
+	text   string
+	offset int
+	closed bool
 }
 
 var directiveRe = regexp.MustCompile(`(?:^|\s)#\s*bashq-(disable-next-line|disable-line|disable|enable)\b(.*)$`)
@@ -54,8 +59,11 @@ func parseDirectives(path string, src []byte) ([]*Directive, []Finding) {
 	header := true // only comments and blank lines so far
 	// Open bashq-disable blocks, by rule.
 	open := map[string]*Directive{}
+	next := 0 // where the next line starts
 	for i, text := range lines {
 		nr := i + 1
+		offset := next
+		next += len(text) + 1
 		trimmed := strings.TrimSpace(text)
 		m := directiveRe.FindStringSubmatch(text)
 		if m == nil {
@@ -86,6 +94,7 @@ func parseDirectives(path string, src []byte) ([]*Directive, []Finding) {
 					if d.To == 0 || d.To > nr {
 						d.To = nr
 					}
+					d.closed = true
 					delete(open, r)
 				}
 			}
@@ -115,7 +124,7 @@ func parseDirectives(path string, src []byte) ([]*Directive, []Finding) {
 		if len(known) == 0 {
 			continue
 		}
-		d := &Directive{Path: path, Line: nr, Kind: kind, Rules: known, Reason: reason, used: map[string]int{}}
+		d := &Directive{Path: path, Line: nr, Kind: kind, Rules: known, Reason: reason, used: map[string]int{}, text: text, offset: offset}
 		switch kind {
 		case "disable-next-line":
 			d.Kind, d.From, d.To = "next-line", nr+1, nr+1
@@ -211,10 +220,14 @@ func ApplyDirectives(findings []Finding, paths []string, s *Settings, unused boo
 				if d.used[r] > 0 || !s.Enabled(r) || s.Excluded(r, d.Path) {
 					continue
 				}
-				out.Kept = append(out.Kept, Finding{
+				f := Finding{
 					Rule: directiveRule, Location: Location{Path: d.Path, Line: d.Line}, Value: 1, Severity: "error",
 					Message: fmt.Sprintf("bashq-disable%s turns off %s, but nothing here breaks it: remove it", kindSuffix(d.Kind), r),
-				})
+				}
+				if !d.closed { // its bashq-enable would be left alone
+					f.Fix = d.withoutRule(r, d.text, d.offset)
+				}
+				out.Kept = append(out.Kept, f)
 			}
 		}
 	}

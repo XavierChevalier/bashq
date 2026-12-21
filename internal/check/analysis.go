@@ -161,6 +161,12 @@ type Location struct {
 	EndLine int    `json:"end_line,omitempty"`
 }
 
+// Edit replaces the bytes [Start, End) of a file with Text.
+type Edit struct {
+	Start, End int
+	Text       string
+}
+
 // Finding is one problem reported by a rule.
 type Finding struct {
 	// Rule is the rule name; for ShellCheck, the code (SC2086).
@@ -182,6 +188,9 @@ type Finding struct {
 	// Allowed is the value or count the baseline tolerates, when the
 	// baseline has a row for this finding that it exceeds.
 	Allowed int `json:"allowed,omitempty"`
+	// Fix is what bashq fix does about it: edits that leave the script do
+	// what it did. Empty when that takes someone to decide.
+	Fix []Edit `json:"-"`
 }
 
 // Findings applies the rules to an analysis. ShellCheck findings are added
