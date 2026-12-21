@@ -1,0 +1,63 @@
+name: bashq
+description: Checks the quality of bash scripts, ShellCheck included, and annotates the pull request.
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  paths:
+    description: The files and directories to check, separated by spaces.
+    default: "."
+  args:
+    description: The options of bashq check.
+    default: "--shellcheck always --format github"
+  version:
+    description: The version of bashq to run, such as 0.3.1. By default, that of the action.
+    default: ""
+
+outputs:
+  version:
+    description: The version of bashq installed, on the PATH of the next steps.
+    value: ${{ steps.install.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        ACTION: ${{ github.action_path }}
+      run: |
+        # release-please writes version.txt with the tag: uses: …@v0.3.1 runs 0.3.1.
+        version="${VERSION:-$(<"${ACTION}/version.txt")}"
+        case "${RUNNER_OS}" in
+          Linux) os=linux ;;
+          macOS) os=darwin ;;
+          *) echo "::error::bashq has no binary for ${RUNNER_OS}" >&2 && exit 1 ;;
+        esac
+        case "${RUNNER_ARCH}" in
+          X64) arch=amd64 ;;
+          ARM64) arch=arm64 ;;
+          *) echo "::error::bashq has no binary for ${RUNNER_ARCH}" >&2 && exit 1 ;;
+        esac
+        dir="${RUNNER_TEMP}/bashq-${version}"
+        archive="bashq_${version}_${os}_${arch}.tar.gz"
+        url="https://github.com/XavierChevalier/bashq/releases/download/v${version}"
+        mkdir -p -- "${dir}"
+        cd -- "${dir}" || exit 1
+        curl -fsSL --retry 3 --max-time 120 -o "${archive}" "${url}/${archive}"
+        curl -fsSL --retry 3 --max-time 120 -o checksums.txt "${url}/checksums.txt"
+        # shasum: macOS has no sha256sum.
+        awk -v name="${archive}" '$2 == name' checksums.txt | shasum -a 256 -c -
+        tar -xzf "${archive}" bashq
+        echo "${dir}" >>"${GITHUB_PATH}"
+        echo "version=${version}" >>"${GITHUB_OUTPUT}"
+    - shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        ARGS: ${{ inputs.args }}
+      run: |
+        read -ra args <<<"${ARGS}"
+        read -ra paths <<<"${PATHS}"
+        bashq check "${args[@]}" -- "${paths[@]}"

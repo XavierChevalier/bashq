@@ -119,11 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-      - run: go install github.com/XavierChevalier/bashq/cmd/bashq@v0.4.0 # x-release-please-version
-      - run: bashq check --shellcheck always --format github
+      - uses: XavierChevalier/bashq@v0.4.0 # x-release-please-version
 ```
 
 Issues show up as annotations on the pull request.

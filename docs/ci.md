@@ -16,12 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-      - run: go install github.com/XavierChevalier/bashq/cmd/bashq@v0.4.0 # x-release-please-version
-      # ShellCheck is preinstalled on GitHub's Ubuntu runners.
-      - run: bashq check --shellcheck always --format github
+      - uses: XavierChevalier/bashq@v0.4.0 # x-release-please-version
       - if: always()
         run: bashq metrics --top 20 >>"${GITHUB_STEP_SUMMARY}"
 ```
@@ -29,8 +24,31 @@ jobs:
 `--format github` prints one workflow command per issue. GitHub shows each
 one on the line in the "Files changed" tab, and the job fails on exit code 1.
 
-Pin a version (`@v0.1.0`) rather than `@latest`, so that a new release with
-different scores does not fail an unrelated pull request.
+The action downloads the release binary of its own version, checks it against
+the release's `checksums.txt`, runs `bashq check` and leaves `bashq` on the
+`PATH` of the next steps. It runs on Linux and macOS runners.
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `paths` | `.` | the files and directories to check, separated by spaces |
+| `args` | `--shellcheck always --format github` | the [options](cli.md#bashq-check) of `bashq check` |
+| `version` | the action's | another version of bashq |
+
+ShellCheck is preinstalled on GitHub's Ubuntu runners, not on the macOS ones.
+
+A new release with different scores must not fail an unrelated pull request, so
+name a version, or its commit. Dependabot then opens a pull request for each
+release:
+
+```yaml
+# .github/dependabot.yml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+```
 
 ### Code scanning (SARIF)
 
@@ -43,8 +61,10 @@ Advanced Security.
       contents: read
       security-events: write
     steps:
-      # … checkout, install as above
-      - run: bashq check --format sarif --output bashq.sarif
+      # … checkout, as above
+      - uses: XavierChevalier/bashq@v0.4.0 # x-release-please-version
+        with:
+          args: --shellcheck always --format sarif --output bashq.sarif
         continue-on-error: true
       - uses: github/codeql-action/upload-sarif@v4
         with:
