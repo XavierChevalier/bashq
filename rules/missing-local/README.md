@@ -118,7 +118,23 @@ inner
 echo "y=${y-unset}"
 ```
 
-bashq reports `y` in `inner`, and the script prints `y=1`.
+bashq reports `y` in `inner`, and the script prints `y=1`. When `outer` calls
+`inner` and nothing else does, the assignment sets the `y` of `outer`, and
+bashq does not report it:
+
+```bash
+#!/usr/bin/env bash
+outer() {
+  local y
+  inner() { y=1; }
+  inner
+  echo "in outer: y=$y"
+}
+outer
+echo "y=${y-unset}"
+```
+
+It prints `in outer: y=1`, then `y=unset`.
 
 ## What is not reported
 

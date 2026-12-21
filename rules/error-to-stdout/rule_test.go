@@ -16,6 +16,7 @@ func TestErrorToStdout(t *testing.T) {
 		{"a block or a function redirected to stderr", "{ echo \"error: x\"; exit 1; } >&2\ndie() {\n  echo \"fatal: $1\"\n  exit 1\n} >&2\n", ""},
 		{"to a file or captured", "echo \"error: x\" >>log\nmsg=$(echo \"error: x\")\necho \"error\" | logger\n", ""},
 		{"exit 0 is no failure", "echo \"done\"\nexit 0\n", ""},
+		{"an error before return 0 is the function's result", "result() {\n  [[ -s $1 ]] || {\n    echo \"ERROR no answer, see $1\"\n    return 0\n  }\n  echo \"error: $1\"\n  return\n}\n", "6:result"},
 		{"usage on --help goes to stdout", "echo \"usage: deploy.sh <host>\"\n", ""},
 		{"error in the middle of a word is not an error", "echo \"terror\"\necho \"errors found: 0\"\n", ""},
 	})
