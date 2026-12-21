@@ -45,7 +45,7 @@ duplication:
 shellcheck:
   enabled: auto
   severity: warning
-  args: ["-x", "-e", "SC1091"]
+  args: ["-e", "SC1091"]
 
 embedded:
   enabled: true

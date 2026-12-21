@@ -95,8 +95,11 @@ ShellCheck runs with `--severity=warning` by default (errors and warnings
 only), so the `info` and `style` comments of the noncompliant example
 were left out. The
 [`shellcheck.args`](../../docs/configuration.md#shellcheck) you give it come after:
-`--severity=style` brings them back, `-e SC1091` excludes a code, `-x`
-follows sources.
+`--severity=style` brings them back, `-e SC1091` excludes a code.
+
+bashq runs ShellCheck with `--external-sources` (`-x`): it reads the files a
+script sources, when it can tell which (a constant path, or a `# shellcheck
+source=…` directive), so a variable or a function they define is known.
 
 On the noncompliant example, `--severity=style` adds two notes to the two
 findings:

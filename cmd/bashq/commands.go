@@ -228,7 +228,7 @@ duplication:
 shellcheck:
   enabled: auto      # auto (when installed), always, never
   severity: warning  # lowest level reported: error, warning, info, style
-  args: ["-x"]
+  args: []           # extra arguments, e.g. ["-e", "SC1091"]
 
 # Known debt, written by "bashq baseline": these issues do not fail the check.
 # baseline: .bashq-baseline.tsv
