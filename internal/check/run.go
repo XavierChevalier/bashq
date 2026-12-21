@@ -18,6 +18,9 @@ type Options struct {
 	// Ratchet reports baseline rows that tolerate more than needed, and
 	// bashq-disable directives that turn off nothing.
 	Ratchet bool
+	// ShellCheckCache is the directory that keeps ShellCheck's comments
+	// from one run to the next ("" for none).
+	ShellCheckCache string
 }
 
 // Report is the outcome of a run.
@@ -69,7 +72,7 @@ func Run(opts Options) (*Report, error) {
 			return nil, err
 		}
 		if ok && len(analysis.Files) > 0 {
-			found, err := analysis.ShellCheckFindings(opts.Config.ShellCheck)
+			found, err := analysis.ShellCheckFindings(opts.Config.ShellCheck, opts.ShellCheckCache)
 			if err != nil {
 				return nil, err
 			}

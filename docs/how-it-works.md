@@ -35,13 +35,31 @@ paths ─▶ discover ─▶ parse (mvdan/sh) ─┬─▶ metrics ─┐
    --external-sources` on each file, one process per CPU at a time. A file's
    findings depend on it and on what it sources, not on the files next to it.
    Each comment becomes a finding attributed to the function around its line.
+   What ShellCheck said of a script is [cached](#the-shellcheck-cache).
 7. **Rules and baseline** (`internal/check`): compare the measures and the
    candidates with the thresholds, then the findings with the baseline.
 8. **Report** (`internal/report`): text, JSON, SARIF, Sonar, GitHub,
    Prometheus.
 
-Nothing is cached, and nothing runs but ShellCheck. bashq never executes
-the scripts it reads.
+Nothing runs but ShellCheck. bashq never executes the scripts it reads.
+
+## The ShellCheck cache
+
+ShellCheck takes most of the time of a run, so bashq keeps what it said of
+each script in the user's cache directory (`~/.cache/bashq/shellcheck` on
+Linux, `~/Library/Caches/bashq/shellcheck` on macOS). An entry is named after
+a hash of all that its content depends on:
+
+- the version of ShellCheck, `shellcheck.severity`, `shellcheck.args`, the
+  files these name, and `SHELLCHECK_OPTS`;
+- the `.shellcheckrc` files of the script's directory, of its parents and of
+  the user;
+- the path and the text of the script, and of every file it may source, or
+  that one of them may source.
+
+Change one of them and ShellCheck reads the script again, with those that
+source it. An entry no run has read for 30 days is deleted. `--no-cache`
+neither reads nor writes the cache.
 
 ## Why a syntax tree
 

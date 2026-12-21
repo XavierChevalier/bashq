@@ -49,6 +49,7 @@ reports the issues left.
 | `--no-baseline` | ignore the baseline: report every issue |
 | `--no-ratchet` | do not fail on baseline rows that tolerate more than needed, nor on [disable comments](disable.md) that turn off nothing |
 | `--shellcheck <mode>` | `auto`, `always` or `never` (default: the configuration's, `auto`) |
+| `--no-cache` | run ShellCheck on every script, those that did not change too ([the cache](how-it-works.md#the-shellcheck-cache)) |
 
 ### Formats
 
@@ -134,7 +135,7 @@ bashq baseline [options] [paths...]
 Runs the check without a baseline and writes every issue to the baseline
 file: `--baseline <file>`, else the configuration's `baseline`, else
 `.bashq-baseline.tsv`. It takes the options of `check` that select issues
-(`--rule`, `--max`, `--shellcheck`, `--exclude`, `--config`).
+(`--rule`, `--max`, `--shellcheck`, `--no-cache`, `--exclude`, `--config`).
 
 ## bashq rules
 
@@ -160,3 +161,5 @@ an existing one.
 | --- | --- |
 | `NO_COLOR` | no colours in text output |
 | `PATH` | where `shellcheck` is looked up, unless `shellcheck.path` is set |
+| `XDG_CACHE_HOME` | on Linux, the directory of the [ShellCheck cache](how-it-works.md#the-shellcheck-cache) (default: `~/.cache`) |
+| `SHELLCHECK_OPTS` | read by ShellCheck itself |

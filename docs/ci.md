@@ -32,6 +32,20 @@ one on the line in the "Files changed" tab, and the job fails on exit code 1.
 Pin a version (`@v0.1.0`) rather than `@latest`, so that a new release with
 different scores does not fail an unrelated pull request.
 
+### Keep the ShellCheck cache
+
+On a big repository ShellCheck takes most of the job. Keep what it said of the
+scripts that did not change ([the cache](how-it-works.md#the-shellcheck-cache)),
+in a step before `bashq check`:
+
+```yaml
+      - uses: actions/cache@v5
+        with:
+          path: ~/.cache/bashq
+          key: bashq-${{ github.sha }}
+          restore-keys: bashq-
+```
+
 ### Code scanning (SARIF)
 
 GitHub code scanning keeps a history of the issues and closes them when
