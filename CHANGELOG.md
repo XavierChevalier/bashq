@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/XavierChevalier/bashq/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* a GitHub action installs bashq and runs the check ([#25](https://github.com/XavierChevalier/bashq/issues/25)) ([e42f4ae](https://github.com/XavierChevalier/bashq/commit/e42f4ae8ff90faaabb421eead31baff20a00ea75))
+
+
+### Bug Fixes
+
+* an option's value, a local set by a nested function and a result are not findings ([#23](https://github.com/XavierChevalier/bashq/issues/23)) ([98e47d8](https://github.com/XavierChevalier/bashq/commit/98e47d8169214de6baa675aeb9f0d32fff91b4f4))
+
+
+### Performance
+
+* ShellCheck only reads the scripts that changed ([#22](https://github.com/XavierChevalier/bashq/issues/22)) ([8a1b0cd](https://github.com/XavierChevalier/bashq/commit/8a1b0cdfe2ff32a4caa5fb226e4ad907c23ee077))
+
 ## [0.4.0](https://github.com/XavierChevalier/bashq/compare/v0.3.1...v0.4.0) (2026-12-22)
 
 
