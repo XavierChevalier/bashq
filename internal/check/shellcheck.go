@@ -2,6 +2,7 @@ package check
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,8 +47,9 @@ type shellCheckComment struct {
 
 // ShellCheckFindings runs ShellCheck on the analysed files, one per CPU at a
 // time, and returns its comments as findings, attributed to the function they
-// are in.
-func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) {
+// are in. The files whose comments are in cacheDir ("" for no cache) are not
+// read again.
+func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck, cacheDir string) ([]Finding, error) {
 	// The snippets of host files (workflows, Dockerfiles…) are not files:
 	// ShellCheck reads them from temporary files, as bash. Their sources
 	// keep the lines of their host, so its lines are the host's.
@@ -90,16 +92,34 @@ func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) 
 	// keeps one CPU busy, not the files that would share its process.
 	comments := make([][]shellCheckComment, len(jobs))
 	errs := make([]error, len(jobs))
+	cache := newShellCheckCache(cacheDir, cfg, a)
 	cpus := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
 	for i, j := range jobs {
+		key := ""
+		if cache != nil {
+			key = cache.key(cmp.Or(virtual[j.path], j.path), j.extra)
+			if found, ok := cache.read(key); ok {
+				for k := range found {
+					found[k].File = j.path
+				}
+				comments[i] = found
+				continue
+			}
+		}
 		cpus <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-cpus }()
 			comments[i], errs[i] = runShellCheck(cfg, j.extra, j.path)
+			if cache != nil && errs[i] == nil {
+				cache.write(key, comments[i])
+			}
 		})
 	}
 	wg.Wait()
+	if cache != nil {
+		cache.trim()
+	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}

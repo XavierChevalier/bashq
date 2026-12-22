@@ -5,6 +5,8 @@
 bashq is one static binary. [ShellCheck](https://www.shellcheck.net) is
 optional: with it on the `PATH`, `bashq check` merges its findings.
 
+In GitHub Actions, use [the action](ci.md#github-actions).
+
 ## With Go
 
 ```bash

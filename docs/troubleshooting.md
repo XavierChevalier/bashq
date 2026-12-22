@@ -67,7 +67,9 @@ the runner image, or a fixed download), and baseline with the same version.
 
 ## `bashq check` is slow
 
-The measures take milliseconds. ShellCheck takes the rest: it is the slow
-part on big files. `bashq check --shellcheck never` shows the difference.
-bashq already runs one ShellCheck per CPU. Excluding generated or vendored
-scripts helps both.
+ShellCheck takes most of the first run: it is the slow part on big files.
+`bashq check --shellcheck never` shows the difference. bashq already runs one
+ShellCheck per CPU, and the next runs only read the scripts that changed
+([the cache](how-it-works.md#the-shellcheck-cache)). In CI, keep the cache
+between runs ([how](ci.md#keep-the-shellcheck-cache)). Excluding generated or
+vendored scripts helps all of it.

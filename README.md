@@ -34,7 +34,8 @@ SonarQube, for the language SonarQube's free edition does not analyse.
 Everything is computed on the syntax tree of [mvdan/sh](https://github.com/mvdan/sh),
 the parser behind shfmt. Heredocs, quotes, comments and the awk or jq
 programs inside a script cannot fool it. One static binary, no runtime. A
-200-script repository takes under 0.1 s, plus ShellCheck when it runs.
+370-script repository takes 2 s on 4 CPUs. ShellCheck adds 15 s the first
+time, then only what the scripts that changed need.
 
 ## Install
 
