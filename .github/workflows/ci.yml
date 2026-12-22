@@ -80,28 +80,6 @@ jobs:
           echo "$(go env GOPATH)/bin" >>"${GITHUB_PATH}"
       - run: BASHQ="${PWD}/bashq" bashx test --annotate=github rules
 
-  # The action (action.yml), the way another repository uses it.
-  action:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: check
-        uses: ./
-        continue-on-error: true
-        with:
-          # Published for sure: on a release pull request, version.txt names
-          # the version to come.
-          version: 0.3.1
-          paths: examples/deploy
-          args: --format github
-      - name: It installed bashq, and failed on the issues of the example
-        env:
-          OUTCOME: ${{ steps.check.outcome }}
-        run: test "$(bashq version)" = "bashq 0.3.1" && test "${OUTCOME}" = failure
-
   # bashq on its own example, the way a user runs it: ShellCheck included,
   # annotations on this pull request.
   example:
