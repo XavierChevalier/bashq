@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -179,6 +180,7 @@ type checkFlags struct {
 	noBaseline bool
 	noRatchet  bool
 	shellcheck string
+	noCache    bool
 }
 
 func newCheckFlags(name, synopsis string, stderr io.Writer) *checkFlags {
@@ -187,6 +189,7 @@ func newCheckFlags(name, synopsis string, stderr io.Writer) *checkFlags {
 	f.fs.Var(&f.maxes, "max", "override a threshold: `rule=N` (repeatable)")
 	f.fs.StringVar(&f.baseline, "baseline", "", "baseline `file` (default: baseline in the configuration)")
 	f.fs.StringVar(&f.shellcheck, "shellcheck", "", "run ShellCheck: `auto`, always or never (default: the configuration's, auto)")
+	f.fs.BoolVar(&f.noCache, "no-cache", false, "run ShellCheck on every script, those that did not change too")
 	return f
 }
 
@@ -215,9 +218,13 @@ func (f *checkFlags) options(cfg *config.Config) (check.Options, error) {
 	if f.noBaseline {
 		baseline = ""
 	}
+	cache := ""
+	if dir, err := os.UserCacheDir(); err == nil && !f.noCache {
+		cache = filepath.Join(dir, "bashq", "shellcheck")
+	}
 	return check.Options{
 		Config: cfg, Paths: f.paths, Only: f.rules,
-		Baseline: baseline, Ratchet: !f.noRatchet,
+		Baseline: baseline, Ratchet: !f.noRatchet, ShellCheckCache: cache,
 	}, nil
 }
 
