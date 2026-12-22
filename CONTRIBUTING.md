@@ -18,6 +18,7 @@ CI runs the same checks, and more:
 | `proofs` | each rule's proof, `rules/<rule>/proof.test.sh`: the code it reports does go wrong when bash runs it |
 | `fuzz` | one minute of fuzzing of the analyzer: no panic, increments that add up |
 | `example` | `bashq check` with ShellCheck on `examples/deploy`: exactly its three known issues |
+| `action` | when `action.yml` changes: the GitHub action installs a release on Linux and macOS, and fails on the example's issues |
 | `PR title` | the title follows Conventional Commits (below) |
 
 ## Where things are
