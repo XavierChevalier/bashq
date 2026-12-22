@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/XavierChevalier/bashq/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* bashq fix edits the scripts for the issues that take no decision ([#24](https://github.com/XavierChevalier/bashq/issues/24)) ([8ee4af5](https://github.com/XavierChevalier/bashq/commit/8ee4af51dfed862b1efebcebc44a50fc38761946))
+
 ## [0.5.0](https://github.com/XavierChevalier/bashq/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
