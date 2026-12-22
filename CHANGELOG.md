@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/XavierChevalier/bashq/compare/v0.3.1...v0.4.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* a finding that came from a source ShellCheck did not follow (SC2154, SC2034) goes away; the ratchet then asks to remove its baseline row or its disable comment.
+
+### Bug Fixes
+
+* ShellCheck findings no longer depend on the number of CPUs ([#20](https://github.com/XavierChevalier/bashq/issues/20)) ([757acae](https://github.com/XavierChevalier/bashq/commit/757acaeccaae5267e67cbec89201890d172997f3))
+
 ## [0.3.1](https://github.com/XavierChevalier/bashq/compare/v0.3.0...v0.3.1) (2026-12-14)
 
 
