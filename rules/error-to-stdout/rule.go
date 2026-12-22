@@ -33,7 +33,9 @@ var logicErrorWords = regexp.MustCompile(`(?i)^\s*(error|fatal|failed|failure|ca
 //
 // Not reported: output redirected to stderr (>&2, 1>&2, >/dev/stderr),
 // itself or around its block, function or loop; output captured by $( … )
-// or piped; any other redirection, which sends it elsewhere on purpose.
+// or piped; any other redirection, which sends it elsewhere on purpose; a
+// text right before return 0 or exit 0: the function succeeds, and the text is
+// its result.
 func logicErrorToStdout(in *check.Inspector) {
 	if !in.On("error-to-stdout") {
 		return
@@ -50,8 +52,11 @@ func logicErrorToStdout(in *check.Inspector) {
 			switch c := s.Cmd.(type) {
 			case *syntax.CallExpr:
 				if text, ok := logicMessage(c); ok {
-					failing := i+1 < len(stmts) && logicFailingExit(stmts[i+1])
-					if failing || logicErrorWords.MatchString(text) {
+					status, ends := "", false
+					if i+1 < len(stmts) {
+						status, ends = logicExitStatus(stmts[i+1])
+					}
+					if failing := ends && status != ""; failing || (!ends && logicErrorWords.MatchString(text)) {
 						in.Add("error-to-stdout", s.Pos(), 1, "error message written to standard output: add >&2")
 					}
 				}
@@ -103,14 +108,14 @@ func logicMessage(c *syntax.CallExpr) (string, bool) {
 	return "", false
 }
 
-// logicFailingExit reports whether a statement is exit or return with a
-// non-zero literal status.
-func logicFailingExit(s *syntax.Stmt) bool {
+// logicExitStatus returns the literal status of an exit or a return, without
+// its leading zeros: "" for 0.
+func logicExitStatus(s *syntax.Stmt) (string, bool) {
 	c, ok := s.Cmd.(*syntax.CallExpr)
 	if !ok || len(c.Args) != 2 {
-		return false
+		return "", false
 	}
 	name, _ := check.Static(c.Args[0])
 	status, ok := check.Static(c.Args[1])
-	return (name == "exit" || name == "return") && ok && strings.Trim(status, "0") != "" && strings.Trim(status, "0123456789") == ""
+	return strings.TrimLeft(status, "0"), (name == "exit" || name == "return") && ok && status != "" && strings.Trim(status, "0123456789") == ""
 }

@@ -2,6 +2,7 @@ package missingdoubledash
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/XavierChevalier/bashq/internal/check"
@@ -27,14 +28,42 @@ var logicDashCommands = map[string]int{
 	"chmod": 1, "chown": 1, "chgrp": 1, "grep": 0,
 }
 
-// logicGrepValueOptions are grep's options followed by a value.
-var logicGrepValueOptions = map[string]bool{"-e": true, "-f": true, "-m": true, "-A": true, "-B": true, "-C": true, "-d": true, "-D": true}
+// logicValueOptions are, per command, the options whose value is the next
+// word: their letters, and the GNU long names.
+var logicValueOptions = map[string]struct {
+	letters string
+	long    []string
+}{
+	"cp":    {"St", []string{"--suffix", "--target-directory"}},
+	"mv":    {"St", []string{"--suffix", "--target-directory"}},
+	"ln":    {"St", []string{"--suffix", "--target-directory"}},
+	"touch": {"drt", []string{"--date", "--reference"}},
+	"mkdir": {"m", []string{"--mode"}},
+	"ls":    {"ITw", []string{"--ignore", "--hide", "--tabsize", "--width"}},
+	"chmod": {"", []string{"--reference"}},
+	"chown": {"", []string{"--reference", "--from"}},
+	"chgrp": {"", []string{"--reference"}},
+	"grep": {"efmABCdD", []string{"--regexp", "--file", "--max-count", "--after-context", "--before-context", "--context",
+		"--include", "--exclude", "--exclude-from", "--exclude-dir", "--label"}},
+}
+
+// logicTakesNext reports whether the value of an option of a command is the
+// next word: touch -d "$date", mkdir -pm "$mode", grep --file "$list". Not
+// when it ends the option's own word: mkdir -m700, touch --date=now.
+func logicTakesNext(command, option string) bool {
+	values := logicValueOptions[command]
+	if strings.HasPrefix(option, "--") {
+		return slices.Contains(values.long, option)
+	}
+	return strings.IndexAny(option[1:], values.letters) == len(option)-2
+}
 
 // logicMissingDoubleDash reports a file command (rm, cp, mv, ln, chmod…,
 // and grep's pattern) whose first operand starts with an expansion and is
 // not preceded by --: a value starting with - is read as an option.
 // rm "$f" removes the wrong thing when f is -rf. A word that starts with a
-// literal ("./$f", "/srv/$f") is safe, and so are grep -e and grep -f.
+// literal ("./$f", "/srv/$f") is safe, and so are grep -e and grep -f. The
+// value of an option is no operand: touch -d "$date" -- "$f".
 // So is a word that starts with a variable that, in the whole file, is only
 // ever assigned a path starting with /, ./ or ~, or the output of mktemp,
 // pwd, realpath, readlink -f or dirname of such a path or of the script's
@@ -65,7 +94,7 @@ func logicMissingDoubleDash(in *check.Inspector) {
 					if name == "grep" && (v == "-e" || v == "-f" || strings.HasPrefix(v, "--regexp") || strings.HasPrefix(v, "--file")) {
 						skip = -1 // the pattern is given: the operands are files
 					}
-					if name == "grep" && logicGrepValueOptions[v] {
+					if logicTakesNext(name, v) {
 						i++
 					}
 					continue

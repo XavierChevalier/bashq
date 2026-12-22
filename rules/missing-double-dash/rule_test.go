@@ -23,6 +23,8 @@ func TestMissingDoubleDash(t *testing.T) {
 		{"a loop over absolute paths", "for f in /etc/*.conf; do cat \"$f\"; done\n", ""},
 		{"a variable assigned something else too", "f=/etc/x\nf=$1\nrm \"$f\"\n", "3:(top level)"},
 		{"a loop over relative names", "for f in *.txt; do rm \"$f\"; done\n", "1:(top level)"},
+		{"the value of an option is no operand", "touch -d \"$date\" -- \"$f\"\ntouch -r \"$ref\" -- \"$f\"\nmkdir -pm \"$mode\" -- \"$d\"\ncp -t \"$dir\" -- \"$f\"\ntouch --date \"$date\" -- \"$f\"\ngrep -rA \"$n\" -- \"$p\" f\n", ""},
+		{"the operand after it is", "touch -d \"$date\" \"$f\"\nmkdir -m700 \"$d\"\ntouch --date=now \"$f\"\nrm -rf \"$d\"\n", "1:(top level) 2:(top level) 3:(top level) 4:(top level)"},
 		{"a wrapper passes its options on purpose", "exec grep -E \"$@\"\nrm -f $*\n", ""},
 	})
 }

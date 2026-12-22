@@ -94,6 +94,8 @@ line `-x`. `grep -e "-x" notes.txt` finds it.
   `mktemp`, `pwd`, `realpath` or `readlink -f` (`-e`, `-m`), or of
   `dirname` of such a path or of the script's own (`$0`,
   `${BASH_SOURCE[0]}`) (assignments and the words of `for` loops);
+- the value of an option, which is no operand: `touch -d "$date" -- "$f"`,
+  `mkdir -pm "$mode" -- "$dir"`, `cp -t "$dir" -- "$f"`;
 - `"$@"` and `$*`: a wrapper passes its own arguments, options included, on
   purpose.
 
@@ -109,6 +111,7 @@ target=$(readlink -f -- "$f")
 dir=$(dirname "${BASH_SOURCE[0]}")
 rm "$tmp" "$here/x" "$abs" "$target" "$dir/x"
 chmod "$mode" -- "$f"
+touch -d "$date" -- "$f"
 grep -e "$pattern" -- "$f"
 search() { grep -E "$@"; }
 ```

@@ -246,3 +246,22 @@ SH
   capture bash -c 'outer() { local y; inner() { y=1; }; }; outer; inner; echo "${y-unset}"'
   assert "${STDOUT}" == 1
 }
+
+test_a_function_called_only_where_it_is_declared_sets_the_local_there() {
+  local script
+  script="$(proof::write inside.sh <<'SH'
+#!/usr/bin/env bash
+outer() {
+  local y
+  inner() { y=1; }
+  inner
+  echo "in outer: y=$y"
+}
+outer
+echo "y=${y-unset}"
+SH
+)"
+  proof::silent missing-local "${script}"
+  capture bash "${script}"
+  assert "${STDOUT}" == $'in outer: y=1\ny=unset'
+}

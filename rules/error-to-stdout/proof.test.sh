@@ -106,3 +106,24 @@ test_usage_for_help_goes_to_standard_output() {
   assert "${STATUS}" == 0
   assert "${STDOUT}" == "usage: kept.sh [--help]"
 }
+
+test_a_text_before_return_0_is_the_result_of_the_function() {
+  local script
+  script="$(proof::write result.sh <<'SH'
+#!/usr/bin/env bash
+verdict() {
+  [[ -s "$1" ]] || {
+    echo "ERROR no answer in $1"
+    return 0
+  }
+  cat -- "$1"
+}
+result="$(verdict "$1")" && echo "the verdict: ${result}"
+SH
+)"
+  proof::silent error-to-stdout "${script}"
+  capture bash "${script}" none
+  assert "${STATUS}" == 0
+  assert "${STDOUT}" == "the verdict: ERROR no answer in none"
+  assert "${STDERR}" empty
+}

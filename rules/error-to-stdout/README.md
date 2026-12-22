@@ -89,6 +89,8 @@ usage.sh:3:3 warning error message written to standard output: add >&2 [error-to
   elsewhere, by the command itself or around its block, loop or function
   (`die() { …; } >&2`);
 - output captured by `$( … )` or piped;
+- a text right before `return 0` or `exit 0`: the function succeeds, and the
+  text is its result, `echo "ERROR no answer"; return 0`;
 - `usage:` on its own, before an `exit 0`: a `--help` rightly prints it to
   standard output.
 

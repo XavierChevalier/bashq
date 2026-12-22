@@ -129,3 +129,18 @@ test_a_wrapper_passes_its_options_with_dollar_at() {
   capture bash -c 'search() { grep "$@"; }; search -i error log.txt'
   assert "${STDOUT}" == "Error"
 }
+
+test_the_value_of_an_option_is_read_as_it_is() {
+  local script
+  script="$(proof::write value.sh <<'SH'
+#!/usr/bin/env bash
+touch -d "$1" -- "$2"
+mkdir -pm "$3" -- "$4"
+SH
+)"
+  proof::silent missing-double-dash "${script}"
+  # A value starting with - after -d is a date, not an option.
+  capture bash "${script}" "-1 day" -rf 700 -d
+  assert "${STATUS}" == 0
+  assert "$(find . -maxdepth 1 -name '-*' | sort | tr '\n' ' ')" == "./-d ./-rf "
+}
