@@ -15,9 +15,6 @@ import (
 	"github.com/XavierChevalier/bashq/internal/config"
 )
 
-// shellCheckBatch is the most files given to one shellcheck run.
-const shellCheckBatch = 200
-
 // ErrNoShellCheck is returned when shellcheck is required and missing.
 var ErrNoShellCheck = errors.New("shellcheck not found on the PATH (install it, or set shellcheck.enabled: never)")
 
@@ -47,9 +44,9 @@ type shellCheckComment struct {
 	Message   string `json:"message"`
 }
 
-// ShellCheckFindings runs ShellCheck on the analysed files, in parallel
-// batches, and returns its comments as findings, attributed to the function
-// they are in.
+// ShellCheckFindings runs ShellCheck on the analysed files, one per CPU at a
+// time, and returns its comments as findings, attributed to the function they
+// are in.
 func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) {
 	// The snippets of host files (workflows, Dockerfiles…) are not files:
 	// ShellCheck reads them from temporary files, as bash. Their sources
@@ -77,32 +74,38 @@ func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) 
 		snippets = append(snippets, tmp)
 	}
 
-	type batch struct {
-		paths []string
+	type job struct {
+		path  string
 		extra []string
 	}
-	var batches []batch
-	size := min(shellCheckBatch, max(1, (len(scripts)+runtime.GOMAXPROCS(0)-1)/runtime.GOMAXPROCS(0)))
-	for start := 0; start < len(scripts); start += size {
-		batches = append(batches, batch{paths: scripts[start:min(start+size, len(scripts))]})
+	var jobs []job
+	for _, p := range scripts {
+		jobs = append(jobs, job{path: p})
 	}
-	for start := 0; start < len(snippets); start += shellCheckBatch {
-		batches = append(batches, batch{paths: snippets[start:min(start+shellCheckBatch, len(snippets))], extra: []string{"--shell=bash"}})
+	for _, p := range snippets {
+		jobs = append(jobs, job{p, []string{"--shell=bash"}})
 	}
 
-	comments := make([][]shellCheckComment, len(batches))
-	errs := make([]error, len(batches))
+	// One process per file: ShellCheck starts in milliseconds, and a big file
+	// keeps one CPU busy, not the files that would share its process.
+	comments := make([][]shellCheckComment, len(jobs))
+	errs := make([]error, len(jobs))
+	cpus := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var wg sync.WaitGroup
-	for i, b := range batches {
-		wg.Go(func() { comments[i], errs[i] = runShellCheck(cfg, b.extra, b.paths) })
+	for i, j := range jobs {
+		cpus <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-cpus }()
+			comments[i], errs[i] = runShellCheck(cfg, j.extra, j.path)
+		})
 	}
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 	var out []Finding
-	for _, batch := range comments {
-		for _, c := range batch {
+	for _, found := range comments {
+		for _, c := range found {
 			if v, ok := virtual[c.File]; ok {
 				c.File = v
 			}
@@ -112,12 +115,14 @@ func (a *Analysis) ShellCheckFindings(cfg config.ShellCheck) ([]Finding, error) 
 	return a.toHosts(out), nil
 }
 
-func runShellCheck(cfg config.ShellCheck, extra, paths []string) ([]shellCheckComment, error) {
-	args := []string{"--format=json1", "--severity=" + cfg.Severity}
+func runShellCheck(cfg config.ShellCheck, extra []string, path string) ([]shellCheckComment, error) {
+	// Without --external-sources, ShellCheck follows a source only when that
+	// file is an argument of the same run: the findings would depend on how
+	// the files are split between the runs.
+	args := []string{"--format=json1", "--severity=" + cfg.Severity, "--external-sources"}
 	args = append(args, extra...)
 	args = append(args, cfg.Args...)
-	args = append(args, "--")
-	args = append(args, paths...)
+	args = append(args, "--", path)
 	cmd := exec.Command(cfg.Path, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

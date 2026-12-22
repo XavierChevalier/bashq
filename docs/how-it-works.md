@@ -31,9 +31,10 @@ paths ─▶ discover ─▶ parse (mvdan/sh) ─┬─▶ metrics ─┐
 5. **Find duplicates** (`dup`): print every simple command back in canonical
    form, hash windows of consecutive units, then extend each match as far as
    both copies stay equal ([details](metrics.md#duplicated-lines)).
-6. **ShellCheck** (`internal/check`): `shellcheck --format=json1` on batches
-   of files, in parallel. Each comment becomes a finding attributed to the
-   function around its line.
+6. **ShellCheck** (`internal/check`): `shellcheck --format=json1
+   --external-sources` on each file, one process per CPU at a time. A file's
+   findings depend on it and on what it sources, not on the files next to it.
+   Each comment becomes a finding attributed to the function around its line.
 7. **Rules and baseline** (`internal/check`): compare the measures and the
    candidates with the thresholds, then the findings with the baseline.
 8. **Report** (`internal/report`): text, JSON, SARIF, Sonar, GitHub,

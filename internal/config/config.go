@@ -81,7 +81,7 @@ type ShellCheck struct {
 	// Severity is the lowest ShellCheck level reported: error, warning,
 	// info or style.
 	Severity string `yaml:"severity"`
-	// Args are passed to shellcheck as they are (e.g. ["-x", "-e", "SC1091"]).
+	// Args are passed to shellcheck as they are (e.g. ["-e", "SC1091"]).
 	Args []string `yaml:"args"`
 	// Path is the shellcheck binary; default "shellcheck" from the PATH.
 	Path string `yaml:"path"`

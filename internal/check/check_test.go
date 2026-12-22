@@ -3,6 +3,8 @@ package check
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -130,6 +132,27 @@ func TestReadBaseline(t *testing.T) {
 		if _, err := ReadBaseline(path); err == nil || !strings.Contains(err.Error(), "b.tsv:1") {
 			t.Errorf("%q: err = %v", bad, err)
 		}
+	}
+}
+
+func TestShellCheckReadsEachFileOnItsOwnAndFollowsItsSources(t *testing.T) {
+	project(t, map[string]string{"a.sh": "source b.sh\n", "b.sh": "echo b\n", "c.sh": "echo c\n"})
+	dir := t.TempDir()
+	fake, log := filepath.Join(dir, "shellcheck"), filepath.Join(dir, "log")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho \"$*\" >>"+log+"\necho '{\"comments\":[]}'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := cfgWith(t, "shellcheck: {enabled: always, path: "+fake+", args: [-e, SC1091]}\n")
+	if _, err := Run(Options{Config: cfg, Paths: []string{"."}, Only: []string{"shellcheck"}}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(log)
+	runs := strings.Split(strings.TrimSpace(string(data)), "\n")
+	sort.Strings(runs)
+	const args = "--format=json1 --severity=warning --external-sources -e SC1091 -- "
+	want := []string{args + "a.sh", args + "b.sh", args + "c.sh"}
+	if !reflect.DeepEqual(runs, want) {
+		t.Errorf("runs =\n%s\nwant\n%s", strings.Join(runs, "\n"), strings.Join(want, "\n"))
 	}
 }
 
