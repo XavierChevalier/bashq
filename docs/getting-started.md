@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: XavierChevalier/bashq@v0.4.0 # x-release-please-version
+      - uses: XavierChevalier/bashq@v0.5.0 # x-release-please-version
 ```
 
 Issues show up as annotations on the pull request.

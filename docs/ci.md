@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: XavierChevalier/bashq@v0.4.0 # x-release-please-version
+      - uses: XavierChevalier/bashq@v0.5.0 # x-release-please-version
       - if: always()
         run: bashq metrics --top 20 >>"${GITHUB_STEP_SUMMARY}"
 ```
@@ -76,7 +76,7 @@ Advanced Security.
       security-events: write
     steps:
       # … checkout, as above
-      - uses: XavierChevalier/bashq@v0.4.0 # x-release-please-version
+      - uses: XavierChevalier/bashq@v0.5.0 # x-release-please-version
         with:
           args: --shellcheck always --format sarif --output bashq.sarif
         continue-on-error: true
@@ -100,7 +100,7 @@ bashq:
   image: golang:1.26
   script:
     - apt-get update && apt-get install -y shellcheck
-    - go install github.com/XavierChevalier/bashq/cmd/bashq@v0.4.0 # x-release-please-version
+    - go install github.com/XavierChevalier/bashq/cmd/bashq@v0.5.0 # x-release-please-version
     - bashq check --shellcheck always
 ```
 
