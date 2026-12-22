@@ -15,6 +15,7 @@ Paths are files and directories. They default to the current directory.
 | [`metrics`](#bashq-metrics) | measures every function |
 | [`explain`](#bashq-explain) | shows where a function's cognitive complexity comes from |
 | [`duplicates`](#bashq-duplicates) | lists duplicated blocks |
+| [`fix`](#bashq-fix) | fixes the issues that take no decision, in place |
 | [`baseline`](#bashq-baseline) | writes the baseline from the current issues |
 | [`rules`](#bashq-rules) | lists the rules and their settings |
 | [`init`](#bashq-init) | writes a `.bashq.yaml` with the defaults |
@@ -125,6 +126,31 @@ bashq duplicates [--min-units <n>] [--min-lines <n>] [paths...]
 
 Lists every duplicated block (`lines, units: first copy = second copy`),
 then the total. The options override the [configuration](configuration.md#duplication).
+
+## bashq fix
+
+```text
+bashq fix [--rule <rule>] [options] [paths...]
+```
+
+Edits the scripts in place, for the issues whose fix leaves the script do what
+it did. Run it on a clean git tree, then read the diff:
+
+| Rule | Edit | Left to you |
+| --- | --- | --- |
+| [`missing-double-dash`](../rules/missing-double-dash/README.md) | `--` before the first operand: `rm -f -- "$f"` | a word that may be an option (`$opts`, `"${opts[@]}"`, `"${v:+-f}"`, a variable the file sets to `-…`), an option after the files |
+| [`then-do-same-line`](../rules/then-do-same-line/README.md) | `if a; then`, `for x in a; do` | a comment or a heredoc before `then` |
+| [`function-keyword`](../rules/function-keyword/README.md) | the project's most common style | a body that is not `{ … }` |
+| [`braced-variables`](../rules/braced-variables/README.md) (off by default) | `${var}` | |
+| [`trailing-whitespace`](../rules/trailing-whitespace/README.md), [`final-newline`](../rules/final-newline/README.md) | the blanks, the line feed | a blank after a `\` |
+| [`disable-directive`](disable.md) | removes a disable comment, or the rule of its list, that turns off nothing | a `bashq-disable` … `bashq-enable` block |
+
+It fixes the issues of the rules that are on, those of the baseline included;
+`--rule` picks some. It leaves alone the issues a
+[disable comment](disable.md) turns off, and the shell code embedded in other
+files. A file whose fixed text does not parse is left as it was, and named on
+stderr. The exit code is 0, whether there was something to fix or not: `bashq
+check` tells what is left.
 
 ## bashq baseline
 

@@ -50,6 +50,9 @@ func (p *Workspace) Add(f *ProjectFile, rule string, line, col, value int, msg s
 	})
 }
 
+// Fix gives the edits that fix the finding added last.
+func (p *Workspace) Fix(edits ...Edit) { p.found[len(p.found)-1].Fix = edits }
+
 // AddFile records a candidate about a whole file: line 1, no function.
 func (p *Workspace) AddFile(f *ProjectFile, rule string, value int, msg string) {
 	p.found = append(p.found, Finding{

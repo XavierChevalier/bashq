@@ -25,4 +25,7 @@ func layoutFinalNewline(in *check.Inspector) {
 		return
 	}
 	in.AddFile("final-newline", 1, "file does not end with a line feed: add one")
+	if !bytes.HasSuffix(in.Src, []byte(`\`)) {
+		in.Fix(check.Edit{Start: len(in.Src), End: len(in.Src), Text: "\n"})
+	}
 }

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -43,6 +44,7 @@ Commands:
   metrics     measure every function: complexity, length, nesting
   explain     show where a function's cognitive complexity comes from
   duplicates  list duplicated blocks of code
+  fix         fix the issues that take no decision, in place
   baseline    accept the current issues as known debt
   rules       list the rules and their settings
   init        write a .bashq.yaml with the defaults
@@ -66,6 +68,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		"metrics":    cmdMetrics,
 		"explain":    cmdExplain,
 		"duplicates": cmdDuplicates,
+		"fix":        cmdFix,
 		"baseline":   cmdBaseline,
 		"rules":      cmdRules,
 		"init":       cmdInit,
@@ -261,6 +264,40 @@ func cmdCheck(args []string, stdout, stderr io.Writer) (int, error) {
 	if len(r.New) > 0 {
 		return exitFindings, nil
 	}
+	return exitOK, nil
+}
+
+func cmdFix(args []string, stdout, stderr io.Writer) (int, error) {
+	c := newCommon("fix", "fix [options] [paths...]", stderr)
+	var rules listFlag
+	c.fs.Var(&rules, "rule", "fix only the issues of this `rule` (repeatable)")
+	cfg, err := c.parse(args)
+	if err != nil {
+		return exitError, err
+	}
+	r, err := check.Fix(check.Options{Config: cfg, Paths: c.paths, Only: rules, Ratchet: true})
+	if err != nil {
+		return exitError, err
+	}
+	total := 0
+	var parts []string
+	for rule, n := range r.Fixed {
+		total += n
+		parts = append(parts, fmt.Sprintf("%s %d", rule, n))
+	}
+	sort.Strings(parts)
+	for _, path := range r.Files {
+		fmt.Fprintln(stdout, path)
+	}
+	for _, path := range r.Refused {
+		fmt.Fprintf(stderr, "bashq fix: %s: left as it was: the fixed text does not parse\n", path)
+	}
+	if total == 0 {
+		fmt.Fprintln(stdout, "Nothing to fix")
+		return exitOK, nil
+	}
+	fmt.Fprintf(stdout, "%d %s fixed in %d %s: %s\n", total, plural(total, "issue", "issues"),
+		len(r.Files), plural(len(r.Files), "file", "files"), strings.Join(parts, ", "))
 	return exitOK, nil
 }
 

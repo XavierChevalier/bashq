@@ -107,6 +107,10 @@ bashq baseline   # writes .bashq-baseline.tsv; add "baseline: .bashq-baseline.ts
 bashq check      # passes; fails on a new issue, a function that got worse, or a row to lower
 ```
 
+`bashq fix` edits the scripts for the issues that take no decision: a missing
+`--` before a file, a disable comment that turns off nothing, the layout
+([which](docs/cli.md#bashq-fix)).
+
 A finding you keep on purpose is turned off where it is, with its reason
 ([disable comments](docs/disable.md)):
 
